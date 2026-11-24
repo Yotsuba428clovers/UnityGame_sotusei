@@ -149,7 +149,7 @@ public class HUD : MonoBehaviour
     {
         if(root==null)return;
         if(player==null)player=FindFirstObjectByType<PlayerCombat>();
-        var gm=GameManager.Instance;canvas.enabled=player!=null&&gm!=null;if(!canvas.enabled)return;
+        var gm=GameManager.Instance;canvas.enabled=player!=null&&gm!=null&&!player.IsUltimateWindup;if(!canvas.enabled)return;
         if (gm.ResultVisible)
         {
             for(int i=0;i<root.childCount;i++)

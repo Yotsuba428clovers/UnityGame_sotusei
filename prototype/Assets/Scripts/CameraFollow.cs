@@ -22,6 +22,9 @@ public class CameraFollow : MonoBehaviour
     float baseFov, punch, punchRemaining;
     bool victory;
     bool victoryPrelude;
+    bool ultimateShot;
+    PlayerCombat combat;
+    Transform head;
     Vector3 victoryPosition;
     Vector3 victorySmoothedPosition;
     float resultOffset;
@@ -58,6 +61,11 @@ public class CameraFollow : MonoBehaviour
         yaw = target.eulerAngles.y;
         pitch = 0f;
         if (view != null) { baseFov = 75f; view.fieldOfView = baseFov; view.nearClipPlane = .05f; }
+        if (!ultimateShot) HidePlayerModel();
+    }
+
+    void HidePlayerModel()
+    {
         playerRenderers = target.GetComponentsInChildren<Renderer>();
         originalShadows = new UnityEngine.Rendering.ShadowCastingMode[playerRenderers.Length];
         for (int i = 0; i < playerRenderers.Length; i++)
@@ -125,6 +133,25 @@ public class CameraFollow : MonoBehaviour
             return;
         }
         if (target == null) return;
+        if (combat == null)
+        {
+            combat = target.GetComponent<PlayerCombat>();
+            var animator = target.GetComponentInChildren<Animator>();
+            if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
+        }
+        if (combat != null && combat.IsUltimateWindup)
+        {
+            if (!ultimateShot) RestorePlayerModel();
+            ultimateShot = true;
+            FrameUltimate(combat.UltimateWindupProgress);
+            return;
+        }
+        if (ultimateShot)
+        {
+            ultimateShot = false;
+            view.fieldOfView = baseFov;
+            if (firstPerson) HidePlayerModel();
+        }
         if (input == null) input = target.GetComponent<PlayerInputs>();
 
         float dt = Time.unscaledDeltaTime;
@@ -163,5 +190,19 @@ public class CameraFollow : MonoBehaviour
         }
         transform.SetPositionAndRotation(pos, rot);
     }
+    void FrameUltimate(float progress)
+    {
+        float sweep = Mathf.SmoothStep(0f, 1f, progress);
+        Vector3 face = head != null ? head.position : target.position + Vector3.up * eyeHeight;
+        Vector3 focus = face - Vector3.up * Mathf.Lerp(.34f, .14f, sweep) + target.right * .10f;
+        Vector3 bearing = Quaternion.AngleAxis(Mathf.Lerp(49f, 16f, sweep), Vector3.up) * target.forward;
+        Vector3 offset = bearing * Mathf.Lerp(2.10f, 1.30f, sweep) + Vector3.up * Mathf.Lerp(-.12f, .06f, sweep);
+        float clear = ArenaGeometry.ClearDistance(focus, offset.normalized, offset.magnitude, .08f);
+        Vector3 position = focus + offset.normalized * Mathf.Max(.12f, clear - .04f);
+        Quaternion facing = Quaternion.LookRotation(focus - position) * Quaternion.Euler(0f, 0f, Mathf.Lerp(-6f, 2f, sweep));
+        transform.SetPositionAndRotation(position, facing);
+        view.fieldOfView = Mathf.Lerp(42f, 34f, sweep);
+    }
+
     void OnDestroy(){RestorePlayerModel();if(instance==this)instance=null;}
 }

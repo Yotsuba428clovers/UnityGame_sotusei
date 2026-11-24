@@ -56,6 +56,8 @@ public class PlayerCombat : MonoBehaviour
     public float WindBuffRemaining => Mathf.Max(0f, windBuffUntil - Time.time);
     public float AttackSpeed => WindBuffRemaining > 0f ? 1.25f : 1f;
     public bool IsAttackPaused => Time.unscaledTime < impactPauseUntil;
+    public bool IsUltimateWindup => move == Move.Special && frame < Special.HitStart && !IsDead;
+    public float UltimateWindupProgress => Mathf.Clamp01(frame / Special.HitStart);
 
     PlayerController controller;
     PlayerInputs input;
@@ -189,7 +191,7 @@ public class PlayerCombat : MonoBehaviour
 
         Gauge = 0f;
         invincibleUntil = Mathf.Max(invincibleUntil, duration + Time.time);
-        CombatPresentation.Special(attackElement, attackOrigin);
+        CombatPresentation.Special(this, attackElement, attackOrigin);
     }
 
     bool IsLight => move == Move.Light1 || move == Move.Light2 || move == Move.Light3;

@@ -8,6 +8,8 @@ public class CombatPulse : MonoBehaviour
     float angle;
     Color tint;
     bool warning;
+    bool slamWave;
+    float crestWidth;
     const int Points=80;
     Vector3[] positions=new Vector3[Points];
     public static CombatPulse Create(Vector3 position, Color color, float radius, float life,
@@ -33,6 +35,25 @@ public class CombatPulse : MonoBehaviour
         }
         pulse.Draw(warning?radius:.1f,1);return pulse;
     }
+    public static void BossSlam(Vector3 center, float reach)
+    {
+        if (ArenaGeometry.SampleMeadowFloor(center, out var floor))
+            center.y = floor.point.y;
+
+        // A bright leading edge and a broader ochre wake travel over the paving.
+        CreateCrest(center + Vector3.up * .14f, new Color(1f, .91f, .59f), reach, .39f, .35f);
+        CreateCrest(center + Vector3.up * .10f, new Color(.89f, .46f, .17f), reach * .94f, .57f, .65f);
+    }
+
+    static void CreateCrest(Vector3 center, Color color, float reach, float duration, float width)
+    {
+        var pulse = Create(center, color, reach, duration);
+        if (!pulse) return;
+        pulse.slamWave = true;
+        pulse.crestWidth = width;
+        pulse.line.widthMultiplier = width;
+    }
+
     void Draw(float size,float alpha)
     {
         bool sector = angle < 360f;
@@ -54,6 +75,11 @@ public class CombatPulse : MonoBehaviour
             line.widthMultiplier=.08f+p*.16f;Draw(radius,.45f+p*.55f);
             for(int i=0;i<Points;i++)positions[i]*=p;
             charge.SetPositions(positions);charge.startColor=charge.endColor=new Color(tint.r,tint.g,tint.b,.7f);
+        }
+        else if (slamWave)
+        {
+            line.widthMultiplier = Mathf.Lerp(crestWidth, .06f, p);
+            Draw(Mathf.Lerp(.4f, radius, 1f - Mathf.Pow(1f - p, 2)), 1f - p*p);
         }
         else Draw(Mathf.Lerp(.15f,radius,1-Mathf.Pow(1-p,2)),1-p);
         if(p>=1)Destroy(gameObject);

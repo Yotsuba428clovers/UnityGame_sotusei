@@ -16,6 +16,7 @@ public class SceneFlowUI : MonoBehaviour
     public Text status;
     bool transitioning;
     Vector2 origin;
+    PlayerCombat battlePlayer;
 
     void Start()
     {
@@ -89,6 +90,12 @@ public class SceneFlowUI : MonoBehaviour
 
     void Update()
     {
+        if (!titleScreen && primaryButton != null)
+        {
+            if (!battlePlayer) battlePlayer = FindFirstObjectByType<PlayerCombat>();
+            bool show = !battlePlayer || !battlePlayer.IsUltimateWindup;
+            if (primaryButton.gameObject.activeSelf != show) primaryButton.gameObject.SetActive(show);
+        }
         if (emblem != null)
         {
             emblem.localEulerAngles = new Vector3(0, 0, -Time.unscaledTime * 3);

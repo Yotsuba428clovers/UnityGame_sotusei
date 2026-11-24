@@ -25,6 +25,11 @@ public class CombatPresentation : MonoBehaviour
     Image damageFlash;
     float damageAlpha;
     bool ownsTime;
+    PlayerCombat ultimateCaster;
+    UltimateCutIn cutIn;
+    Color ultimateColor;
+    LineRenderer bladeLight;
+    Renderer cutInBlade;
     void Awake()
     {
         Instance=this;
@@ -103,10 +108,35 @@ public class CombatPresentation : MonoBehaviour
         }
         CameraFollow.Punch(3,.25f);
     }
-    public static void Special(Element element,Vector3 position)
+    public static void Special(PlayerCombat caster, Element element, Vector3 position)
     {
         var self=Instance;if(self==null)return;
-        self.flashColor=ElementUtil.GetColor(element);self.flashAlpha=.12f;
+        self.ultimateCaster = caster;
+        self.ultimateColor = ElementUtil.GetColor(element);
+        if (!self.cutIn) self.cutIn = UltimateCutIn.Create(self.transform);
+        self.cutIn.transform.parent.gameObject.SetActive(true);
+        self.cutIn.DrawFrame(self.ultimateColor, 0f);
+        if (!self.bladeLight && caster.swordRenderers != null && caster.swordRenderers.Length > 0 &&
+            caster.swordRenderers[0] != null && caster.swordRenderers[0].name == "MagicSword")
+        {
+            self.cutInBlade = caster.swordRenderers[0];
+            var blade = self.cutInBlade.transform;
+            self.bladeLight = new GameObject("ULT blade glint").AddComponent<LineRenderer>();
+            self.bladeLight.transform.SetParent(blade, false);
+            self.bladeLight.useWorldSpace = true;
+            self.bladeLight.sharedMaterial = self.effectMaterial;
+            self.bladeLight.widthCurve = new AnimationCurve(new Keyframe(0f,.025f), new Keyframe(.10f,.025f),
+                new Keyframe(.13f,.062f), new Keyframe(.78f,.043f), new Keyframe(1f,0f));
+            self.bladeLight.positionCount = 9;
+        }
+        if (self.bladeLight)
+        {
+            self.bladeLight.enabled = true;
+            self.cutInBlade.forceRenderingOff = true;
+            self.bladeLight.startColor = self.ultimateColor;
+            self.bladeLight.endColor = Color.white;
+        }
+        self.flashColor=self.ultimateColor;self.flashAlpha=.12f;
         Sound(4,position);
     }
     public static void Impact(Vector3 position,Color color,bool heavy)
@@ -154,8 +184,8 @@ public class CombatPresentation : MonoBehaviour
     }
     void Update()
     {
-        if (SettingsMenu.IsOpen) return;
-        float scale = 1f;
+        if (SettingsMenu.IsOpen || Time.timeScale == 0f) return;
+        float scale = ultimateCaster && ultimateCaster.IsUltimateWindup ? .20f : 1f;
         if(Time.unscaledTime<dodgeUntil)
         {
             float progress=Mathf.Clamp01((Time.unscaledTime-dodgeStarted)/Mathf.Max(.05f,justDodgeDuration));
@@ -168,6 +198,29 @@ public class CombatPresentation : MonoBehaviour
         flash.color=new Color(flashColor.r,flashColor.g,flashColor.b,flashAlpha);
         damageAlpha=Mathf.MoveTowards(damageAlpha,0,Time.unscaledDeltaTime*.8f);
         damageFlash.color=new Color(.85f,.015f,.025f,damageAlpha);
+    }
+    void LateUpdate()
+    {
+        if (!cutIn || !cutIn.transform.parent.gameObject.activeSelf) return;
+        if (ultimateCaster && ultimateCaster.IsUltimateWindup)
+        {
+            cutIn.DrawFrame(ultimateColor, ultimateCaster.UltimateWindupProgress);
+            if (bladeLight)
+            {
+                for (int i = 0; i < bladeLight.positionCount; i++)
+                {
+                    float t = i / (float)(bladeLight.positionCount - 1);
+                    bladeLight.SetPosition(i, cutInBlade.transform.TransformPoint(Vector3.forward * Mathf.Lerp(-.47f,.56f,t)));
+                }
+            }
+            return;
+        }
+        cutIn.transform.parent.gameObject.SetActive(false);
+        if (bladeLight) bladeLight.enabled = false;
+        if (cutInBlade) cutInBlade.forceRenderingOff = false;
+        flashColor = Color.Lerp(ultimateColor, Color.white, .7f);
+        flashAlpha = .22f;
+        ultimateCaster = null;
     }
     void OnDestroy()
     {

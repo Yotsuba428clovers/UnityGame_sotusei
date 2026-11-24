@@ -90,9 +90,11 @@ sealed class AttackPose
         float side = reverse ? -1f : 1f;
         float sweep = Mathf.Lerp(80f, -92f, swing) * side;
         float pitch = rising ? Mathf.Lerp(-58f, 72f, swing) :
-            special ? Mathf.Lerp(78f, -10f, swing) : Mathf.Lerp(22f, -14f, swing);
+            special ? Mathf.Lerp(-7f, -16f, swing) : Mathf.Lerp(22f, -14f, swing);
         Vector3 horizontal = Quaternion.AngleAxis(sweep, Vector3.up) * forward;
-        Vector3 blade = (horizontal * Mathf.Cos(pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(pitch * Mathf.Deg2Rad)).normalized;
+        // In the close-up the sword crosses the chest, then opens outward on release.
+        Vector3 bladeHeading = special ? Quaternion.AngleAxis(-sweep, Vector3.up) * forward : horizontal;
+        Vector3 blade = (bladeHeading * Mathf.Cos(pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(pitch * Mathf.Deg2Rad)).normalized;
 
         if (chest != null)
         {

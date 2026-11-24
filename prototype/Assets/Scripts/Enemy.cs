@@ -228,7 +228,10 @@ public class Enemy : MonoBehaviour
             }
             bool slam=attackStyle==AttackStyle.GroundSlam;
             CombatPresentation.Sound(slam?3:0,transform.position);
-            CombatPulse.Create(slam?impactPosition:transform.position+transform.forward,new Color(1,.58f,.23f),slam?slamRadius:1.2f,slam?.5f:.22f);
+            if (slam && isBoss)
+                CombatPulse.BossSlam(impactPosition, slamRadius);
+            else
+                CombatPulse.Create(slam?impactPosition:transform.position+transform.forward,new Color(1,.58f,.23f),slam?slamRadius:1.2f,slam?.5f:.22f);
             if(slam && Camera.main!=null && Vector3.Distance(Camera.main.transform.position,impactPosition)<20)
                 CameraFollow.Shake(.16f,.22f);
             Vector3 d = player.transform.position - (slam?impactPosition:transform.position);
