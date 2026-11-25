@@ -13,7 +13,7 @@ public class CombatPulse : MonoBehaviour
     const int Points=80;
     Vector3[] positions=new Vector3[Points];
     public static CombatPulse Create(Vector3 position, Color color, float radius, float life,
-        bool warning = false, Vector3 forward = default, float angle = 360f)
+        bool warning = false, Vector3 forward = default, float angle = 360f, bool enemyEffect = false)
     {
         if(CombatPresentation.Instance==null)return null;
         var go=new GameObject(warning?"Attack warning":"Impact pulse");go.transform.position=position+Vector3.up*.055f;
@@ -33,6 +33,7 @@ public class CombatPulse : MonoBehaviour
             pulse.charge=inner.AddComponent<LineRenderer>();pulse.charge.sharedMaterial=pulse.line.sharedMaterial;
             pulse.charge.useWorldSpace=false;pulse.charge.loop=true;pulse.charge.positionCount=Points;pulse.charge.widthMultiplier=.05f;
         }
+        if (enemyEffect) EnemyCutInVisibility.Track(go);
         pulse.Draw(warning?radius:.1f,1);return pulse;
     }
     public static void BossSlam(Vector3 center, float reach)
@@ -47,7 +48,7 @@ public class CombatPulse : MonoBehaviour
 
     static void CreateCrest(Vector3 center, Color color, float reach, float duration, float width)
     {
-        var pulse = Create(center, color, reach, duration);
+        var pulse = Create(center, color, reach, duration, enemyEffect: true);
         if (!pulse) return;
         pulse.slamWave = true;
         pulse.crestWidth = width;

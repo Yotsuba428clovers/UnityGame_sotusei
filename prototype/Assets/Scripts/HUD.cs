@@ -10,6 +10,8 @@ public class HUD : MonoBehaviour
     RectTransform root, special;
     Image hpFill, hpTrail, objectiveFill, bossFill;
     Text hpLabel, chargeLabel, specialLabel, comboLabel, killsLabel, waveLabel, bossLabel, buffsLabel, banner;
+    TriangleTactic tactic;
+    Text tacticHint;
     BattleRingGraphic chargeRing, readyGlow, innerRing;
     EnemySpawner spawner;
     RectTransform bossPanel;
@@ -109,6 +111,11 @@ public class HUD : MonoBehaviour
         Box("Combo gold edge",combo,new Vector2(0,.5f),Vector2.zero,new Vector2(2,90),Gold);
         comboLabel=Label("Hit count",combo,new Vector2(.5f,.5f),Vector2.zero,new Vector2(164,80),54,White,TextAnchor.MiddleLeft);
 
+        var tacticPanel = Box("Triangle tactic", root, Vector2.zero, new Vector2(50, 178), new Vector2(420, 36), Dark);
+        tacticPanel.rectTransform.pivot = new Vector2(0, .5f);
+        tacticHint = Label("Tactic input", tacticPanel.transform, new Vector2(.5f, .5f),
+            Vector2.zero, new Vector2(398, 32), 19, White, TextAnchor.MiddleLeft);
+
         var selector=Rect("Elements",root,new Vector2(1,0),new Vector2(-240,111),new Vector2(400,155));
         Element[] order = { Element.Fire, Element.Ice, Element.Lightning, Element.Wind };
         string[] icons = { "▲", "❄", "ϟ", "↻" };
@@ -148,7 +155,11 @@ public class HUD : MonoBehaviour
     void Update()
     {
         if(root==null)return;
-        if(player==null)player=FindFirstObjectByType<PlayerCombat>();
+        if(player==null)
+        {
+            player=FindFirstObjectByType<PlayerCombat>();
+            if(player!=null) tactic=player.GetComponent<TriangleTactic>();
+        }
         var gm=GameManager.Instance;canvas.enabled=player!=null&&gm!=null&&!player.IsUltimateWindup;if(!canvas.enabled)return;
         if (gm.ResultVisible)
         {
@@ -219,6 +230,34 @@ public class HUD : MonoBehaviour
             SetBar(bossFill,boss.Hp/Mathf.Max(1f,boss.maxHp),505);
         }
         buffsLabel.text=player.WindBuffRemaining>0?"↻  WIND MODE  "+player.WindBuffRemaining.ToString("0.0")+"s":"";
+        UpdateTacticHint(gm.State == GameManager.GameState.Playing);
         banner.text=gm.BannerRemaining>0?gm.BannerText:"";
+    }
+
+    void UpdateTacticHint(bool playing)
+    {
+        var panel = tacticHint.transform.parent.gameObject;
+        bool visible = tactic != null && playing;
+        if (panel.activeSelf != visible) panel.SetActive(visible);
+        if (!visible) return;
+
+        int seconds = Mathf.CeilToInt(tactic.CooldownRemaining);
+        tacticHint.color = tactic.Ready ? Lime : White;
+        if (seconds > 0)
+            tacticHint.text = UiLanguage.English ? $"Encirclement ready in {seconds}s" : $"三角包囲　再使用まで {seconds}秒";
+        else if (tactic.MarkCount == 0)
+            tacticHint.text = UiLanguage.Pick("T / LT　包囲の杭を置く", "T / LT   Plant first marker");
+        else if (tactic.OutOfRange)
+            tacticHint.text = UiLanguage.Pick("杭に近づくか、T / LT で置き直す", "Return to the markers or press T / LT to replant");
+        else if (tactic.MarkCount == 1)
+            tacticHint.text = UiLanguage.Pick("T / LT　2～18m離れて2本目の杭を置く", "T / LT   Plant second marker 2–18 m away");
+        else if (tactic.Ready)
+            tacticHint.text = UiLanguage.English ? $"T / LT   Strike {tactic.TargetCount} enclosed" : $"T / LT　包囲攻撃（{tactic.TargetCount}体）";
+        else if (!tactic.HasTriangle)
+            tacticHint.text = UiLanguage.Pick("杭を結ぶ線から離れて三角を作る", "Move off the line between markers to form a triangle");
+        else if (Enemy.Boss != null && !Enemy.Boss.IsDead)
+            tacticHint.text = UiLanguage.Pick("ボスをブレイクし、三角に収める", "Break the boss and enclose it");
+        else
+            tacticHint.text = UiLanguage.English ? $"Lure enemies into the triangle   {tactic.TargetCount}/3" : $"三角の中に敵を誘う　{tactic.TargetCount}/3体";
     }
 }

@@ -85,6 +85,7 @@ public class Enemy : MonoBehaviour
     bool hasSpeedParam;
     CombatPulse activeWarning;
 
+    void Awake() { EnemyCutInVisibility.Track(gameObject); }
     void OnEnable() { All.Add(this); }
     void OnDisable() { All.Remove(this); if (Boss == this) Boss = null; CancelAttack(); }
     void ClearWarning(){if(activeWarning!=null)Destroy(activeWarning.gameObject);activeWarning=null;}
@@ -215,7 +216,7 @@ public class Enemy : MonoBehaviour
         CombatPresentation.Sound(2,transform.position);
         if(showAttackWarning)
             activeWarning=CombatPulse.Create(attackStyle==AttackStyle.GroundSlam?impactPosition:impactPosition+transform.forward*attackRange*.5f,
-                new Color(1,.32f,.13f),attackStyle==AttackStyle.GroundSlam?slamRadius:attackRange*.65f,attackWindup,true);
+                new Color(1,.32f,.13f),attackStyle==AttackStyle.GroundSlam?slamRadius:attackRange*.65f,attackWindup,true, enemyEffect: true);
         yield return new WaitForSeconds(attackWindup);   // 攻撃モーションの「当たる瞬間」まで
         ClearWarning();
         if (!IsDead && player != null)
@@ -223,15 +224,16 @@ public class Enemy : MonoBehaviour
             if (attackFx != null)
             {
                 Transform origin = attackFxOrigin != null ? attackFxOrigin : transform;
-                Fx.Play(attackFx, origin.TransformPoint(attackFxOffset),
+                var impact = Fx.Play(attackFx, origin.TransformPoint(attackFxOffset),
                     origin.rotation * Quaternion.Euler(attackFxRotation), Mathf.Max(0.01f, attackFxScale));
+                EnemyCutInVisibility.Track(impact);
             }
             bool slam=attackStyle==AttackStyle.GroundSlam;
             CombatPresentation.Sound(slam?3:0,transform.position);
             if (slam && isBoss)
                 CombatPulse.BossSlam(impactPosition, slamRadius);
             else
-                CombatPulse.Create(slam?impactPosition:transform.position+transform.forward,new Color(1,.58f,.23f),slam?slamRadius:1.2f,slam?.5f:.22f);
+                CombatPulse.Create(slam?impactPosition:transform.position+transform.forward,new Color(1,.58f,.23f),slam?slamRadius:1.2f,slam?.5f:.22f, enemyEffect: true);
             if(slam && Camera.main!=null && Vector3.Distance(Camera.main.transform.position,impactPosition)<20)
                 CameraFollow.Shake(.16f,.22f);
             Vector3 d = player.transform.position - (slam?impactPosition:transform.position);
@@ -382,8 +384,11 @@ public class Enemy : MonoBehaviour
         foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
         CoinDrop.Spawn(transform.position - Vector3.up * airOffset, player);
         if (player != null && deathEffects++ < 10)
-            Fx.Play(player.enemyDeathFx, transform.position + Vector3.up * transform.localScale.y,
-                    Quaternion.identity, player.fxScale * transform.localScale.x);
+        {
+            var burst = Fx.Play(player.enemyDeathFx, transform.position + Vector3.up * transform.localScale.y,
+                Quaternion.identity, player.fxScale * transform.localScale.x);
+            EnemyCutInVisibility.Track(burst);
+        }
         if (GameManager.Instance != null) GameManager.Instance.OnEnemyKilled(this);
         StartCoroutine(DeathRoutine());
     }

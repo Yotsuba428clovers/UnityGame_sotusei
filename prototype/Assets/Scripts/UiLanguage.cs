@@ -97,7 +97,7 @@ public static class UiLanguage
     };
     public static string UpgradeName(UpgradeData data) => English ? UpgradeNames[(int)data.effect] : data.title;
     public static string UpgradeDescription(UpgradeData data) => English ? UpgradeDescriptions[(int)data.effect] : data.description;
-    public const string JapaneseControls = "移動：WASD / 左スティック　視点：マウス / 右スティック\n弱攻撃：F / □　強攻撃：G / △\n回避：Space / ×　必殺技：Z / ○\n属性切替：Q・E / L1・R1\n設定：Esc / OPTIONS　再挑戦：R\n\n弱は3連撃。弱2段目から強攻撃で属性技へ派生。\nゲージ100で必殺技。4ウェーブで敵100体を倒し、最後にボスを撃破。";
-    public const string EnglishControls = "Move: WASD / Left stick   Look: Mouse / Right stick\nLight: F / Square   Strong: G / Triangle\nDodge: Space / Cross   Special: Z / Circle\nCycle elements: Q, E / L1, R1\nSettings: Esc / OPTIONS   Retry: R\n\nChain three light attacks or branch from light 2 into strong.\nUse a special at 100 charge. Clear four waves of 25, then defeat the boss.";
+    public const string JapaneseControls = "移動　WASD / 左スティック　　 視点　マウス / 右スティック\n弱　F / □　　 強　G / △　　 回避　Space / ×　　 必殺技　Z / ○\n属性　Q・E / L1・R1　　 設定　Esc / OPTIONS　　 再挑戦　R\n弱は3連撃。弱2段目から強で属性技へ。ゲージ100で必殺技。\n\n三角包囲　T / LT（L2）で杭を2本、2～18m離して置く。\n自分が3つ目の頂点。敵3体かブレイク中のボスを囲み、同じボタンで攻撃。\n杭から18mを超えて押すと設置し直せる。\n\n4ウェーブで敵100体を倒し、最後にボスを撃破。";
+    public const string EnglishControls = "Move  WASD / Left stick     Look  Mouse / Right stick\nLight  F / Square     Strong  G / Triangle     Dodge  Space / Cross     ULT  Z / Circle\nElements  Q, E / L1, R1     Settings  Esc / OPTIONS     Retry  R\nChain three lights or press strong after light 2. Use ULT at 100 charge.\n\nTriangle strike   Press T / LT (L2) to plant two markers 2–18 m apart.\nMove to form the third corner. Enclose 3 enemies or a broken boss, then press again.\nPress more than 18 m from either marker to start over.\n\nClear four waves of 25, then defeat the boss.";
 }
 

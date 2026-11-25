@@ -121,6 +121,14 @@ public class CameraFollow : MonoBehaviour
 
     void LateUpdate()
     {
+        if (target != null && combat == null)
+        {
+            combat = target.GetComponent<PlayerCombat>();
+            var animator = target.GetComponentInChildren<Animator>();
+            if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
+        }
+        bool showUltimate = target != null && combat != null && combat.IsUltimateWindup && !victory && !victoryPrelude;
+        EnemyCutInVisibility.SetHidden(showUltimate);
         if (SettingsMenu.BlocksGameplay) return;
         if (victoryPrelude) return;
         if (victory)
@@ -133,13 +141,7 @@ public class CameraFollow : MonoBehaviour
             return;
         }
         if (target == null) return;
-        if (combat == null)
-        {
-            combat = target.GetComponent<PlayerCombat>();
-            var animator = target.GetComponentInChildren<Animator>();
-            if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
-        }
-        if (combat != null && combat.IsUltimateWindup)
+        if (showUltimate)
         {
             if (!ultimateShot) RestorePlayerModel();
             ultimateShot = true;
@@ -202,6 +204,11 @@ public class CameraFollow : MonoBehaviour
         Quaternion facing = Quaternion.LookRotation(focus - position) * Quaternion.Euler(0f, 0f, Mathf.Lerp(-6f, 2f, sweep));
         transform.SetPositionAndRotation(position, facing);
         view.fieldOfView = Mathf.Lerp(42f, 34f, sweep);
+    }
+
+    void OnDisable()
+    {
+        if (instance == this) EnemyCutInVisibility.SetHidden(false);
     }
 
     void OnDestroy(){RestorePlayerModel();if(instance==this)instance=null;}

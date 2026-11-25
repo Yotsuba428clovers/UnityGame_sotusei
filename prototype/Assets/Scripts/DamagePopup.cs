@@ -33,6 +33,7 @@ public class DamagePopup : MonoBehaviour
 
         var p = go.AddComponent<DamagePopup>();
         p.tm = tm;
+        EnemyCutInVisibility.Track(go);
     }
 
     void LateUpdate()

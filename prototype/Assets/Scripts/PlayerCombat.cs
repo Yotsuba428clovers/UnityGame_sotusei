@@ -61,6 +61,7 @@ public class PlayerCombat : MonoBehaviour
 
     PlayerController controller;
     PlayerInputs input;
+    TriangleTactic tactic;
     Animator anim;
     AttackPose pose;
     Move move;
@@ -77,6 +78,7 @@ public class PlayerCombat : MonoBehaviour
     {
         controller = GetComponent<PlayerController>();
         input = GetComponent<PlayerInputs>();
+        if (!TryGetComponent(out tactic)) tactic = gameObject.AddComponent<TriangleTactic>();
         Hp = maxHp;
     }
 
@@ -118,6 +120,8 @@ public class PlayerCombat : MonoBehaviour
             if (command == Command.Light) Begin(Move.Light1);
             else if (command == Command.Strong) Begin(Move.Strong);
             else if (command == Command.Special && Gauge >= maxGauge) Begin(Move.Special);
+            else if (command == Command.None && input.Tactic && Time.timeScale > 0f && !controller.Locked)
+                tactic.PlaceOrStrike();
             return;
         }
 
@@ -458,6 +462,7 @@ public class PlayerCombat : MonoBehaviour
 
     public void ResetRunResources()
     {
+        tactic.ResetField();
         Hp = maxHp;
         Gauge = 0f;
         windBuffUntil = 0f;
