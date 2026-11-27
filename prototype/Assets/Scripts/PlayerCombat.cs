@@ -5,7 +5,7 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerController), typeof(PlayerInputs))]
 public class PlayerCombat : MonoBehaviour
 {
-    enum Move { None, Light1, Light2, Light3, Strong, Branch, Special }
+    enum Move { None, Light1, Light2, Light3, Strong, Branch, ShiftSlash, Special }
     enum Command { None, Light, Strong, Special }
     enum FxKind { Heavy, Special, Switch, Hit }
 
@@ -27,6 +27,7 @@ public class PlayerCombat : MonoBehaviour
     static readonly Timing Light2 = new Timing(14, 4, 8, 8, 13, 10);
     static readonly Timing Light3 = new Timing(18, 5, 10, 0, 0, 12);
     static readonly Timing Strong = new Timing(21, 6, 11, 0, 0, 14);
+    static readonly Timing ShiftTiming = new Timing(19, 4, 10, 0, 0, 11);
     static readonly Timing Special = new Timing(26, 8f, 9f, 0, 0, 26);
 
     public float maxHp = 500f;
@@ -50,6 +51,12 @@ public class PlayerCombat : MonoBehaviour
     public Vector3 switchRotation = new Vector3(0f, 0f, 90f);
 
     public Element CurrentElement { get; private set; } = Element.Fire;
+    public int ActiveSlot { get; private set; }
+    public Element FirstElement { get; private set; }
+    public Element SecondElement { get; private set; }
+    public Element ReactionOpener { get; private set; }
+    public Element ReactionFinisher { get; private set; }
+    public float LastReactionAt { get; private set; } = float.NegativeInfinity;
     public float Hp { get; private set; }
     public float Gauge { get; private set; }
     public bool IsDead { get; private set; }
@@ -58,17 +65,28 @@ public class PlayerCombat : MonoBehaviour
     public bool IsAttackPaused => Time.unscaledTime < impactPauseUntil;
     public bool IsUltimateWindup => move == Move.Special && frame < Special.HitStart && !IsDead;
     public float UltimateWindupProgress => Mathf.Clamp01(frame / Special.HitStart);
+    public int LightComboStep => move == Move.Light1 ? 1 : move == Move.Light2 ? 2 : move == Move.Light3 ? 3 : 0;
+    public bool IsHeavyMove => move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash;
+    public bool IsShiftSlashReady => !IsDead && move != Move.Special && move != Move.ShiftSlash &&
+        (Time.time <= shiftWindowUntil || (move == Move.Light2 && frame >= Light2.ChainStart) ||
+         move == Move.Light3 || ((move == Move.Strong || move == Move.Branch) && frame >= Strong.HitStart));
+    public bool IsDodgingNow => controller != null && controller.IsDodging;
+    public bool DodgeReadyNow => controller == null || controller.DodgeReady;
+    public float LastLightAt { get; private set; } = float.NegativeInfinity;
+    public float LastHeavyAt { get; private set; } = float.NegativeInfinity;
+    public float LastSwitchAt { get; private set; } = float.NegativeInfinity;
+    public float LastShiftSlashAt { get; private set; } = float.NegativeInfinity;
 
     PlayerController controller;
     PlayerInputs input;
-    TriangleTactic tactic;
     Animator anim;
     AttackPose pose;
     Move move;
     Timing timing;
     Element attackElement;
     Command queued;
-    float queueUntil, frame, speed, invincibleUntil, windBuffUntil, impactPauseUntil;
+    int queuedShiftSlot = -1;
+    float queueUntil, shiftQueueUntil, frame, speed, invincibleUntil, windBuffUntil, impactPauseUntil, shiftWindowUntil;
     int hits;
     Vector3 attackOrigin, attackForward;
     readonly List<Enemy> candidates = new List<Enemy>(20);
@@ -78,7 +96,10 @@ public class PlayerCombat : MonoBehaviour
     {
         controller = GetComponent<PlayerController>();
         input = GetComponent<PlayerInputs>();
-        if (!TryGetComponent(out tactic)) tactic = gameObject.AddComponent<TriangleTactic>();
+        BattleLoadout.GetForScene(gameObject.scene.name, out var first, out var second);
+        FirstElement = first;
+        SecondElement = second;
+        CurrentElement = first;
         Hp = maxHp;
     }
 
@@ -105,9 +126,37 @@ public class PlayerCombat : MonoBehaviour
         int elementStep = input.ElementStep;
         if (elementStep != 0)
         {
-            CurrentElement = ElementUtil.Next(CurrentElement, elementStep);
-            if (move == Move.None) ApplySwordColor();
-            PlayEffect(FxKind.Switch, CurrentElement, transform.position, transform.forward);
+            int requestedSlot = elementStep > 0 ? 1 : 0;
+            if (IsShiftSlashReady)
+            {
+                TriggerShiftSlash(requestedSlot);
+                return;
+            }
+            // 通常1〜2段目中に少し早く押した場合は0.25秒だけ先行入力を保持し、〆タイミングで確実に特殊切替斬りを発動
+            if (move == Move.Light1 || move == Move.Light2)
+            {
+                queuedShiftSlot = requestedSlot;
+                shiftQueueUntil = Time.time + .28f;
+            }
+            else if (ActiveSlot != requestedSlot)
+            {
+                ActiveSlot = requestedSlot;
+                CurrentElement = ActiveSlot == 0 ? FirstElement : SecondElement;
+                LastSwitchAt = Time.unscaledTime;
+                if (move == Move.None) ApplySwordColor();
+                PlayEffect(FxKind.Switch, CurrentElement, transform.position, transform.forward);
+            }
+        }
+        if (queuedShiftSlot >= 0)
+        {
+            if (Time.time > shiftQueueUntil) queuedShiftSlot = -1;
+            else if (IsShiftSlashReady)
+            {
+                int slot = queuedShiftSlot;
+                queuedShiftSlot = -1;
+                TriggerShiftSlash(slot);
+                return;
+            }
         }
 
         if (controller.IsDodging || (input.Dodge && controller.DodgeReady && CanDodge))
@@ -120,8 +169,6 @@ public class PlayerCombat : MonoBehaviour
             if (command == Command.Light) Begin(Move.Light1);
             else if (command == Command.Strong) Begin(Move.Strong);
             else if (command == Command.Special && Gauge >= maxGauge) Begin(Move.Special);
-            else if (command == Command.None && input.Tactic && Time.timeScale > 0f && !controller.Locked)
-                tactic.PlaceOrStrike();
             return;
         }
 
@@ -171,12 +218,28 @@ public class PlayerCombat : MonoBehaviour
             IsLight ? Color.white : ElementUtil.GetColor(attackElement));
     }
 
+    void TriggerShiftSlash(int requestedSlot)
+    {
+        int targetSlot = requestedSlot != ActiveSlot ? requestedSlot : 1 - ActiveSlot;
+        ActiveSlot = targetSlot;
+        CurrentElement = ActiveSlot == 0 ? FirstElement : SecondElement;
+        LastSwitchAt = Time.unscaledTime;
+        LastShiftSlashAt = Time.unscaledTime;
+        shiftWindowUntil = 0f;
+        ApplySwordColor();
+        PlayEffect(FxKind.Switch, CurrentElement, transform.position, transform.forward);
+        Begin(Move.ShiftSlash);
+    }
+
     void Begin(Move next)
     {
         FinishAttack();
         move = next;
+        if (next == Move.Light1 || next == Move.Light2 || next == Move.Light3) LastLightAt = Time.unscaledTime;
+        else if (next == Move.Strong || next == Move.Branch || next == Move.ShiftSlash) LastHeavyAt = Time.unscaledTime;
         timing = next == Move.Light1 ? Light1 : next == Move.Light2 ? Light2 :
-            next == Move.Light3 ? Light3 : next == Move.Special ? Special : Strong;
+            next == Move.Light3 ? Light3 : next == Move.ShiftSlash ? ShiftTiming :
+            next == Move.Special ? Special : Strong;
         speed = IsLight ? AttackSpeed : 1f;
         attackElement = CurrentElement;
         Vector3 direction = controller.InputDirection();
@@ -187,8 +250,13 @@ public class PlayerCombat : MonoBehaviour
         hitSet.Clear();
 
         if (next == Move.Light2) controller.StepForward(.9f);
+        else if (next == Move.ShiftSlash) controller.StepForward(1.35f);
         attackOrigin = transform.position;
         float duration = timing.Duration / (30f * speed);
+        if (next == Move.Light3 || next == Move.Branch || next == Move.Strong)
+            shiftWindowUntil = Time.time + duration + .85f;
+        else if (next == Move.ShiftSlash || next == Move.Special)
+            shiftWindowUntil = 0f;
         controller.SlowFor(duration + (IsLight || next == Move.Special ? 0f : .04f),
             next == Move.Special ? 0f : .18f);
         if (next != Move.Special) return;
@@ -237,7 +305,18 @@ public class PlayerCombat : MonoBehaviour
         }
 
         CombatPresentation.Sound(0, center);
-        if (!IsLight) PlayEffect(FxKind.Heavy, attackElement, center, attackForward);
+        if (move == Move.ShiftSlash)
+        {
+            CombatPresentation.ShiftSlashImpact(center, attackForward, attackElement);
+            return;
+        }
+        if (IsLight)
+        {
+            CombatPresentation.PlayLightSlashFx(center, attackForward, LightComboStep);
+            return;
+        }
+        CombatPresentation.PlayElementSlashFx(center, attackForward, attackElement, move == Move.Branch);
+        PlayEffect(FxKind.Heavy, attackElement, center, attackForward);
     }
 
     void ResolveImpact()
@@ -245,6 +324,20 @@ public class PlayerCombat : MonoBehaviour
         candidates.Clear();
         candidates.AddRange(Enemy.All);
         Vector3 source = move == Move.Special ? attackOrigin : transform.position;
+        if (move == Move.ShiftSlash)
+        {
+            // 特殊切替攻撃（シフトスラッシュ）：周囲360°を新属性で薙ぎ払い、即座に属性反応・刻印を起こす
+            const float shiftRadius = 5.4f;
+            foreach (var enemy in candidates)
+            {
+                if (!CanHit(enemy)) continue;
+                Vector3 target = enemy.AttackTargetFrom(source);
+                if (FlatDistanceSquared(source, target) > shiftRadius * shiftRadius || !ArenaGeometry.ClearPath(source, target)) continue;
+                Hit(enemy, heavyDamage * 1.15f, attackElement, AwayFrom(enemy, source) * 1.9f);
+                if (!enemy.isBoss) enemy.Interrupt(.40f);
+            }
+            return;
+        }
         if (IsLight)
         {
             float range = move == Move.Light3 ? 5.1f : 4f;
@@ -377,7 +470,10 @@ public class PlayerCombat : MonoBehaviour
     {
         if (!hitSet.Add(enemy)) return;
         Vector3 hitPosition = enemy.AttackTargetFrom(transform.position) + Vector3.up * .9f;
-        if (!enemy.TakeHit(damage, element, knockback)) return;
+        bool accepted = element.HasValue
+            ? enemy.ApplyElementHit(element.Value, damage, knockback, this, move == Move.Special)
+            : enemy.TakeHit(damage, null, knockback);
+        if (!accepted) return;
         if (enemy.isBoss && !enemy.IsDead && !IsLight && !enemy.IsBroken)
             enemy.DamageBreak(move == Move.Special ? 45f : 25f);
         bool first = hits == 0;
@@ -462,12 +558,25 @@ public class PlayerCombat : MonoBehaviour
 
     public void ResetRunResources()
     {
-        tactic.ResetField();
         Hp = maxHp;
         Gauge = 0f;
         windBuffUntil = 0f;
-        CurrentElement = Element.Fire;
+        ActiveSlot = 0;
+        CurrentElement = FirstElement;
+        LastReactionAt = float.NegativeInfinity;
         ApplySwordColor();
+    }
+
+    public void RecordReaction(Element opener, Element finisher)
+    {
+        ReactionOpener = opener;
+        ReactionFinisher = finisher;
+        LastReactionAt = Time.time;
+    }
+
+    public void GainTailwind(float duration)
+    {
+        windBuffUntil = Mathf.Max(windBuffUntil, Time.time + duration);
     }
 
     public void RestoreHealth(float amount) { if (!IsDead && amount > 0f) Hp = Mathf.Min(maxHp, Hp + amount); }

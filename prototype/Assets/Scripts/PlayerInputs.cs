@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 // PC / ゲームパッド入力。Input Systemのアクションをコードで定義。
 public class PlayerInputs : MonoBehaviour
 {
-    InputAction move, look, mouseLook, attack, heavy, dodge, special, tactic, next, previous;
+    InputAction move, look, mouseLook, attack, heavy, dodge, special, next, previous;
     bool ownsCursor;
     int mouseCaptureFrame=-100;
 
@@ -17,7 +17,6 @@ public class PlayerInputs : MonoBehaviour
     public bool Heavy => heavy.WasPressedThisFrame();
     public bool Dodge => dodge.WasPressedThisFrame();
     public bool Special => special.WasPressedThisFrame();
-    public bool Tactic => tactic.WasPressedThisFrame();
     public int ElementStep => (next.WasPressedThisFrame() ? 1 : 0) - (previous.WasPressedThisFrame() ? 1 : 0);
 
     static InputAction Btn(string name, string pad, string key)
@@ -44,7 +43,6 @@ public class PlayerInputs : MonoBehaviour
         heavy = Btn("Heavy", "<Gamepad>/buttonNorth", "<Keyboard>/g");
         dodge = Btn("Dodge", "<Gamepad>/buttonSouth", "<Keyboard>/space");
         special = Btn("Special", "<Gamepad>/buttonEast", "<Keyboard>/z");
-        tactic = Btn("Encircle", "<Gamepad>/leftTrigger", "<Keyboard>/t");
         next = Btn("Next element", "<Gamepad>/rightShoulder", "<Keyboard>/e");
         previous = Btn("Previous element", "<Gamepad>/leftShoulder", "<Keyboard>/q");
     }
@@ -52,14 +50,14 @@ public class PlayerInputs : MonoBehaviour
     void OnEnable()
     {
         move.Enable(); look.Enable(); mouseLook.Enable(); attack.Enable(); heavy.Enable();
-        dodge.Enable(); special.Enable(); tactic.Enable();
+        dodge.Enable(); special.Enable();
         next.Enable(); previous.Enable();
     }
 
     void OnDisable()
     {
         move.Disable(); look.Disable(); mouseLook.Disable(); attack.Disable(); heavy.Disable();
-        dodge.Disable(); special.Disable(); tactic.Disable();
+        dodge.Disable(); special.Disable();
         next.Disable(); previous.Disable();
         ReleaseCursor();
     }
@@ -85,7 +83,7 @@ public class PlayerInputs : MonoBehaviour
     void OnDestroy()
     {
         move?.Dispose();look?.Dispose();mouseLook?.Dispose();attack?.Dispose();heavy?.Dispose();
-        dodge?.Dispose();special?.Dispose();tactic?.Dispose();
+        dodge?.Dispose();special?.Dispose();
         next?.Dispose(); previous?.Dispose();
     }
 }

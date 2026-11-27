@@ -148,6 +148,13 @@ public class SettingsMenu : MonoBehaviour
         var pad = Gamepad.current;
         bool toggle = (pad != null && pad.startButton.wasPressedThisFrame) || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame);
         var flow=GetComponent<SceneFlowUI>();
+        if (!opened && flow != null && flow.LobbyOpen &&
+            ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
+             (pad != null && pad.buttonEast.wasPressedThisFrame)))
+        {
+            flow.CloseLobby();
+            return;
+        }
         if(!opened && flow!=null && flow.help!=null && flow.help.gameObject.activeSelf &&
             ((Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame)||(pad!=null&&pad.buttonEast.wasPressedThisFrame)))
         { flow.ToggleHelp();return; }

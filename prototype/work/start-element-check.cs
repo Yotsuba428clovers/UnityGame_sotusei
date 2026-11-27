@@ -1,0 +1,1 @@
+ElementReleaseCheck.Begin(); return "started";

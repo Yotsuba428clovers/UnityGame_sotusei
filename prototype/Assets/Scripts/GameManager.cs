@@ -19,8 +19,12 @@ public class GameManager : MonoBehaviour
 
     public GameState State { get; private set; } = GameState.Playing;
     public int Kills { get; private set; }
+    public int Coins { get; private set; }
+    public float LastCoinAt { get; private set; } = float.NegativeInfinity;
     public int Combo { get; private set; }
     public int MaxCombo { get; private set; }
+    public float ElapsedTime => runSeconds;
+    public bool IsEndless => BattleLoadout.IsEndless;
     public string BannerText { get; private set; } = "";
     public float BannerRemaining { get { return Mathf.Max(0f, bannerUntil - Time.unscaledTime); } }
     public bool ComboActive { get { return Time.time < comboExpire; } }
@@ -44,6 +48,13 @@ public class GameManager : MonoBehaviour
         comboExpire = Time.time + 2.5f;
     }
 
+    public void AddCoins(int amount)
+    {
+        if (State != GameState.Playing || amount <= 0) return;
+        Coins += amount;
+        LastCoinAt = Time.unscaledTime;
+    }
+
     public void ShowBanner(string text, float seconds)
     {
         BannerText = text;
@@ -53,6 +64,16 @@ public class GameManager : MonoBehaviour
     public void OnEnemyKilled(Enemy e)
     {
         if (State != GameState.Playing) return;
+        if (IsEndless)
+        {
+            Kills++;
+            if (e.isBoss)
+            {
+                AddCoins(25);
+                ShowBanner(UiLanguage.Pick("ボス撃破！ +25 コイン", "BOSS DEFEATED! +25 COINS"), 1.6f);
+            }
+            return;
+        }
         if (!e.isBoss)
         {
             Kills++;

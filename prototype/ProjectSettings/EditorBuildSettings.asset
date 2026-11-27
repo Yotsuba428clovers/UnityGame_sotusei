@@ -11,4 +11,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/battleScene.unity
     guid: 4ac35d829b8a9494da4477d2136b7717
+  - enabled: 1
+    path: Assets/Scenes/StormCourt.unity
+    guid: 1333790216224bf2a40711c17047877a
   m_configObjects: {}

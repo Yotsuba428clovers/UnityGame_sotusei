@@ -98,6 +98,10 @@ public sealed class CoinDrop : MonoBehaviour
         transform.Rotate(Vector3.up, 1080f * Time.deltaTime, Space.World);
         transform.localScale = Vector3.one * (1f - Mathf.SmoothStep(0f, 1f, (flight - 0.5f) * 2f));
         if (flight >= 1f)
+        {
+            GameManager.Instance?.AddCoins(1);
+            CombatPresentation.CoinPickup();
             Destroy(gameObject);
+        }
     }
 }

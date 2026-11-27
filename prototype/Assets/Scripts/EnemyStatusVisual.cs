@@ -21,8 +21,13 @@ public sealed class EnemyStatusVisual : MonoBehaviour
     readonly List<Renderer> models=new List<Renderer>();
     Enemy enemy;
     GameObject status;
-    Text label;
-    string lastText;
+    GameObject wardShieldFx;
+    Text sigil;
+    Text wardTag;
+    Image timer;
+    readonly List<Image> wardPips = new List<Image>();
+    static readonly string[] Glyphs = { "▲", "❄", "ϟ", "↻" };
+
     bool hasPreviousColor;
     Color previousColor;
 
@@ -57,23 +62,51 @@ public sealed class EnemyStatusVisual : MonoBehaviour
     }
     void BuildLabel()
     {
-        status=new GameObject("Active Status",typeof(RectTransform),typeof(Canvas),typeof(Image));
-        status.transform.SetParent(transform,false);
-        status.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
-        status.GetComponent<RectTransform>().sizeDelta=new Vector2(420,70);
-        var backdrop=status.GetComponent<Image>();backdrop.color=new Color(.015f,.02f,.03f,.78f);backdrop.raycastTarget=false;
-        status.transform.localScale=Vector3.one*(.008f/Mathf.Max(.01f,transform.lossyScale.x));
-        var text=new GameObject("Status names",typeof(RectTransform),typeof(Text),typeof(Outline));
-        text.transform.SetParent(status.transform,false);
-        var rect=text.GetComponent<RectTransform>();rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.sizeDelta=Vector2.zero;
-        label=text.GetComponent<Text>();label.font=UiLanguage.JapaneseFont;label.fontSize=46;
-        label.alignment=TextAnchor.MiddleCenter;label.raycastTarget=false;
-        label.resizeTextForBestFit=true;label.resizeTextMinSize=24;label.resizeTextMaxSize=46;
-        var outline=text.GetComponent<Outline>();outline.effectColor=new Color(0,0,0,.95f);outline.effectDistance=new Vector2(1,-1);
+        status = new GameObject("Element sigil", typeof(RectTransform), typeof(Canvas));
+        status.transform.SetParent(transform, false);
+        status.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        status.GetComponent<RectTransform>().sizeDelta = new Vector2(54, 64);
+        status.transform.localScale = Vector3.one * (.011f / Mathf.Max(.01f, transform.lossyScale.x));
+
+        var plate = Shape("Sigil plate", Vector2.zero, new Vector2(39,39));
+        plate.rectTransform.localRotation = Quaternion.Euler(0,0,45);
+        plate.color = new Color(.025f,.035f,.07f,.94f);
+        sigil = new GameObject("Attunement", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        sigil.transform.SetParent(status.transform, false);
+        sigil.rectTransform.sizeDelta = new Vector2(52,50);
+        sigil.font = UiLanguage.JapaneseFont;
+        sigil.fontSize = 33;
+        sigil.alignment = TextAnchor.MiddleCenter;
+        sigil.raycastTarget = false;
+        timer = Shape("Primer time", new Vector2(-17,-17), new Vector2(34,3));
+        timer.rectTransform.pivot = new Vector2(0,.5f);
+
+        wardTag = new GameObject("Ward label", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        wardTag.transform.SetParent(status.transform, false);
+        wardTag.rectTransform.anchoredPosition = new Vector2(0f, -49f);
+        wardTag.rectTransform.sizeDelta = new Vector2(150f, 26f);
+        wardTag.font = UiLanguage.JapaneseFont;
+        wardTag.fontSize = 18;
+        wardTag.alignment = TextAnchor.MiddleCenter;
+        wardTag.raycastTarget = false;
+        var outline = wardTag.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(.02f, .03f, .06f, .95f);
+        outline.effectDistance = new Vector2(1.4f, -1.4f);
+
         status.SetActive(false);
     }
+
+    Image Shape(string name, Vector2 position, Vector2 size)
+    {
+        var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        image.transform.SetParent(status.transform, false);
+        image.rectTransform.anchoredPosition = position;
+        image.rectTransform.sizeDelta = size;
+        image.raycastTarget = false;
+        return image;
+    }
+
     public Color CurrentTint { get; private set; }
-    public string StatusText => label!=null?label.text:"";
     public void RefreshNow()
     {
         bool burn=!enemy.IsDead&&enemy.IsBurning;
@@ -100,27 +133,53 @@ public sealed class EnemyStatusVisual : MonoBehaviour
             foreach(var slot in slots)Paint(slot,visualTint,active || hitFlash);
             previousColor=visualTint;hasPreviousColor=true;
         }
-        var names=new List<string>();
-        if(burn)names.Add(UiLanguage.Pick("炎上","BURNING"));
-        if(ice)names.Add(enemy.IsFrozen?UiLanguage.Pick("凍結","FROZEN"):UiLanguage.Pick("冷却","CHILLED"));
-        if(shock)names.Add(UiLanguage.Pick("感電","SHOCKED"));
-        if(wind)names.Add(UiLanguage.Pick("吹き飛ばし","KNOCKBACK"));
-        if(broken)names.Add(UiLanguage.Pick("ブレイク","BREAK"));
-        string content=string.Join(" / ",names);
-        if(content!=lastText)
+        Element? primed = enemy.PrimedElement;
+        bool resolved = Time.time - enemy.LastReactionAt < .24f;
+        bool hasWard = !enemy.IsDead && enemy.WardRemaining > 0;
+        UpdateWardShieldVisual(hasWard);
+
+        bool show = !enemy.IsDead && (primed.HasValue || hasWard || resolved);
+        if (status.activeSelf != show) status.SetActive(show);
+        if (!show) return;
+
+        int capacity = enemy.WardCapacity;
+        while (wardPips.Count < capacity)
         {
-            label.text=content;lastText=content;
-            status.GetComponent<RectTransform>().sizeDelta=new Vector2(Mathf.Clamp(label.preferredWidth+36,130,480),70);
+            int i = wardPips.Count;
+            wardPips.Add(Shape("Ward segment", new Vector2((i - (capacity-1)*.5f)*17,-32), new Vector2(14,5)));
         }
-        status.SetActive(active);
-        if(active)
+        for (int i=0; i<wardPips.Count; i++)
         {
-            float top=transform.position.y+1.8f;
-            foreach(var model in models)if(model!=null&&model.enabled)top=Mathf.Max(top,model.bounds.max.y);
-            status.transform.position=new Vector3(transform.position.x,top+.25f,transform.position.z);
-            if(Camera.main!=null)status.transform.rotation=Camera.main.transform.rotation;
-            label.color=Color.Lerp(tint,Color.white,.8f);
+            var pip=wardPips[i];
+            pip.enabled = enemy.WardRemaining > 0 && i < capacity;
+            pip.color = i < enemy.WardRemaining ? new Color(1f,.80f,.34f) : new Color(.21f,.23f,.31f);
         }
+        sigil.text = primed.HasValue ? Glyphs[(int)primed.Value] : resolved ? "✦" : "◇";
+        sigil.color = primed.HasValue ? ElementUtil.GetColor(primed.Value) :
+            resolved ? Color.white : new Color(1f,.80f,.34f);
+        if (wardTag != null)
+        {
+            bool showWardText = enemy.WardRemaining > 0;
+            wardTag.enabled = showWardText;
+            if (showWardText)
+            {
+                wardTag.font = UiLanguage.English ? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") : UiLanguage.JapaneseFont;
+                wardTag.text = primed.HasValue
+                    ? UiLanguage.Pick("あと1撃で破壊!", "+1 HIT TO BREAK!")
+                    : UiLanguage.Pick("結界 (強×2)", "WARD (STRONG×2)");
+                wardTag.color = primed.HasValue ? Color.Lerp(sigil.color, Color.white, .35f) : new Color(1f, .86f, .38f);
+            }
+        }
+        timer.enabled = primed.HasValue;
+        if (primed.HasValue)
+        {
+            timer.color = sigil.color;
+            timer.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 34f * enemy.PrimeRemaining / ElementReactions.Window);
+        }
+        float top=transform.position.y+1.65f;
+        foreach(var model in models) if(model && model.enabled) top=Mathf.Max(top,model.bounds.max.y);
+        status.transform.position = new Vector3(transform.position.x, top+.48f, transform.position.z);
+        if(Camera.main) status.transform.rotation = Camera.main.transform.rotation;
     }
     static Color Tint(Element element)
     {
@@ -171,5 +230,33 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         hasPreviousColor=false;
         if(status!=null)status.SetActive(false);
     }
-    void OnDestroy() { foreach(var slot in slots)if(slot.material!=null)Destroy(slot.material); }
+    void UpdateWardShieldVisual(bool active)
+    {
+        if (active)
+        {
+            if (wardShieldFx == null)
+            {
+                var cat = BattleVfxAudioCatalog.Load();
+                if (cat != null && cat.wardShieldLoop != null)
+                {
+                    wardShieldFx = Instantiate(cat.wardShieldLoop, transform, false);
+                    wardShieldFx.transform.localPosition = Vector3.up * 1.0f;
+                    wardShieldFx.transform.localScale = Vector3.one * .78f;
+                    EnemyCutInVisibility.Track(wardShieldFx);
+                }
+            }
+            if (wardShieldFx != null && !wardShieldFx.activeSelf) wardShieldFx.SetActive(true);
+        }
+        else if (wardShieldFx != null)
+        {
+            Destroy(wardShieldFx);
+            wardShieldFx = null;
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (wardShieldFx != null) Destroy(wardShieldFx);
+        foreach(var slot in slots)if(slot.material!=null)Destroy(slot.material);
+    }
 }

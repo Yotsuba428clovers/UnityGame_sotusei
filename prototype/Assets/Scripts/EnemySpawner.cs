@@ -1,14 +1,20 @@
 using UnityEngine;
 
-// Spawns the next group after the current one is defeated.
+// 通常戦（4ウェーブ＋ボス）およびエンドレスモード（プレイヤー周囲360°からの無限スポーン）を管理する
 public class EnemySpawner : MonoBehaviour
 {
     public const int WaveCount = 4;
     public const int EnemiesPerWave = GameManager.KillGoal / WaveCount;
+    public const int KillsPerEndlessPhase = 20;
+
     public Transform player;
     public GameObject enemyPrefab;
     public GameObject bossPrefab;
     public int Wave { get; private set; }
+    public bool IsEndless { get; private set; }
+    public int EndlessPhase { get; private set; } = 1;
+
+    bool stormCourt;
 
     const int Columns = 5;
     Vector3 stageOrigin;
@@ -17,20 +23,53 @@ public class EnemySpawner : MonoBehaviour
     float nextWaveAt = -1f;
     bool bossReleased;
 
+    // エンドレス用の出現管理
+    float nextEndlessSpawnAt;
+    int endlessSpawnCounter;
+    int lastEndlessBossPhase;
+
     void Start()
     {
         if (player == null) return;
+        stormCourt = BattleLoadout.StageForScene(gameObject.scene.name) == BattleStage.Storm;
+        IsEndless = BattleLoadout.IsEndless;
         stageOrigin = player.position;
         stageRotation = Quaternion.Euler(0f, player.eulerAngles.y, 0f);
         ordinaryHeight = BodyHeight(player, 1.65f);
-        SpawnWave();
+
+        if (IsEndless)
+            StartEndless();
+        else
+            SpawnWave();
+    }
+
+    void StartEndless()
+    {
+        Wave = 1;
+        EndlessPhase = 1;
+        lastEndlessBossPhase = 0;
+        GameManager.Instance?.ShowBanner(UiLanguage.Pick("∞ エンドレス開始", "∞ ENDLESS START"), 1.35f);
+        HUD.ShowTacticalGuide(
+            "∞ エンドレス：プレイヤーの周囲360°から敵が途切れず出現！ 限界まで斬り抜け！",
+            "∞ ENDLESS: Enemies surround you from all 360°! Survive and chain reactions as far as you can!",
+            6.5f);
+        SpawnRingAroundPlayer(12, 0);
+        nextEndlessSpawnAt = Time.time + 2.2f;
     }
 
     void Update()
     {
         var game = GameManager.Instance;
-        if (player == null || game == null || game.State != GameManager.GameState.Playing ||
-            bossReleased || SettingsMenu.BlocksGameplay || game.Kills < Wave * EnemiesPerWave) return;
+        if (player == null || game == null || game.State != GameManager.GameState.Playing || SettingsMenu.BlocksGameplay)
+            return;
+
+        if (IsEndless)
+        {
+            UpdateEndless(game);
+            return;
+        }
+
+        if (bossReleased || game.Kills < Wave * EnemiesPerWave) return;
 
         if (nextWaveAt < 0f) nextWaveAt = Time.time + .55f;
         if (Time.time < nextWaveAt) return;
@@ -39,38 +78,197 @@ public class EnemySpawner : MonoBehaviour
         else SpawnBoss();
     }
 
+    void UpdateEndless(GameManager game)
+    {
+        int newPhase = 1 + game.Kills / KillsPerEndlessPhase;
+        if (newPhase > EndlessPhase)
+        {
+            EndlessPhase = newPhase;
+            Wave = EndlessPhase;
+            GameManager.Instance?.ShowBanner($"ENDLESS  PHASE {EndlessPhase}", 1.25f);
+            if (EndlessPhase == 2)
+            {
+                HUD.ShowTacticalGuide(
+                    "PHASE 2：周囲から結界兵が混ざり始めた！ 強攻撃 [△/G] 2回で結界を砕け！",
+                    "PHASE 2: Warded foes join the ambush — shatter them with 2 Strong hits [△/G]!",
+                    6.0f);
+            }
+            else if (EndlessPhase % 3 == 0 && lastEndlessBossPhase != EndlessPhase && Enemy.Boss == null)
+            {
+                lastEndlessBossPhase = EndlessPhase;
+                SpawnBossAroundPlayer();
+            }
+        }
+
+        int targetAlive = Mathf.Min(28, 15 + (EndlessPhase - 1) * 2);
+        if (Enemy.All.Count >= targetAlive || Time.time < nextEndlessSpawnAt) return;
+
+        int batch = Mathf.Clamp(targetAlive - Enemy.All.Count, 3, 6);
+        int wardedCount = 0;
+        if (EndlessPhase >= 2)
+        {
+            float wardChance = Mathf.Min(.35f, .12f + (EndlessPhase - 2) * .06f);
+            for (int i = 0; i < batch; i++)
+                if (Random.value < wardChance) wardedCount++;
+        }
+        SpawnRingAroundPlayer(batch, wardedCount);
+
+        float interval = Mathf.Max(1.15f, 2.35f - (EndlessPhase - 1) * .16f);
+        nextEndlessSpawnAt = Time.time + interval;
+    }
+
+    // プレイヤー周囲360°の安全な足場へバランスよく包囲スポーンさせる
+    void SpawnRingAroundPlayer(int count, int wardedCount)
+    {
+        float baseAngle = Random.Range(0f, 360f);
+        float step = 360f / Mathf.Max(1, count);
+        for (int i = 0; i < count; i++)
+        {
+            float angleDeg = baseAngle + step * i + Random.Range(-step * .28f, step * .28f);
+            Vector3 spawnPos = FindSafeRingPointAroundPlayer(angleDeg, 9.5f, 15.5f);
+            int ward = 0;
+            if (i < wardedCount)
+                ward = (EndlessPhase >= 4 && (endlessSpawnCounter % 3 == 0)) ? 2 : 1;
+            endlessSpawnCounter++;
+            SpawnAtWorldPosition(enemyPrefab, spawnPos, false, ward);
+        }
+    }
+
+    void SpawnBossAroundPlayer()
+    {
+        float angleDeg = player.eulerAngles.y + Random.Range(-40f, 40f);
+        Vector3 spawnPos = FindSafeRingPointAroundPlayer(angleDeg, 11.5f, 15.0f);
+        SpawnAtWorldPosition(bossPrefab, spawnPos, true, 0);
+        GameManager.Instance?.ShowBanner(UiLanguage.Pick("強敵ボス乱入！", "BOSS INVASION!"), 1.55f);
+        CameraFollow.Shake(.22f, .4f);
+    }
+
+    Vector3 FindSafeRingPointAroundPlayer(float startAngleDeg, float minRadius, float maxRadius)
+    {
+        Vector3 center = player.position;
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            float angle = (startAngleDeg + attempt * 31f) * Mathf.Deg2Rad;
+            float dist = Random.Range(minRadius, maxRadius);
+            Vector3 candidate = center + new Vector3(Mathf.Sin(angle) * dist, 0f, Mathf.Cos(angle) * dist);
+            if (!TrySampleFloor(candidate, out float floorY)) continue;
+            candidate.y = floorY;
+            if (!ArenaGeometry.ClearPath(center, candidate)) continue;
+            return candidate;
+        }
+
+        // 狭い場所やアリーナ端にいる場合はプレイヤー近傍の安全な床へフォールバック
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            float angle = (startAngleDeg + attempt * 45f) * Mathf.Deg2Rad;
+            Vector3 candidate = center + new Vector3(Mathf.Sin(angle) * 6.0f, 0f, Mathf.Cos(angle) * 6.0f);
+            if (TrySampleFloor(candidate, out float floorY))
+            {
+                candidate.y = floorY;
+                return candidate;
+            }
+        }
+        return center + player.forward * 5.5f;
+    }
+
+    static bool TrySampleFloor(Vector3 position, out float y)
+    {
+        if (ArenaGeometry.SampleMeadowFloor(position, out var meadow))
+        {
+            y = meadow.point.y;
+            return true;
+        }
+        if (Physics.Raycast(position + Vector3.up * 3.5f, Vector3.down, out var floor, 7.5f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+            floor.collider.GetComponentInParent<Enemy>() == null &&
+            floor.collider.GetComponentInParent<PlayerController>() == null)
+        {
+            y = floor.point.y;
+            return true;
+        }
+        y = position.y;
+        return false;
+    }
+
     void SpawnWave()
     {
         Wave++;
         GameManager.Instance?.ShowBanner($"WAVE {Wave} / {WaveCount}", 1.1f);
+        if (!stormCourt)
+        {
+            if (Wave == 1)
+                HUD.ShowTacticalGuide(
+                    "WAVE 1：通常攻撃 [□] で一掃！ 強攻撃 [△] を2回当てると「属性反応」発動！",
+                    "WAVE 1: Clear foes with Light [□] — land 2 Strong hits [△] to trigger an Element Reaction!",
+                    6.5f);
+            else if (Wave == 2)
+                HUD.ShowTacticalGuide(
+                    "「結界兵」が出現！ 通常攻撃は無効 — 強攻撃 [△] を2回当てて属性反応で結界を砕け！",
+                    "WARDED FOE APPEARS! Normal hits bounce off — land 2 Strong hits [△] to shatter the ward!",
+                    8.0f);
+        }
+        else if (Wave == 1)
+        {
+            HUD.ShowTacticalGuide(
+                "雷嵐の城塞：結界兵が最初から出現。強攻撃 [△] の2連撃で属性反応を起こし結界を破れ！",
+                "STORM COURT: Warded foes appear from Wave 1 — trigger Element Reactions with 2 Strong hits [△]!",
+                6.5f);
+        }
+        else if (Wave == 3)
+        {
+            HUD.ShowTacticalGuide(
+                "警戒：結界を2回破る必要がある強化結界兵が出現！",
+                "ALERT: Elites with 2-segment wards have entered — trigger 2 reactions to shatter them!",
+                6.0f);
+        }
         for (int index = 0; index < EnemiesPerWave; index++)
         {
             int row = index / Columns;
             float lane = index % Columns - (Columns - 1) * .5f;
             float lateral = Wave == 2 ? -3.5f : Wave == 3 ? 3.5f : 0f;
             var offset = new Vector3(lateral + lane * 1.5f + (row % 2) * .55f, 0f, 6f + row * 1.45f);
-            Spawn(enemyPrefab, offset, false);
+            if (stormCourt)
+            {
+                int wingIndex = index / 2;
+                int side = index % 2 == 0 ? -1 : 1;
+                float flankDepth = (Wave % 2 == 0 && side == -1) ? 2.4f : 0f;
+                offset = new Vector3(side * (7.5f + wingIndex % 3 * 1.35f), 0f,
+                    7f + wingIndex / 3 * 1.4f + flankDepth);
+            }
+            Spawn(enemyPrefab, offset, false, WardSegments(index));
         }
+    }
+
+    int WardSegments(int index)
+    {
+        if (stormCourt)
+        {
+            if (index == 0 || index == 1) return Wave >= 3 ? 2 : 1;
+            return (index == 12 || (Wave >= 3 && index == 13)) ? 1 : 0;
+        }
+        if (Wave <= 1) return 0;
+        if (Wave == 2) return index == 2 ? 1 : 0;
+        if (Wave == 3) return (index == 2 || index == 10) ? 1 : 0;
+        return (index == 2 || index == 10 || index == 14) ? 1 : 0;
     }
 
     void SpawnBoss()
     {
         bossReleased = true;
-        Spawn(bossPrefab, new Vector3(0f, 0f, 10f), true);
+        Spawn(bossPrefab, new Vector3(0f, 0f, stormCourt ? 14f : 10f), true, 0);
         GameManager.Instance?.ShowBanner("FINAL BOSS", 1.65f);
         CameraFollow.Shake(.2f, .4f);
     }
 
-    void Spawn(GameObject prefab, Vector3 offset, bool boss)
+    void Spawn(GameObject prefab, Vector3 offset, bool boss, int wardSegments)
     {
         Vector3 position = stageOrigin + stageRotation * offset;
-        if (ArenaGeometry.SampleMeadowFloor(position, out var meadow)) position.y = meadow.point.y;
-        else if (Physics.Raycast(position + Vector3.up * 2.5f, Vector3.down, out var floor, 5f,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
-            floor.collider.GetComponentInParent<Enemy>() == null &&
-            floor.collider.GetComponentInParent<PlayerController>() == null)
-            position.y = floor.point.y;
+        if (TrySampleFloor(position, out float y)) position.y = y;
+        SpawnAtWorldPosition(prefab, position, boss, wardSegments);
+    }
 
+    void SpawnAtWorldPosition(GameObject prefab, Vector3 position, bool boss, int wardSegments)
+    {
         Vector3 facing = Vector3.ProjectOnPlane(player.position - position, Vector3.up);
         Quaternion rotation = facing.sqrMagnitude > .01f ? Quaternion.LookRotation(facing) : stageRotation;
         GameObject actor = prefab != null ? Instantiate(prefab, position, rotation) : CreateDefault(position);
@@ -87,12 +285,24 @@ public class EnemySpawner : MonoBehaviour
                 enemy.attackDamage = 28f;
                 enemy.attackWindup = .8f;
             }
+            if (stormCourt)
+            {
+                enemy.maxHp = 950f;
+                enemy.attackDamage *= 1.15f;
+            }
+            if (IsEndless)
+            {
+                enemy.maxHp *= 1f + (EndlessPhase - 1) * .08f;
+            }
             return;
         }
 
         float height = BodyHeight(actor.transform, 2f);
         actor.transform.localScale *= Mathf.Clamp(ordinaryHeight / height, .35f, 2f);
-        enemy.maxHp = 48f;
+        float hpScale = IsEndless ? (1f + (EndlessPhase - 1) * .08f) : 1f;
+        enemy.maxHp = (stormCourt ? 72f : 48f) * hpScale;
+        if (stormCourt) enemy.moveSpeed *= 1.12f;
+        if (wardSegments > 0) enemy.SetWard(wardSegments);
     }
 
     static float BodyHeight(Transform actor, float fallback)
@@ -104,7 +314,6 @@ public class EnemySpawner : MonoBehaviour
         return bounds.size.y > .2f ? bounds.size.y : fallback;
     }
 
-    // 仮モデル(足元が原点のカプセル)
     GameObject CreateDefault(Vector3 pos)
     {
         var root = new GameObject("Enemy");
@@ -116,7 +325,6 @@ public class EnemySpawner : MonoBehaviour
         body.transform.localPosition = Vector3.up;
         body.GetComponent<Renderer>().material.color = new Color(0.55f, 0.55f, 0.6f);
 
-        // 向きが分かる「鼻」
         var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(nose.GetComponent<Collider>());
         nose.transform.SetParent(root.transform, false);

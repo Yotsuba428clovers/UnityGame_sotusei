@@ -9,8 +9,23 @@ public static class UiLanguage
     public static bool English => GameSettings.GetInt("Language", 0) == 1;
     public static event Action Changed;
     static Font japaneseFont;
+    static Font displayFont;
     public static Font JapaneseFont => japaneseFont != null ? japaneseFont :
-        japaneseFont = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic", "Meiryo", "Arial" }, 24);
+        japaneseFont = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo", "Arial" }, 24);
+    public static Font DisplayFont
+    {
+        get
+        {
+            if (displayFont != null) return displayFont;
+            displayFont = Resources.Load<Font>("UI/ReggaeOne-Regular");
+#if UNITY_EDITOR
+            if (displayFont == null)
+                displayFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/fonts/ReggaeOne-Regular.ttf");
+#endif
+            return displayFont != null ? displayFont : JapaneseFont;
+        }
+    }
+    public static void RegisterDisplayFont(Font font) { if (font != null) displayFont = font; }
     public static string Pick(string japanese, string english) => English ? english : japanese;
     public static void SetEnglish(bool english)
     {
@@ -29,19 +44,22 @@ public static class UiLanguage
         {"FIRST PERSON  >", "一人称  >"}, {"THIRD PERSON  >", "三人称  >"},
         {"ON  >", "オン  >"}, {"OFF  >", "オフ  >"}, {"CLOSE / RESUME", "閉じる / 戻る"},
         {"RESTART BATTLE", "最初からやり直す"}, {"OPTIONS / MENU / ESC  ·  CLOSE", "OPTIONS / Esc：閉じる"},
-        {"ENTER THE ARENA                                      →", "戦闘を開始                                      →"},
+        {"PREPARE LOADOUT                                      →", "出撃準備へ                                      →"},
+        {"PREPARE LOADOUT", "出撃準備へ"},
         {"HOW TO PLAY                                              +", "操作方法                                      +"},
         {"HOW TO PLAY", "操作方法"},
+        {"EN / 日本語", "日本語 / EN"},
         {"BACK TO TITLE                                          →", "タイトルへ戻る                                      →"},
         {"← TITLE", "← タイトル"}, {"ELEMENT\nSHIFT", "エレメント\nシフト"},
+        {"ELEMENT SHIFT", "エレメントシフト"},
         {"E / A     ELEMENTAL ARCHIVE", "E / A     属性の記録"},
+        {"SKY RUINS  ·  DUAL-ELEMENT ACTION", "天空遺構  ·  二属性連撃アクション"},
         {"ACTION RPG  /  PROTOTYPE 01", "アクションRPG  /  試作版01"},
         {"FOUR ELEMENTS. ONE BLADE.", "四つの属性、一振りの魔剣。"},
-        {"Change your element. Find your rhythm.\nEnter the arena and make every strike count.", "属性を変え、自分だけの戦い方を。\n魔剣を手に、戦場へ踏み出そう。"},
-        {"THE ELEMENTAL CYCLE", "巡る四つの属性"}, {"READY WHEN YOU ARE", "準備ができたら、戦闘開始"},
+        {"Equip two elements before battle.\nThe order of your strikes determines the reaction.", "魔剣に二つの属性紋章を宿して出撃。\n当てる順番で、異なる属性反応が解き放たれる。"},
+        {"AVAILABLE ELEMENTS", "選べる四つの属性"}, {"READY WHEN YOU ARE", "準備ができたら、戦闘開始"},
         {"MOUSE / KEYBOARD / CONTROLLER", "マウス / キーボード / コントローラー対応"},
         {"MASTER THE ELEMENTS", "操作方法"}, {"PREPARING THE ARENA…", "戦闘の準備中…"},
-        {"FLAME BURST!", "煉獄斬！"}, {"FROZEN WORLD!", "絶氷領域！"},
         {"STONE GUARDIAN", "石の守護者"}, {"Z / B", "Z / ○"},
         {"PLAY AGAIN  /  R", "再挑戦  /  R"}, {"BACK TO TITLE", "タイトルへ戻る"},
         {"SCENE UNAVAILABLE — CHECK BUILD SETTINGS", "シーンが未登録です。ビルド設定を確認してください。"},
@@ -97,7 +115,6 @@ public static class UiLanguage
     };
     public static string UpgradeName(UpgradeData data) => English ? UpgradeNames[(int)data.effect] : data.title;
     public static string UpgradeDescription(UpgradeData data) => English ? UpgradeDescriptions[(int)data.effect] : data.description;
-    public const string JapaneseControls = "移動　WASD / 左スティック　　 視点　マウス / 右スティック\n弱　F / □　　 強　G / △　　 回避　Space / ×　　 必殺技　Z / ○\n属性　Q・E / L1・R1　　 設定　Esc / OPTIONS　　 再挑戦　R\n弱は3連撃。弱2段目から強で属性技へ。ゲージ100で必殺技。\n\n三角包囲　T / LT（L2）で杭を2本、2～18m離して置く。\n自分が3つ目の頂点。敵3体かブレイク中のボスを囲み、同じボタンで攻撃。\n杭から18mを超えて押すと設置し直せる。\n\n4ウェーブで敵100体を倒し、最後にボスを撃破。";
-    public const string EnglishControls = "Move  WASD / Left stick     Look  Mouse / Right stick\nLight  F / Square     Strong  G / Triangle     Dodge  Space / Cross     ULT  Z / Circle\nElements  Q, E / L1, R1     Settings  Esc / OPTIONS     Retry  R\nChain three lights or press strong after light 2. Use ULT at 100 charge.\n\nTriangle strike   Press T / LT (L2) to plant two markers 2–18 m apart.\nMove to form the third corner. Enclose 3 enemies or a broken boss, then press again.\nPress more than 18 m from either marker to start over.\n\nClear four waves of 25, then defeat the boss.";
+    public const string JapaneseControls = "移動　WASD / 左スティック　　 視点　マウス / 右スティック\n弱　F / □　　 強　G / △　　 回避　Space / ×　　 必殺技　Z / ○\n第1属性　Q / L1　　 第2属性　E / R1　　 設定　Esc / OPTIONS\n\nロビーでステージと2属性を選択。同じ属性を2枠に装備することもできます。\n強攻撃で敵に属性を付着させ、紋が消える前にもう一度属性攻撃。\n当てる順番で反応が変わります。結界兵は反応で結界を割ってから倒そう。";
+    public const string EnglishControls = "Move  WASD / Left stick     Look  Mouse / Right stick\nLight  F / Square     Strong  G / Triangle     Dodge  Space / Cross     ULT  Z / Circle\nSlot 1  Q / LB     Slot 2  E / RB     Settings  Esc / Options\n\nChoose a stage and two elements in the lobby. Matching slots are allowed.\nPrime with a strong attack. Land another elemental hit before the sigil fades.\nHit order determines the reaction. Break enemy wards with reactions to expose their HP.";
 }
-

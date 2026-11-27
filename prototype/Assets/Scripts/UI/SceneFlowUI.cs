@@ -11,12 +11,23 @@ public class SceneFlowUI : MonoBehaviour
     public CanvasGroup content;
     public CanvasGroup curtain;
     public RectTransform emblem;
+    public CanvasGroup crestFlash;
     public CanvasGroup help;
     public Button primaryButton;
     public Text status;
+    public Font displayFont;
+
     bool transitioning;
+    bool openingLobby;
     Vector2 origin;
     PlayerCombat battlePlayer;
+    BattleLobby lobby;
+    public bool LobbyOpen => lobby != null && lobby.gameObject.activeSelf;
+
+    void Awake()
+    {
+        if (displayFont != null) UiLanguage.RegisterDisplayFont(displayFont);
+    }
 
     void Start()
     {
@@ -24,67 +35,117 @@ public class SceneFlowUI : MonoBehaviour
         origin = content.GetComponent<RectTransform>().anchoredPosition;
         if (titleScreen)
         {
-            Cursor.lockState=CursorLockMode.None;Cursor.visible=true;
-            AddTitleSettings();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SetupTitleButtons();
+            GameMusicPlayer.Play(GameMusicPlayer.Track.Title);
+            TitleShowcaseStage.Instance?.SetLobbyMode(false, BattleLoadout.SelectedStage);
             if (primaryButton != null) primaryButton.Select();
         }
         else if (EventSystem.current != null)
         {
-            // Battle buttons remain clickable, but pad Submit belongs to dodge.
+            // 戦闘中のパッド決定ボタンは回避に使うためUIナビゲーションを送らない
             EventSystem.current.sendNavigationEvents = false;
             EventSystem.current.SetSelectedGameObject(null);
         }
+
         StartCoroutine(Reveal());
-        if(help!=null)
+        if (help != null)
         {
-            var controls=help.transform.Find("Controls");
-            if(controls!=null)
+            var controls = help.transform.Find("Controls");
+            if (controls != null)
             {
-                var text=controls.GetComponent<Text>();
-                text.rectTransform.anchoredPosition=new Vector2(0,-5);
-                text.rectTransform.sizeDelta=new Vector2(720,285);
-                text.fontSize=21;
+                var text = controls.GetComponent<Text>();
+                text.rectTransform.anchoredPosition = new Vector2(0, -10);
+                text.rectTransform.sizeDelta = new Vector2(780, 310);
+                text.fontSize = 20;
             }
         }
         LocalizedLabel.BindTree(transform);
     }
 
-    void AddTitleSettings()
+    void SetupTitleButtons()
     {
-        var settings=GetComponent<SettingsMenu>();
-        if(settings==null)settings=gameObject.AddComponent<SettingsMenu>();
-        var how=content.transform.Find("How To Play");
-        if(how==null || content.transform.Find("Title Settings")!=null)return;
-        var copy=Instantiate(how.gameObject,content.transform);
-        copy.name="Title Settings";
-        var rect=copy.GetComponent<RectTransform>();
-        rect.sizeDelta=new Vector2(278,60);rect.anchoredPosition=new Vector2(-268,-303);
-        var howRect=how.GetComponent<RectTransform>();
-        howRect.sizeDelta=new Vector2(278,60);howRect.anchoredPosition=new Vector2(-560,-303);
-        var howLabel=how.GetComponentInChildren<Text>();howLabel.text="HOW TO PLAY";
-        howLabel.rectTransform.sizeDelta=new Vector2(246,60);
-        var label=copy.GetComponentInChildren<Text>();label.text="SETTINGS";
-        label.rectTransform.sizeDelta=new Vector2(246,60);
-        var button=copy.GetComponent<Button>();
-        button.onClick=new Button.ButtonClickedEvent();button.onClick.AddListener(settings.Open);
+        var settings = GetComponent<SettingsMenu>();
+        if (settings == null) settings = gameObject.AddComponent<SettingsMenu>();
+
+        var howTr = content.transform.Find("How To Play");
+        var setTr = content.transform.Find("Title Settings");
+        var langTr = content.transform.Find("Title Language");
+
+        // 旧シーン互換：Title Settingsが未配置の場合のみ複製生成する
+        if (setTr == null && howTr != null)
+        {
+            var copy = Instantiate(howTr.gameObject, content.transform);
+            copy.name = "Title Settings";
+            var rect = copy.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(210, 48);
+            rect.anchoredPosition = new Vector2(-370, -378);
+            var label = copy.GetComponentInChildren<Text>();
+            if (label != null) label.text = "SETTINGS";
+            setTr = copy.transform;
+        }
+
+        Button howBtn = howTr != null ? howTr.GetComponent<Button>() : null;
+        Button setBtn = setTr != null ? setTr.GetComponent<Button>() : null;
+        Button langBtn = langTr != null ? langTr.GetComponent<Button>() : null;
+
+        if (setBtn != null)
+        {
+            setBtn.onClick = new Button.ButtonClickedEvent();
+            setBtn.onClick.AddListener(settings.Open);
+        }
+        if (langBtn != null)
+        {
+            langBtn.onClick = new Button.ButtonClickedEvent();
+            langBtn.onClick.AddListener(ToggleLanguage);
+        }
+
+        // キーボード・ゲームパッドで全ボタンに確実に到達できるよう明示ナビゲーションを設定
+        if (primaryButton != null && howBtn != null)
+        {
+            SetExplicitNav(primaryButton, up: null, down: howBtn, left: null, right: setBtn != null ? setBtn : howBtn);
+            SetExplicitNav(howBtn, up: primaryButton, down: null, left: langBtn, right: setBtn);
+            if (setBtn != null)
+                SetExplicitNav(setBtn, up: primaryButton, down: null, left: howBtn, right: langBtn != null ? langBtn : howBtn);
+            if (langBtn != null)
+                SetExplicitNav(langBtn, up: primaryButton, down: null, left: setBtn != null ? setBtn : howBtn, right: howBtn);
+        }
+    }
+
+    static void SetExplicitNav(Selectable target, Selectable up, Selectable down, Selectable left, Selectable right)
+    {
+        if (target == null) return;
+        var nav = new Navigation { mode = Navigation.Mode.Explicit };
+        nav.selectOnUp = up;
+        nav.selectOnDown = down;
+        nav.selectOnLeft = left;
+        nav.selectOnRight = right;
+        target.navigation = nav;
+    }
+
+    public void ToggleLanguage()
+    {
+        if (transitioning || openingLobby || SettingsMenu.IsOpen) return;
+        UiLanguage.SetEnglish(!UiLanguage.English);
     }
 
     IEnumerator Reveal()
     {
         curtain.blocksRaycasts = true;
-        content.alpha = 0;
-        for (float t = 0; t < 1.1f; t += Time.unscaledDeltaTime)
+        content.alpha = 0f;
+        for (float t = 0f; t < .65f; t += Time.unscaledDeltaTime)
         {
-            float p = Mathf.Clamp01(t / 1.1f);
-            float ease = 1 - Mathf.Pow(1 - p, 3);
+            float p = Mathf.Clamp01(t / .65f);
+            float ease = 1f - Mathf.Pow(1f - p, 3f);
             content.alpha = ease;
-            content.GetComponent<RectTransform>().anchoredPosition = origin + Vector2.down * (1 - ease) * 28;
-            curtain.alpha = 1 - Mathf.Clamp01(t / .55f);
+            content.GetComponent<RectTransform>().anchoredPosition = origin + Vector2.down * (1f - ease) * 18f;
+            curtain.alpha = 1f - Mathf.Clamp01(t / .38f);
             yield return null;
         }
-        content.alpha = 1;
+        content.alpha = 1f;
         content.GetComponent<RectTransform>().anchoredPosition = origin;
-        curtain.alpha = 0;
+        curtain.alpha = 0f;
         curtain.blocksRaycasts = false;
     }
 
@@ -96,18 +157,109 @@ public class SceneFlowUI : MonoBehaviour
             bool show = !battlePlayer || !battlePlayer.IsUltimateWindup;
             if (primaryButton.gameObject.activeSelf != show) primaryButton.gameObject.SetActive(show);
         }
-        if (emblem != null)
+        if (emblem != null && !openingLobby)
         {
-            emblem.localEulerAngles = new Vector3(0, 0, -Time.unscaledTime * 3);
-            emblem.localScale = Vector3.one * (1 + Mathf.Sin(Time.unscaledTime * .8f) * .015f);
+            emblem.localEulerAngles = new Vector3(0f, 0f, -Time.unscaledTime * 8f);
+            emblem.localScale = Vector3.one * (1f + Mathf.Sin(Time.unscaledTime * 1.6f) * .03f);
         }
     }
 
-    public void StartBattle() { if (!transitioning && !SettingsMenu.IsOpen) StartCoroutine(ChangeScene("battleScene")); }
-    public void ReturnToTitle() { if (!transitioning && !SettingsMenu.IsOpen) StartCoroutine(ChangeScene("TitleScene")); }
+    public void StartBattle()
+    {
+        if (!titleScreen || transitioning || openingLobby || SettingsMenu.IsOpen || LobbyOpen || (help && help.gameObject.activeSelf))
+            return;
+        StartCoroutine(OpenLobbyWithCrestPulse());
+    }
+
+    IEnumerator OpenLobbyWithCrestPulse()
+    {
+        openingLobby = true;
+        content.interactable = false;
+
+        // 紋章の短い発光と魔剣・カメラの遷移を同時に走らせ、軽快なテンポでロビーへ繋ぐ
+        TitleShowcaseStage.Instance?.TriggerTitleCrestPulse();
+        TitleShowcaseStage.Instance?.SetLobbyMode(true, BattleLoadout.SelectedStage);
+
+        if (lobby == null)
+        {
+            var panel = new GameObject("Deployment lobby", typeof(RectTransform));
+            var rect = panel.GetComponent<RectTransform>();
+            rect.SetParent(transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            lobby = panel.AddComponent<BattleLobby>();
+            lobby.Build(this);
+            curtain.transform.SetAsLastSibling();
+        }
+
+        const float pulseDuration = .24f;
+        RectTransform contentRect = content.GetComponent<RectTransform>();
+        for (float t = 0f; t < pulseDuration; t += Time.unscaledDeltaTime)
+        {
+            float p = Mathf.Clamp01(t / pulseDuration);
+            float bell = Mathf.Sin(p * Mathf.PI);
+            if (emblem != null)
+            {
+                emblem.localScale = Vector3.one * (1f + p * .32f);
+                emblem.localEulerAngles += new Vector3(0f, 0f, -190f * Time.unscaledDeltaTime);
+            }
+            if (crestFlash != null) crestFlash.alpha = bell * .95f;
+            content.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((p - .18f) / .82f));
+            contentRect.anchoredPosition = origin + Vector2.left * (p * 26f);
+            yield return null;
+        }
+
+        if (crestFlash != null) crestFlash.alpha = 0f;
+        if (emblem != null) emblem.localScale = Vector3.one;
+        contentRect.anchoredPosition = origin;
+        content.alpha = 1f;
+        content.interactable = true;
+        content.gameObject.SetActive(false);
+
+        openingLobby = false;
+        lobby.Open();
+    }
+
+    public void CloseLobby()
+    {
+        if (transitioning || openingLobby || !LobbyOpen) return;
+        lobby.gameObject.SetActive(false);
+        TitleShowcaseStage.Instance?.SetLobbyMode(false, BattleLoadout.SelectedStage);
+        content.gameObject.SetActive(true);
+        content.alpha = 1f;
+        content.interactable = true;
+        if (primaryButton) primaryButton.Select();
+    }
+
+    public void Deploy(BattleStage stage, Element first, Element second, BattleMode mode = BattleMode.Standard)
+    {
+        if (!LobbyOpen || transitioning || SettingsMenu.IsOpen) return;
+        string sceneName = BattleLoadout.SceneName(stage);
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            CloseLobby();
+            if (status != null) status.text = "SCENE UNAVAILABLE — CHECK BUILD SETTINGS";
+            return;
+        }
+        BattleLoadout.Select(stage, first, second, mode);
+        TitleShowcaseStage.Instance?.TriggerTitleCrestPulse();
+        var group = lobby.GetComponent<CanvasGroup>();
+        if (group == null) group = lobby.gameObject.AddComponent<CanvasGroup>();
+        group.interactable = false;
+        group.blocksRaycasts = false;
+        StartCoroutine(ChangeScene(sceneName));
+    }
+
+    public void ReturnToTitle()
+    {
+        if (!transitioning && !SettingsMenu.IsOpen)
+            StartCoroutine(ChangeScene("TitleScene"));
+    }
+
     public void ToggleHelp()
     {
-        if (transitioning || help == null || SettingsMenu.IsOpen) return;
+        if (transitioning || openingLobby || help == null || SettingsMenu.IsOpen || LobbyOpen) return;
         bool show = !help.gameObject.activeSelf;
         help.gameObject.SetActive(show);
         content.interactable = !show;
@@ -119,25 +271,36 @@ public class SceneFlowUI : MonoBehaviour
         }
         else if (primaryButton != null) primaryButton.Select();
     }
+
     IEnumerator ShowHelp()
     {
-        help.alpha = 0;
-        for (float t = 0; t < .25f && help.gameObject.activeSelf; t += Time.unscaledDeltaTime)
-        { help.alpha = Mathf.Clamp01(t / .25f); yield return null; }
-        help.alpha = 1;
+        help.alpha = 0f;
+        for (float t = 0f; t < .22f && help.gameObject.activeSelf; t += Time.unscaledDeltaTime)
+        {
+            help.alpha = Mathf.Clamp01(t / .22f);
+            yield return null;
+        }
+        help.alpha = 1f;
     }
+
     IEnumerator ChangeScene(string scene)
     {
         if (!Application.CanStreamedLevelBeLoaded(scene))
-        { if (status != null) status.text = "SCENE UNAVAILABLE — CHECK BUILD SETTINGS"; yield break; }
+        {
+            if (status != null) status.text = "SCENE UNAVAILABLE — CHECK BUILD SETTINGS";
+            yield break;
+        }
         transitioning = true;
         content.interactable = false;
         curtain.blocksRaycasts = true;
         if (status != null) status.text = "PREPARING THE ARENA…";
-        for (float t = 0; t < .5f; t += Time.unscaledDeltaTime)
-        { curtain.alpha = Mathf.SmoothStep(0, 1, t / .5f); yield return null; }
-        curtain.alpha = 1;
-        Time.timeScale = 1;
+        for (float t = 0f; t < .42f; t += Time.unscaledDeltaTime)
+        {
+            curtain.alpha = Mathf.SmoothStep(0f, 1f, t / .42f);
+            yield return null;
+        }
+        curtain.alpha = 1f;
+        Time.timeScale = 1f;
         var operation = SceneManager.LoadSceneAsync(scene);
         while (!operation.isDone) yield return null;
     }

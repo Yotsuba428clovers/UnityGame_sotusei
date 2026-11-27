@@ -41,6 +41,7 @@ public sealed class LocalizedLabel : MonoBehaviour
             cachedSource=source;cachedEnglish=UiLanguage.English;cachedResult=UiLanguage.Translate(source);
         }
         rendered=cachedResult;label.text=rendered;
-        label.font=UiLanguage.English?originalFont:UiLanguage.JapaneseFont;
+        bool keepDisplayFont = originalFont != null && originalFont.name.IndexOf("Reggae", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        label.font = keepDisplayFont ? originalFont : (UiLanguage.English ? originalFont : UiLanguage.JapaneseFont);
     }
 }

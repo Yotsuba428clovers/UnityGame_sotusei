@@ -60,6 +60,16 @@ public class BattleEnvironment : MonoBehaviour
         var vignette=profile.Add<Vignette>();vignette.intensity.Override(.22f);vignette.smoothness.Override(.45f);
         var color=profile.Add<ColorAdjustments>();color.contrast.Override(8);color.saturation.Override(5);
         if(Camera.main!=null){var data=Camera.main.GetComponent<UniversalAdditionalCameraData>();if(data!=null)data.renderPostProcessing=true;Camera.main.clearFlags=CameraClearFlags.Skybox;Camera.main.backgroundColor=RenderSettings.fogColor;}
+
+        // 戦場空間にEpic Toon FXの浮遊光粒を添えてリッチなファンタジー空気感を演出
+        var catalog = BattleVfxAudioCatalog.Load();
+        if (catalog != null && catalog.arenaAmbientMotes != null)
+        {
+            var motes = Instantiate(catalog.arenaAmbientMotes, transform, false);
+            motes.name = "Arena Ambient Motes";
+            motes.transform.position = Vector3.up * 2.5f;
+            motes.transform.localScale = Vector3.one * 2.8f;
+        }
     }
     void Block(string name,Vector3 position,Vector3 scale,Material material)
     {

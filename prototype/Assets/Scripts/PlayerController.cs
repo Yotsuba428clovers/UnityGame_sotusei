@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 // 移動・回避。カメラ基準の移動。
 [RequireComponent(typeof(CharacterController), typeof(PlayerInputs))]
@@ -32,7 +33,6 @@ public class PlayerController : MonoBehaviour
     {
         Locked = true;
         IsDodging = false;
-        SetIgnoreEnemies(false);
     }
 
     CharacterController cc;
@@ -43,6 +43,8 @@ public class PlayerController : MonoBehaviour
     float vy, dodgeEnd, nextDodge, slowUntil, slowMul = 1f;
     Vector3 dodgeDir;
     float dodgeSpeedNow;
+    readonly List<Collider> ignoredEnemies = new List<Collider>();
+    Collider[] nearby = new Collider[32];
     public bool DodgeReady => !Locked && !IsStaggered && !IsDodging && Time.time >= nextDodge;
 
     void Awake()
@@ -79,14 +81,52 @@ public class PlayerController : MonoBehaviour
         bool directed = direction.sqrMagnitude > .01f;
         dodgeDir = directed ? direction.normalized : -transform.forward;
         if (directed) FaceDirection(dodgeDir);
-        SetIgnoreEnemies(true);
         AnimHelper.Trigger(anim, "Dodge");
     }
 
-    // 回避中は敵をすり抜ける
-    void SetIgnoreEnemies(bool ignore)
+    int QueryBodies(float padding)
     {
-        foreach (var e in Enemy.All) e.IgnoreCollision(cc, ignore);
+        Vector3 center = transform.TransformPoint(cc.center);
+        Vector3 end = Vector3.up * Mathf.Max(0f, cc.height * .5f - cc.radius);
+        int count;
+        while ((count = Physics.OverlapCapsuleNonAlloc(center - end, center + end,
+            cc.radius + padding, nearby, Physics.AllLayers, QueryTriggerInteraction.Ignore)) == nearby.Length)
+            System.Array.Resize(ref nearby, nearby.Length * 2);
+        return count;
+    }
+
+    void IgnoreDodgeContacts(float distance)
+    {
+        int count = QueryBodies(distance + cc.skinWidth);
+        for (int i = 0; i < count; i++)
+        {
+            var other = nearby[i];
+            if (!other.GetComponentInParent<Enemy>() || Physics.GetIgnoreCollision(cc, other)) continue;
+            Physics.IgnoreCollision(cc, other, true);
+            ignoredEnemies.Add(other);
+        }
+    }
+
+    void RestoreClearedContacts()
+    {
+        if (ignoredEnemies.Count == 0) return;
+        int count = QueryBodies(cc.skinWidth + .03f);
+        for (int i = ignoredEnemies.Count - 1; i >= 0; i--)
+        {
+            var other = ignoredEnemies[i];
+            // Restoring a still-overlapping capsule can eject the controller below thin paving.
+            if (other && System.Array.IndexOf(nearby, other, 0, count) >= 0) continue;
+            if (other) Physics.IgnoreCollision(cc, other, false);
+            ignoredEnemies.RemoveAt(i);
+        }
+    }
+
+    void OnDisable()
+    {
+        IsDodging = false;
+        foreach (var other in ignoredEnemies)
+            if (cc && other) Physics.IgnoreCollision(cc, other, false);
+        ignoredEnemies.Clear();
     }
 
     public void FaceDirection(Vector3 dir)
@@ -124,7 +164,6 @@ public class PlayerController : MonoBehaviour
             if (Time.time >= dodgeEnd)
             {
                 IsDodging = false;
-                SetIgnoreEnemies(false);
             }
             else vel = dodgeDir * dodgeSpeedNow;
         }
@@ -143,7 +182,23 @@ public class PlayerController : MonoBehaviour
         if (cc.isGrounded && vy < 0f) vy = -2f;
         vy += gravity * Time.deltaTime;
         vel.y = vy;
-        cc.Move(vel * Time.deltaTime);
+        Vector3 displacement = vel * Time.deltaTime;
+        bool crossingEnemies = IsDodging || ignoredEnemies.Count > 0;
+        if (IsDodging) IgnoreDodgeContacts(displacement.magnitude);
+        int steps = crossingEnemies ? Mathf.Max(1, Mathf.CeilToInt(displacement.magnitude / .25f)) : 1;
+        for (int i = 0; i < steps; i++)
+        {
+            float previousY = transform.position.y;
+            cc.Move(displacement / steps);
+            if (crossingEnemies && ArenaGeometry.SampleMeadowFloor(transform.position, out var floor) &&
+                floor.normal.y >= Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad) &&
+                floor.point.y <= previousY + cc.stepOffset && transform.position.y < floor.point.y - .025f)
+            {
+                cc.Move(Vector3.up * (floor.point.y - transform.position.y + .015f));
+                vy = -2f;
+            }
+        }
+        if (!IsDodging) RestoreClearedContacts();
 
         if (hasSpeedParam) anim.SetFloat("Speed", new Vector3(vel.x, 0f, vel.z).magnitude);
     }

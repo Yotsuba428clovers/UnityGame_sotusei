@@ -27,10 +27,6 @@ public static class ElementUtil
         }
     }
 
-    public static Element Next(Element e, int step) { return (Element)((((int)e + step) % 4 + 4) % 4); }
-
-    // 炎<->氷、雷<->風 が反属性(弱点属性の反対は耐性になる)
-    public static Element Opposite(Element e) { return (Element)((int)e ^ 1); }
 }
 
 // Animatorにパラメーターがある時だけ呼ぶ(自作モデルを後から差し替えやすくするため)

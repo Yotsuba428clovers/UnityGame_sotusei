@@ -7,6 +7,7 @@ Shader "Prototype/Soft Day Sky"
         _CloudColor ("Clouds", Color) = (.99,.98,.94,1)
         _SunDirection ("Sun direction", Vector) = (.4,.65,.35,0)
         _CloudCoverage ("Cloud coverage", Range(.3,.75)) = .53
+        _CloudSpeed ("Cloud speed", Float) = 1
     }
     SubShader
     {
@@ -21,7 +22,7 @@ Shader "Prototype/Soft Day Sky"
             struct appdata { float4 vertex : POSITION; };
             struct v2f { float4 position : SV_POSITION; float3 direction : TEXCOORD0; };
             float4 _Zenith, _Horizon, _CloudColor, _SunDirection;
-            float _CloudCoverage;
+            float _CloudCoverage, _CloudSpeed;
             v2f vert(appdata input)
             {
                 v2f output;
@@ -40,7 +41,7 @@ Shader "Prototype/Soft Day Sky"
                 float3 direction=normalize(input.direction);
                 float elevation=saturate(direction.y);
                 float3 sky=lerp(_Horizon.rgb,_Zenith.rgb,pow(elevation,.6));
-                float2 uv=direction.xz/(max(direction.y,.05)+.3)*2.3+float2(_Time.y*.003,0);
+                float2 uv=direction.xz/(max(direction.y,.05)+.3)*2.3+float2(_Time.y*.003*_CloudSpeed,0);
                 float cloudNoise=noise(uv)*.57+noise(uv*2.03+11.7)*.28+noise(uv*4.1+23.3)*.15;
                 float clouds=smoothstep(_CloudCoverage,_CloudCoverage+.18,cloudNoise)*smoothstep(.03,.22,elevation);
                 float3 cloudColor=_CloudColor.rgb*lerp(.88,1.03,cloudNoise);

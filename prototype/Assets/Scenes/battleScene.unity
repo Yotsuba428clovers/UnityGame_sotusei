@@ -61766,9 +61766,11 @@ MonoBehaviour:
   content: {fileID: 66505404}
   curtain: {fileID: 1395921744}
   emblem: {fileID: 0}
+  crestFlash: {fileID: 0}
   help: {fileID: 0}
   primaryButton: {fileID: 1642281103}
   status: {fileID: 0}
+  displayFont: {fileID: 12800000, guid: d6ee2589421d3ca4585ab89c2f7a6a04, type: 3}
 --- !u!114 &1328621508
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -76866,6 +76868,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   normal: {r: 0.055, g: 0.085, b: 0.13, a: 1}
   highlighted: {r: 0.12, g: 0.2, b: 0.25, a: 1}
+  targetGraphic: {fileID: 0}
+  focusFrame: {fileID: 0}
+  hoverScale: 1.028
 --- !u!222 &1642281106
 CanvasRenderer:
   m_ObjectHideFlags: 0

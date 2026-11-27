@@ -48,6 +48,16 @@ public class Enemy : MonoBehaviour
     public float deathTime = 0.9f;         // 消えるまでの時間
 
     public float Hp { get; private set; }
+    Element primer;
+    float primeUntil = float.NegativeInfinity;
+    public float PrimeRemaining => Mathf.Max(0f, primeUntil - Time.time);
+    public Element? PrimedElement => !IsDead && PrimeRemaining > 0f ? primer : (Element?)null;
+    public int WardRemaining { get; private set; }
+    public int WardCapacity { get; private set; }
+    public Element ReactionOpener { get; private set; }
+    public Element ReactionFinisher { get; private set; }
+    public float LastReactionAt { get; private set; } = float.NegativeInfinity;
+    public string LastReaction => float.IsNegativeInfinity(LastReactionAt) ? "" : ElementReactions.Name(ReactionOpener, ReactionFinisher);
     public bool IsDead { get; private set; }
     public bool IsFrozen => Time.time < frozenUntil;
     public bool IsBurning => Time.time < burnUntil;
@@ -60,13 +70,13 @@ public class Enemy : MonoBehaviour
     public float BreakRemaining { get; private set; } = 100f;
     public void DamageBreak(float amount)
     {
-        if(!isBoss||IsDead)return;
+        if(!isBoss||IsDead||WardRemaining>0)return;
         BreakRemaining-=amount;
         if(BreakRemaining<=0)
         {
             BreakRemaining=100;breakUntil=Time.time+3f;stunUntil=Mathf.Max(stunUntil,breakUntil);
             CancelAttack();knockVel=Vector3.zero;
-            GameManager.Instance?.ShowBanner("BREAK!",2);
+            StatusCutIn.ShowStatus("BREAK", "ブレイク！", "BOSS BREAK!", "ボスが体勢を崩した！ 大ダメージの好機！", "The boss is staggered — unleash your combo!", Element.Lightning, 3);
         }
     }
     public float Radius { get { return bodyRadius * transform.localScale.x; } }
@@ -77,7 +87,10 @@ public class Enemy : MonoBehaviour
     float airTime, airHeight, airOffset;
     float impactPauseUntil;
     float nextAttack, stunUntil, slowUntil, burnUntil, flashUntil, frozenUntil;
+    float nextScorchTick;
+    int scorchTicks;
     float shockUntil, windUntil, breakUntil;
+    float nextWardPopupAt;
     Coroutine attack;
     Vector3 lastHitDir;   // 最後に受けた攻撃の方向
     Collider[] cols;
@@ -130,6 +143,13 @@ public class Enemy : MonoBehaviour
     {
         if (SettingsMenu.BlocksGameplay || (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)) return;
         if (IsDead) return;
+        if (scorchTicks > 0 && Time.time >= nextScorchTick)
+        {
+            scorchTicks--;
+            nextScorchTick += .5f;
+            ApplyDamage(8f);
+            if (IsDead) return;
+        }
 
         if (Time.unscaledTime < impactPauseUntil)
         {
@@ -249,11 +269,14 @@ public class Enemy : MonoBehaviour
     public void Freeze(float duration)
     {
         if (IsDead) return;
-        frozenUntil = Time.time + (isBoss ? duration * 0.3f : duration);
+        bool newlyFrozen = !IsFrozen;
+        frozenUntil = Mathf.Max(frozenUntil, Time.time + (isBoss ? duration * 0.3f : duration));
         stunUntil = Mathf.Max(stunUntil, frozenUntil);
         CancelAttack();
         knockVel = Vector3.zero;
         windUntil=0;
+        if (newlyFrozen)
+            StatusCutIn.ShowStatus("FREEZE", "凍結！", "FROZEN!", "氷結により敵の動きを完全に封じた！", "Target is frozen solid and immobilized!", Element.Ice, 2);
     }
 
     public void Interrupt(float duration)
@@ -309,12 +332,72 @@ public class Enemy : MonoBehaviour
         return nearest;
     }
 
-    // プレイヤーの回避中に、当たり判定を無視する
-    public void IgnoreCollision(Collider other, bool ignore)
+    public void Scorch()
     {
-        if (cols == null) cols = GetComponentsInChildren<Collider>();
-        foreach (var c in cols)
-            if (c != null) Physics.IgnoreCollision(other, c, ignore);
+        if (IsDead || WardRemaining > 0) return;
+        scorchTicks = 3;
+        nextScorchTick = Time.time + .5f;
+        burnUntil = Mathf.Max(burnUntil, Time.time + 1.5f);
+    }
+
+    public void SetWard(int segments)
+    {
+        WardCapacity = Mathf.Max(0, segments);
+        WardRemaining = WardCapacity;
+    }
+
+    // Only an explicit weapon strike can consume a primer. Splash, upgrades and DOT
+    // use TakeHit/ApplyDamage, so one swing can never complete its own reaction.
+    public bool ApplyElementHit(Element element, float damage, Vector3 knockback, PlayerCombat caster, bool ultimate = false)
+    {
+        if (IsDead) return false;
+        var opening = PrimedElement;
+        if (!opening.HasValue)
+        {
+            primer = element;
+            primeUntil = Time.time + ElementReactions.Window;
+            if (WardRemaining > 0)
+            {
+                DamagePopup.SpawnText(transform.position + Vector3.up * (2.55f * transform.localScale.y),
+                    UiLanguage.Pick("刻印！あと1撃！", "PRIMED! +1 HIT!"),
+                    ElementUtil.GetColor(element), false);
+                HUD.ShowTacticalGuide(
+                    "属性を刻印！ 4秒以内にもう一度 強攻撃 [△/G] で属性反応＆結界破壊！",
+                    "ELEMENT PRIMED! Land one more Strong hit [△/G] within 4s to shatter the ward!",
+                    4.0f);
+            }
+            // Leave room for a follow-up on a regular opponent. ULT keeps its burst damage.
+            return TakeHit(ultimate ? damage : damage * .45f, element, knockback);
+        }
+
+        primeUntil = float.NegativeInfinity;
+        ReactionOpener = opening.Value;
+        ReactionFinisher = element;
+        LastReactionAt = Time.time;
+        bool wardBroken = false;
+        if (WardRemaining > 0)
+        {
+            WardRemaining--;
+            wardBroken = WardRemaining == 0;
+            if (wardBroken)
+                HUD.ShowTacticalGuide("結界を破壊！ そのまま斬り伏せろ！", "WARD SHATTERED! Press the attack!", 2.4f);
+            else
+                HUD.ShowTacticalGuide(
+                    $"結界を1層破壊！（残り{WardRemaining}） もう一度属性反応を当てよう！",
+                    $"WARD CRACKED! ({WardRemaining} left) Trigger another reaction!",
+                    3.5f);
+        }
+        if (caster != null) caster.RecordReaction(opening.Value, element);
+        // Apply the incoming weapon status before the reaction refines it. The
+        // effect can still propagate if this hit defeats the contact target.
+        TakeHit(damage, element, knockback);
+        ElementReactions.Resolve(this, opening.Value, element, caster, wardBroken);
+        return true;
+    }
+
+    public void Chill(float duration)
+    {
+        slowUntil = Mathf.Max(slowUntil, Time.time + duration);
     }
 
     // 戻り値 = 生存中の敵が命中を受け付けたか。属性による弱点倍率はない。
@@ -338,18 +421,22 @@ public class Enemy : MonoBehaviour
         {
             case Element.Fire:
                 burnUntil = Time.time + .65f;
+                StatusCutIn.ShowStatus("BURN", "炎上！", "BURNING!", "紅蓮の炎が敵を焼き尽くす！", "Engulfed in searing flames!", Element.Fire, 1);
                 break;
             case Element.Ice:
                 slowUntil = Time.time + 3f;
+                StatusCutIn.ShowStatus("CHILL", "氷結・鈍足！", "CHILLED!", "冷気が敵の動きを鈍らせる！", "Chilled and slowed by frost!", Element.Ice, 1);
                 break;
             case Element.Lightning:
                 shockUntil=Time.time+(isBoss?.2f:.6f);
                 if (!isBoss) Interrupt(shockUntil - Time.time);
+                StatusCutIn.ShowStatus("SHOCK", "感電スタン！", "SHOCKED!", "雷撃で敵の行動を中断！", "Staggered by a lightning jolt!", Element.Lightning, 1);
                 break;
             case Element.Wind:
                 dist *= 1.8f;
                 windUntil=Time.time+Mathf.Max(isBoss?.1f:.25f,Mathf.Sqrt(2f*25f*dist)/25f);
                 if (!isBoss) Interrupt(.25f);
+                StatusCutIn.ShowStatus("WIND", "烈風吹き飛ばし！", "GALE BLOW!", "強風が敵陣を巻き上げる！", "Swept away by fierce winds!", Element.Wind, 1);
                 break;
         }
         if (dist > 0.01f) knockVel = knockback.normalized * Mathf.Sqrt(2f * 25f * dist);
@@ -367,6 +454,27 @@ public class Enemy : MonoBehaviour
 
     void ApplyDamage(float dmg)
     {
+        if (dmg <= 0f || IsDead) return;
+        if (WardRemaining > 0)
+        {
+            // 結界で無効化されたことを明確に伝え、「無敵バグ」と誤認させない
+            if (Time.time >= nextWardPopupAt)
+            {
+                nextWardPopupAt = Time.time + .42f;
+                CombatPresentation.WardDeflect(transform.position);
+                if (!PrimedElement.HasValue)
+                {
+                    DamagePopup.SpawnText(transform.position + Vector3.up * (2.3f * transform.localScale.y),
+                        UiLanguage.Pick("結界！", "WARD!"),
+                        new Color(1f, .84f, .34f), false);
+                    HUD.ShowTacticalGuide(
+                        "金色の「結界」は通常攻撃を弾く！ 強攻撃 [△/G] を2回当てて「属性反応」で結界を砕け！",
+                        "GOLDEN WARD BLOCKS NORMAL HITS! Land 2 Strong hits [△/G] to shatter it with a Reaction!",
+                        5.5f);
+                }
+            }
+            return;
+        }
         Hp -= dmg;
         RefreshEffectBudget();
         if (damagePopups++ < 12) DamagePopup.Spawn(transform.position + Vector3.up * (2.2f * transform.localScale.y), dmg,
