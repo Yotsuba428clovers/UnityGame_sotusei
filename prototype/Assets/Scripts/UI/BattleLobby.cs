@@ -47,8 +47,11 @@ public sealed class BattleLobby : MonoBehaviour
     ElementCrestGraphic recStageIcon1, recStageIcon2;
 
     Button backButton;
+    Button forgeButton;
     Button deployButton;
     RectTransform deploySeal;
+    BladeForgeShop forgeShop;
+    public bool ShopOpen => forgeShop != null && forgeShop.IsOpen;
 
     // 反応プレビュー群
     readonly GameObject[] reactionCards = new GameObject[4];
@@ -135,6 +138,7 @@ public sealed class BattleLobby : MonoBehaviour
             new Color(.08f, .21f, .24f, .92f), new Color(.14f, .34f, .37f, .98f),
             Celadon, 1.8f, out recommendedBorder,
             ApplyRecommended);
+        recommendedButton.GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Equip;
         DisplayLabel(recommendedButton.transform, "Rec Button Label", 0f, 0f, 424f, 40f, 19, Ivory,
             () =>
             {
@@ -159,6 +163,7 @@ public sealed class BattleLobby : MonoBehaviour
                 SlateSoft, new Color(.14f, .22f, .32f, .95f),
                 GoldDim, 1.8f, out modeBorders[m],
                 () => { mode = option; Refresh(); });
+            modeButtons[m].GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Tab;
             DisplayLabel(modeButtons[m].transform, "Mode Label", 0f, 7f, 214f, 26f, 18, Ivory,
                 () => option == BattleMode.Endless
                     ? L("∞ エンドレス", "∞ ENDLESS")
@@ -235,6 +240,7 @@ public sealed class BattleLobby : MonoBehaviour
         motion.highlighted = new Color(.10f, .16f, .24f, .95f);
         motion.focusFrame = focus;
         motion.hoverScale = 1.018f;
+        motion.clickSound = UiSfx.Kind.Tab;
         button.onClick.AddListener(() =>
         {
             stage = option;
@@ -350,6 +356,7 @@ public sealed class BattleLobby : MonoBehaviour
         motion.normal = SlateDark;
         motion.highlighted = new Color(.11f, .17f, .26f, .96f);
         motion.focusFrame = focus;
+        motion.clickSound = UiSfx.Kind.Tab;
         motion.onSelected = () =>
         {
             if (activeSlot != slotIndex)
@@ -409,6 +416,7 @@ public sealed class BattleLobby : MonoBehaviour
         motion.normal = SlateSoft;
         motion.highlighted = Color.Lerp(SlateSoft, elemColor, .28f);
         motion.focusFrame = focus;
+        motion.clickSound = UiSfx.Kind.Equip;
         button.onClick.AddListener(() => EquipElementInActiveSlot(element));
         return button;
     }
@@ -495,12 +503,30 @@ public sealed class BattleLobby : MonoBehaviour
         // 補助操作（Tier 3）：左下「戻る」
         ElementCrestGraphic unusedBackBorder;
         backButton = BuildChamferButton(
-            transform, "Back To Title", -646f, -384f, 220f, 50f, 10f,
+            transform, "Back To Title", -660f, -384f, 192f, 52f, 10f,
             SlateQuiet, new Color(.13f, .19f, .27f, .92f),
             new Color(.55f, .64f, .70f, .55f), 1.4f, out unusedBackBorder,
             () => flow.CloseLobby());
-        BodyLabel(backButton.transform, "Back Label", 0f, 0f, 196f, 42f, 19, Silver,
+        backButton.GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Back;
+        BodyLabel(backButton.transform, "Back Label", 0f, 0f, 172f, 42f, 18, Silver,
             () => L("← 戻る", "← Back"), TextAnchor.MiddleCenter);
+
+        // 恒久強化ショップ：「✦ 魔剣強化」＋ 所持コインバッジ（左下余白に整然と配置）
+        ElementCrestGraphic unusedForgeBorder;
+        forgeButton = BuildChamferButton(
+            transform, "Open Blade Forge", -406f, -384f, 286f, 52f, 10f,
+            new Color(.11f, .15f, .22f, .92f), new Color(.22f, .24f, .18f, .98f),
+            Gold, 1.8f, out unusedForgeBorder,
+            OpenForgeShop);
+        forgeButton.GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Tab;
+        var forgeCoinIcon = Rect(forgeButton.transform, "Forge Coin Icon", 62f, 0f, 20f, 20f).gameObject.AddComponent<ElementCrestGraphic>();
+        forgeCoinIcon.shape = ElementCrestGraphic.ShapeKind.CoinEmblem;
+        forgeCoinIcon.color = GoldBright;
+        forgeCoinIcon.raycastTarget = false;
+        DisplayLabel(forgeButton.transform, "Forge Label", -48f, 0f, 168f, 38f, 18, Ivory,
+            () => L("✦ 魔剣強化", "✦ BLADE FORGE"), TextAnchor.MiddleLeft);
+        DisplayLabel(forgeButton.transform, "Forge Coins", 104f, 0f, 64f, 34f, 17, GoldBright,
+            () => PermanentUpgrades.BankCoins.ToString("N0"), TextAnchor.MiddleRight);
 
         // 主操作（Tier 1）：右下「出撃」大型黄金紋章ボタン
         ElementCrestGraphic deployOuter;
@@ -509,6 +535,7 @@ public sealed class BattleLobby : MonoBehaviour
             Gold, GoldBright,
             new Color(1f, .96f, .78f, .95f), 2.6f, out deployOuter,
             () => flow.Deploy(stage, first, second, mode));
+        UiShine.Attach((RectTransform)deployButton.transform, new Color(1f, .99f, .88f, .44f), 3.4f);
 
         // 出撃ボタン内側の二重飾り枠と回転太陽紋章
         ChamferOutline(deployButton.transform, "Inner Filigree", 0f, 0f, 354f, 70f, 12f, 1.3f, new Color(.22f, .15f, .04f, .45f));
@@ -548,8 +575,32 @@ public sealed class BattleLobby : MonoBehaviour
         TitleShowcaseStage.Instance?.SetLobbyMode(true, stage);
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, false);
         Refresh();
+        UiSfx.Suppress(.32f);
         stageButtons[(int)stage].Select();
+        PlayLobbyStaggerIn();
         StartCoroutine(FadeInLobby());
+    }
+
+    void PlayLobbyStaggerIn()
+    {
+        var items = new List<RectTransform>();
+        foreach (var child in UiMotion.Children(transform, true))
+        {
+            if (child.name.IndexOf("Vignette", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            items.Add(child);
+        }
+        UiMotion.StaggerIn(items, .02f, .022f, r => UiMotion.SideOffset(r, 56f), .32f, true);
+    }
+
+    void AnimateReactionRefresh()
+    {
+        var list = new List<RectTransform>();
+        for (int i = 0; i < reactionCards.Length; i++)
+            if (reactionCards[i] != null && reactionCards[i].activeSelf)
+                list.Add((RectTransform)reactionCards[i].transform);
+        if (focusBonusCard != null && focusBonusCard.activeSelf)
+            list.Add((RectTransform)focusBonusCard.transform);
+        UiMotion.StaggerIn(list, 0f, .03f, _ => new Vector2(28f, 0f), .22f, false);
     }
 
     IEnumerator FadeInLobby()
@@ -564,9 +615,23 @@ public sealed class BattleLobby : MonoBehaviour
         lobbyGroup.alpha = 1f;
     }
 
+    void OpenForgeShop()
+    {
+        if (ShopOpen) return;
+        if (forgeShop == null)
+        {
+            forgeShop = BladeForgeShop.Create(transform, () =>
+            {
+                Refresh();
+                if (forgeButton != null) forgeButton.Select();
+            });
+        }
+        forgeShop.Open();
+    }
+
     void Update()
     {
-        if (SettingsMenu.IsOpen) return;
+        if (SettingsMenu.IsOpen || ShopOpen) return;
 
         if (deploySeal != null)
             deploySeal.localEulerAngles = new Vector3(0f, 0f, -Time.unscaledTime * 14f);
@@ -579,11 +644,15 @@ public sealed class BattleLobby : MonoBehaviour
         if (slot1Shortcut && activeSlot != 0)
         {
             activeSlot = 0;
+            UiSfx.Play(UiSfx.Kind.Tab);
+            socketButtons[0].GetComponent<MenuButtonMotion>()?.Pop(1f);
             Refresh();
         }
         else if (slot2Shortcut && activeSlot != 1)
         {
             activeSlot = 1;
+            UiSfx.Play(UiSfx.Kind.Tab);
+            socketButtons[1].GetComponent<MenuButtonMotion>()?.Pop(1f);
             Refresh();
         }
     }
@@ -593,7 +662,9 @@ public sealed class BattleLobby : MonoBehaviour
         if (activeSlot == 0) first = element;
         else second = element;
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, true, element);
+        socketButtons[activeSlot].GetComponent<MenuButtonMotion>()?.Pop(1.2f);
         Refresh();
+        AnimateReactionRefresh();
     }
 
     void ApplyRecommended()
@@ -601,7 +672,10 @@ public sealed class BattleLobby : MonoBehaviour
         first = BattleLoadout.RecommendedPrimary(stage);
         second = BattleLoadout.RecommendedSecondary(stage);
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, true, first);
+        socketButtons[0].GetComponent<MenuButtonMotion>()?.Pop(1.1f);
+        socketButtons[1].GetComponent<MenuButtonMotion>()?.Pop(1.1f);
         Refresh();
+        AnimateReactionRefresh();
     }
 
     void OnEnable() => UiLanguage.Changed += Refresh;
@@ -727,8 +801,9 @@ public sealed class BattleLobby : MonoBehaviour
         SetNav(stageButtons[1], up: stageButtons[0], down: recommendedButton, left: null, right: socketButtons[0]);
         SetNav(recommendedButton, up: stageButtons[1], down: modeButtons[(int)mode], left: null, right: elementButtons[0]);
         SetNav(modeButtons[0], up: recommendedButton, down: backButton, left: null, right: modeButtons[1]);
-        SetNav(modeButtons[1], up: recommendedButton, down: backButton, left: modeButtons[0], right: elementButtons[0]);
-        SetNav(backButton, up: modeButtons[(int)mode], down: stageButtons[0], left: deployButton, right: deployButton);
+        SetNav(modeButtons[1], up: recommendedButton, down: forgeButton, left: modeButtons[0], right: elementButtons[0]);
+        SetNav(backButton, up: modeButtons[0], down: stageButtons[0], left: deployButton, right: forgeButton);
+        SetNav(forgeButton, up: modeButtons[1], down: stageButtons[0], left: backButton, right: deployButton);
 
         SetNav(socketButtons[0], up: deployButton, down: elementButtons[(int)first], left: currentStageBtn, right: socketButtons[1]);
         SetNav(socketButtons[1], up: deployButton, down: elementButtons[(int)second], left: socketButtons[0], right: null);
@@ -740,7 +815,7 @@ public sealed class BattleLobby : MonoBehaviour
             SetNav(elementButtons[i], up: currentSocketBtn, down: deployButton, left: left, right: right);
         }
 
-        SetNav(deployButton, up: activeElemBtn, down: socketButtons[0], left: backButton, right: null);
+        SetNav(deployButton, up: activeElemBtn, down: socketButtons[0], left: forgeButton, right: null);
     }
 
     static void SetNav(Selectable target, Selectable up, Selectable down, Selectable left, Selectable right)

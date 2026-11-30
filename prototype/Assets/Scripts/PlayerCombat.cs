@@ -5,7 +5,7 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerController), typeof(PlayerInputs))]
 public class PlayerCombat : MonoBehaviour
 {
-    enum Move { None, Light1, Light2, Light3, Strong, Branch, ShiftSlash, Special }
+    enum Move { None, Light1, Light2, Light3, Strong, Branch, ShiftSlash, CounterSlash, Special }
     enum Command { None, Light, Strong, Special }
     enum FxKind { Heavy, Special, Switch, Hit }
 
@@ -28,6 +28,7 @@ public class PlayerCombat : MonoBehaviour
     static readonly Timing Light3 = new Timing(18, 5, 10, 0, 0, 12);
     static readonly Timing Strong = new Timing(21, 6, 11, 0, 0, 14);
     static readonly Timing ShiftTiming = new Timing(19, 4, 10, 0, 0, 11);
+    static readonly Timing CounterTiming = new Timing(20, 3, 10, 0, 0, 12);
     static readonly Timing Special = new Timing(26, 8f, 9f, 0, 0, 26);
 
     public float maxHp = 500f;
@@ -61,13 +62,14 @@ public class PlayerCombat : MonoBehaviour
     public float Gauge { get; private set; }
     public bool IsDead { get; private set; }
     public float WindBuffRemaining => Mathf.Max(0f, windBuffUntil - Time.time);
-    public float AttackSpeed => WindBuffRemaining > 0f ? 1.25f : 1f;
+    public float AttackSpeed => (WindBuffRemaining > 0f ? 1.25f : 1f) * PermanentUpgrades.SpeedMultiplier;
     public bool IsAttackPaused => Time.unscaledTime < impactPauseUntil;
     public bool IsUltimateWindup => move == Move.Special && frame < Special.HitStart && !IsDead;
     public float UltimateWindupProgress => Mathf.Clamp01(frame / Special.HitStart);
     public int LightComboStep => move == Move.Light1 ? 1 : move == Move.Light2 ? 2 : move == Move.Light3 ? 3 : 0;
-    public bool IsHeavyMove => move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash;
-    public bool IsShiftSlashReady => !IsDead && move != Move.Special && move != Move.ShiftSlash &&
+    public bool IsHeavyMove => move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash || move == Move.CounterSlash;
+    public bool IsCounterReady => !IsDead && Time.unscaledTime <= counterWindowUntil && move != Move.Special && move != Move.CounterSlash;
+    public bool IsShiftSlashReady => !IsDead && move != Move.Special && move != Move.ShiftSlash && move != Move.CounterSlash &&
         (Time.time <= shiftWindowUntil || (move == Move.Light2 && frame >= Light2.ChainStart) ||
          move == Move.Light3 || ((move == Move.Strong || move == Move.Branch) && frame >= Strong.HitStart));
     public bool IsDodgingNow => controller != null && controller.IsDodging;
@@ -76,17 +78,28 @@ public class PlayerCombat : MonoBehaviour
     public float LastHeavyAt { get; private set; } = float.NegativeInfinity;
     public float LastSwitchAt { get; private set; } = float.NegativeInfinity;
     public float LastShiftSlashAt { get; private set; } = float.NegativeInfinity;
+    public float LastCounterAt { get; private set; } = float.NegativeInfinity;
 
     PlayerController controller;
     PlayerInputs input;
     Animator anim;
     AttackPose pose;
+    int comboLayer = -1, activeComboClip;
+    static readonly int[] ComboStates = {
+        0, Animator.StringToHash("Sword Combo.Cross Cut"), Animator.StringToHash("Sword Combo.Return Cut"),
+        Animator.StringToHash("Sword Combo.Rising Cut"), Animator.StringToHash("Sword Combo.Element Cleave")
+    };
+    static readonly int[] ComboPhases = {
+        0, Animator.StringToHash("SwordPhase1"), Animator.StringToHash("SwordPhase2"),
+        Animator.StringToHash("SwordPhase3"), Animator.StringToHash("SwordPhase4")
+    };
     Move move;
     Timing timing;
     Element attackElement;
     Command queued;
     int queuedShiftSlot = -1;
     float queueUntil, shiftQueueUntil, frame, speed, invincibleUntil, windBuffUntil, impactPauseUntil, shiftWindowUntil;
+    float counterWindowUntil, lastJustDodgeStarted = -100f;
     int hits;
     Vector3 attackOrigin, attackForward;
     readonly List<Enemy> candidates = new List<Enemy>(20);
@@ -100,6 +113,15 @@ public class PlayerCombat : MonoBehaviour
         FirstElement = first;
         SecondElement = second;
         CurrentElement = first;
+
+        // 魔剣強化（恒久アップグレード）を初期ステータスへ反映
+        maxHp += PermanentUpgrades.BonusMaxHp;
+        float atkMul = PermanentUpgrades.AttackMultiplier;
+        lightDamage *= atkMul;
+        heavyDamage *= atkMul;
+        specialDamage *= atkMul;
+        gaugePerHit *= PermanentUpgrades.GaugeMultiplier;
+
         Hp = maxHp;
     }
 
@@ -107,6 +129,8 @@ public class PlayerCombat : MonoBehaviour
     {
         anim = GetComponentInChildren<Animator>();
         if (anim != null) anim.applyRootMotion = false;
+        if (anim != null && anim.runtimeAnimatorController != null && anim.isHuman)
+            comboLayer = anim.GetLayerIndex("Sword Combo");
         pose = new AttackPose(transform, anim, swordRenderers);
         foreach (var source in GetComponentsInChildren<AudioSource>())
             source.gameObject.AddComponent<AudioVolumeChannel>().Configure(source, AudioVolumeChannel.Bus.Voice);
@@ -116,6 +140,38 @@ public class PlayerCombat : MonoBehaviour
     void Update()
     {
         pose?.Restore();
+        UpdateAttack();
+        SampleComboClip();
+    }
+
+    void SampleComboClip()
+    {
+        if (comboLayer < 0) return;
+        int clip = move == Move.Branch ? 4 : LightComboStep;
+        if (IsDead || controller.IsDodging || controller.IsStaggered) clip = 0;
+        if (clip == 0)
+        {
+            if (activeComboClip != 0) anim.SetLayerWeight(comboLayer, 0f);
+            activeComboClip = 0;
+            return;
+        }
+        float progress = Mathf.Clamp01(frame / timing.Duration);
+        anim.SetFloat(ComboPhases[clip], progress);
+        if (clip != activeComboClip)
+        {
+            // Each state owns its playback time. The outgoing clip keeps its last
+            // pose while the next blends in, including during a contact pause.
+            if (activeComboClip == 0) anim.Play(ComboStates[clip], comboLayer, 0f);
+            else anim.CrossFadeInFixedTime(ComboStates[clip], .055f, comboLayer);
+            activeComboClip = clip;
+        }
+        float enter = clip == 1 ? Mathf.SmoothStep(0f, 1f, progress / .14f) : 1f;
+        float exit = Mathf.SmoothStep(0f, 1f, (1f - progress) / .25f);
+        anim.SetLayerWeight(comboLayer, enter * exit);
+    }
+
+    void UpdateAttack()
+    {
         if (SettingsMenu.BlocksGameplay || !Application.isFocused || IsDead || controller.IsStaggered ||
             (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing))
         {
@@ -159,11 +215,19 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
+        Command command = input.Heavy ? Command.Strong : input.Attack ? Command.Light :
+            input.Special ? Command.Special : Command.None;
+
+        // ジャスト回避直後のカウンター受付中に通常/強攻撃を押すと、回避中でも即座にカウンター反撃へ移行
+        if (IsCounterReady && (command == Command.Light || command == Command.Strong))
+        {
+            TriggerCounterSlash();
+            return;
+        }
+
         if (controller.IsDodging || (input.Dodge && controller.DodgeReady && CanDodge))
             return;
 
-        Command command = input.Heavy ? Command.Strong : input.Attack ? Command.Light :
-            input.Special ? Command.Special : Command.None;
         if (move == Move.None)
         {
             if (command == Command.Light) Begin(Move.Light1);
@@ -214,8 +278,30 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
         pose?.Apply(frame / timing.Duration, timing.HitStart / timing.Duration, attackForward,
-            move == Move.Light2, move == Move.Light3, move == Move.Special,
-            IsLight ? Color.white : ElementUtil.GetColor(attackElement));
+            move == Move.Light2, move == Move.Light3, IsHeavyMove, move == Move.Special,
+            IsLight ? new Color(.22f, .62f, 1f) : ElementUtil.GetColor(attackElement));
+    }
+
+    void TriggerCounterSlash()
+    {
+        counterWindowUntil = 0f;
+        LastCounterAt = Time.unscaledTime;
+        // 最も近い敵の方へ自動的に向き直って踏み込む
+        Enemy nearest = null;
+        float best = 9f * 9f;
+        foreach (var enemy in Enemy.All)
+        {
+            if (enemy == null || enemy.IsDead) continue;
+            float d2 = FlatDistanceSquared(transform.position, enemy.transform.position);
+            if (d2 < best) { best = d2; nearest = enemy; }
+        }
+        if (nearest != null)
+        {
+            Vector3 toEnemy = Vector3.ProjectOnPlane(nearest.transform.position - transform.position, Vector3.up);
+            if (toEnemy.sqrMagnitude > .01f) controller.FaceDirection(toEnemy.normalized);
+        }
+        invincibleUntil = Mathf.Max(invincibleUntil, Time.time + .42f);
+        Begin(Move.CounterSlash);
     }
 
     void TriggerShiftSlash(int requestedSlot)
@@ -233,17 +319,20 @@ public class PlayerCombat : MonoBehaviour
 
     void Begin(Move next)
     {
+        pose?.BeginSwing(move == Move.Light1 && next == Move.Light2 ||
+            move == Move.Light2 && (next == Move.Light3 || next == Move.Branch));
         FinishAttack();
         move = next;
         if (next == Move.Light1 || next == Move.Light2 || next == Move.Light3) LastLightAt = Time.unscaledTime;
-        else if (next == Move.Strong || next == Move.Branch || next == Move.ShiftSlash) LastHeavyAt = Time.unscaledTime;
+        else if (next == Move.Strong || next == Move.Branch || next == Move.ShiftSlash || next == Move.CounterSlash) LastHeavyAt = Time.unscaledTime;
         timing = next == Move.Light1 ? Light1 : next == Move.Light2 ? Light2 :
             next == Move.Light3 ? Light3 : next == Move.ShiftSlash ? ShiftTiming :
+            next == Move.CounterSlash ? CounterTiming :
             next == Move.Special ? Special : Strong;
         speed = IsLight ? AttackSpeed : 1f;
         attackElement = CurrentElement;
         Vector3 direction = controller.InputDirection();
-        controller.FaceDirection(direction);
+        if (next != Move.CounterSlash) controller.FaceDirection(direction);
         attackForward = transform.forward;
         frame = 0f;
         hits = 0;
@@ -251,9 +340,10 @@ public class PlayerCombat : MonoBehaviour
 
         if (next == Move.Light2) controller.StepForward(.9f);
         else if (next == Move.ShiftSlash) controller.StepForward(1.35f);
+        else if (next == Move.CounterSlash) controller.StepForward(1.85f);
         attackOrigin = transform.position;
         float duration = timing.Duration / (30f * speed);
-        if (next == Move.Light3 || next == Move.Branch || next == Move.Strong)
+        if (next == Move.Light3 || next == Move.Branch || next == Move.Strong || next == Move.CounterSlash)
             shiftWindowUntil = Time.time + duration + .85f;
         else if (next == Move.ShiftSlash || next == Move.Special)
             shiftWindowUntil = 0f;
@@ -305,6 +395,11 @@ public class PlayerCombat : MonoBehaviour
         }
 
         CombatPresentation.Sound(0, center);
+        if (move == Move.CounterSlash)
+        {
+            CombatPresentation.CounterSlashImpact(center, attackForward, attackElement);
+            return;
+        }
         if (move == Move.ShiftSlash)
         {
             CombatPresentation.ShiftSlashImpact(center, attackForward, attackElement);
@@ -324,6 +419,21 @@ public class PlayerCombat : MonoBehaviour
         candidates.Clear();
         candidates.AddRange(Enemy.All);
         Vector3 source = move == Move.Special ? attackOrigin : transform.position;
+        if (move == Move.CounterSlash)
+        {
+            // ジャスト回避直後の高速反撃：周囲360°へ特大の属性カウンター斬撃を叩き込む
+            const float counterRadius = 5.8f;
+            foreach (var enemy in candidates)
+            {
+                if (!CanHit(enemy)) continue;
+                Vector3 target = enemy.AttackTargetFrom(source);
+                if (FlatDistanceSquared(source, target) > counterRadius * counterRadius || !ArenaGeometry.ClearPath(source, target)) continue;
+                Hit(enemy, heavyDamage * 1.65f, attackElement, AwayFrom(enemy, source) * 2.8f);
+                if (enemy.isBoss) enemy.DamageBreak(45f);
+                else enemy.Interrupt(.65f);
+            }
+            return;
+        }
         if (move == Move.ShiftSlash)
         {
             // 特殊切替攻撃（シフトスラッシュ）：周囲360°を新属性で薙ぎ払い、即座に属性反応・刻印を起こす
@@ -491,17 +601,48 @@ public class PlayerCombat : MonoBehaviour
             float scale = accent ? (special ? 1.2f : .82f) : heavy ? .78f : .60f;
             CombatPresentation.StrikeImpact(hitPosition, element, accent, scale * fxScale,
                 GetFx(FxKind.Hit, element ?? Element.Lightning));
+            if (enemy.WardRemaining == 0)
+            {
+                Vector3 strikeDirection = Vector3.ProjectOnPlane(hitPosition - transform.position, Vector3.up);
+                // Ordinary attack targets are at the body's centre. Bring the glint up to the visible armour.
+                var view = Camera.main;
+                Vector3 contact = view && !enemy.isBoss ? hitPosition + (view.transform.position - hitPosition).normalized *
+                    Mathf.Clamp(enemy.Radius, .18f, .7f) : hitPosition;
+                BladeContactSparks.Play(contact, strikeDirection.sqrMagnitude > .001f ? strikeDirection : attackForward,
+                    element, accent, scale * fxScale);
+            }
         }
 
         if (first)
         {
-            CombatPresentation.StrikeSound(heavy || enemy.IsDead, heavy ? .95f : .72f);
+            CombatPresentation.StrikeSound(heavy || enemy.IsDead, heavy ? .98f : .74f);
             if (!special)
             {
-                float pause = heavy ? .048f : enemy.IsDead ? .032f : .02f;
+                // 攻撃種別ごとのメリハリあるヒットストップ・FOVズームパンチ・画面揺れ
+                bool isCounter = move == Move.CounterSlash;
+                bool isShift = move == Move.ShiftSlash;
+                float pause = isCounter ? .085f : isShift ? .068f : heavy ? .056f : enemy.IsDead ? .036f : .022f;
                 impactPauseUntil = Time.unscaledTime + pause;
-                if (heavy) CameraFollow.Shake(finisher ? .16f : .23f, .14f);
-                Rumble.Play(.12f, heavy ? .58f : .26f, .09f);
+                if (isCounter)
+                {
+                    CameraFollow.Punch(3.6f, .24f);
+                    CameraFollow.Shake(.30f, .18f);
+                }
+                else if (isShift)
+                {
+                    CameraFollow.Punch(2.8f, .20f);
+                    CameraFollow.Shake(.26f, .16f);
+                }
+                else if (heavy)
+                {
+                    CameraFollow.Punch(finisher ? 1.5f : 2.0f, .16f);
+                    CameraFollow.Shake(finisher ? .17f : .23f, .14f);
+                }
+                else
+                {
+                    CameraFollow.Shake(.055f, .07f);
+                }
+                Rumble.Play(isCounter ? .32f : .14f, isCounter ? .78f : (heavy ? .58f : .26f), isCounter ? .14f : .09f);
             }
         }
         else if (hits == 4 && !special)
@@ -518,12 +659,21 @@ public class PlayerCombat : MonoBehaviour
             (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)) return;
         if (controller.IsDodging)
         {
-            if (Time.time - controller.DodgeStarted <= .12f) CombatPresentation.JustDodge(transform.position);
+            if (Time.time - controller.DodgeStarted <= .24f && lastJustDodgeStarted != controller.DodgeStarted)
+            {
+                lastJustDodgeStarted = controller.DodgeStarted;
+                counterWindowUntil = Time.unscaledTime + 1.35f;
+                AddGauge(14f);
+                GameManager.Instance?.RecordPerfectDodge();
+                GetComponent<PlayerBuild>()?.JustDodge(controller.DodgeStarted);
+                CombatPresentation.JustDodge(transform.position, CurrentElement);
+            }
             return;
         }
 
         FinishAttack();
         Hp = Mathf.Max(0f, Hp - damage);
+        GameManager.Instance?.RecordPlayerDamage(damage);
         invincibleUntil = Time.time + damageInvincibility;
         CombatPresentation.PlayerDamage();
         CameraFollow.Shake(.2f, .15f);

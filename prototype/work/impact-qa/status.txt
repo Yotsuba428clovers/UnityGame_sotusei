@@ -1,0 +1,4 @@
+light hp=48->23 delta=25 expected=25 travel=0.130 gaugeDelta=4 ward=0 arcFrames=6 peakGlints=2 torsoPeak=19.5033 torsoEnd=0
+fire hp=48->18.75 delta=29.25 expected=29.25 travel=1.713 gaugeDelta=4 ward=0 arcFrames=11 peakGlints=2 torsoPeak=36.7696 torsoEnd=0
+ward hp=48->48 delta=0 expected=0 travel=0.130 gaugeDelta=4 ward=1 arcFrames=6 peakGlints=0 torsoPeak=5.46073 torsoEnd=0
+PASS

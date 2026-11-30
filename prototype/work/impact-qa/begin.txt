@@ -1,0 +1,1 @@
+return typeof(MeleeFeedbackPlayCheck).GetMethod("Begin").Invoke(null,null);

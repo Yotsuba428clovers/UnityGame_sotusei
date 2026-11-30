@@ -1,12 +1,27 @@
 using UnityEngine;
 
-// Poses the current rig over its locomotion clip until authored attack clips are available.
+// Aligns the weapon and gripping arm with the hit window over the Animator's body pose.
 sealed class AttackPose
 {
     readonly Transform root, chest, arm, forearm, hand, sword;
     readonly TrailRenderer trail;
+    readonly BladeSweep sweepVisual;
     Quaternion chestRest, armRest, forearmRest;
     bool posedChest, posedArm;
+    struct SwingPose
+    {
+        public Quaternion chest, arm, forearm;
+    }
+    SwingPose lastSwing, entryPose;
+    Vector3 entryBlade;
+    bool linkedSwing;
+
+    public void BeginSwing(bool linked)
+    {
+        linkedSwing = linked;
+        entryPose = lastSwing;
+        if (sword != null) entryBlade = root.InverseTransformDirection(sword.forward);
+    }
 
     public AttackPose(Transform root, Animator animator, Renderer[] swords)
     {
@@ -42,6 +57,10 @@ sealed class AttackPose
         tip.localPosition = Vector3.forward * .48f;
         if (CombatPresentation.Instance != null)
         {
+            var sweepObject = new GameObject("Sword cutting arc");
+            sweepObject.transform.SetParent(root, false);
+            sweepVisual = sweepObject.AddComponent<BladeSweep>();
+            sweepVisual.Initialize(swords[0], CombatPresentation.Instance.effectMaterial);
             trail = tip.gameObject.AddComponent<TrailRenderer>();
             trail.sharedMaterial = CombatPresentation.Instance.effectMaterial;
             trail.time = .16f;
@@ -66,6 +85,7 @@ sealed class AttackPose
 
     public void Rest()
     {
+        sweepVisual?.Hide();
         if (trail != null) trail.emitting = false;
         if (sword == null || hand == null) return;
         SetSword(hand.position, (root.forward + root.up * .25f).normalized);
@@ -82,24 +102,43 @@ sealed class AttackPose
         Rest();
     }
 
-    public void Apply(float progress, float impact, Vector3 forward, bool reverse, bool rising, bool special, Color color)
+    public static Vector3 BladeDirection(Vector3 forward, float swing, float side, bool rising, bool heavy, bool special)
+    {
+        float yaw = Mathf.Lerp(80f, -92f, swing) * side;
+        float pitch = rising ? Mathf.Lerp(-58f, 72f, swing) :
+            special ? Mathf.Lerp(-7f, -16f, swing) :
+            heavy ? Mathf.Lerp(65f, -31f, swing) : Mathf.Lerp(22f, -14f, swing);
+        Vector3 horizontal = Quaternion.AngleAxis(special ? -yaw : yaw, Vector3.up) * forward;
+        return horizontal * Mathf.Cos(pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(pitch * Mathf.Deg2Rad);
+    }
+
+    public void Apply(float progress, float impact, Vector3 forward, bool reverse, bool rising, bool heavy, bool special, Color color)
     {
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         float swing = Mathf.SmoothStep(0f, 1f, (progress - impact + .13f) / .30f);
         float weight = Mathf.Min(Mathf.Clamp01(progress * 9f), Mathf.Clamp01((1f - progress) * 4f));
         float side = reverse ? -1f : 1f;
+        float entry = Mathf.SmoothStep(0f, 1f, progress / .14f);
         float sweep = Mathf.Lerp(80f, -92f, swing) * side;
-        float pitch = rising ? Mathf.Lerp(-58f, 72f, swing) :
-            special ? Mathf.Lerp(-7f, -16f, swing) : Mathf.Lerp(22f, -14f, swing);
         Vector3 horizontal = Quaternion.AngleAxis(sweep, Vector3.up) * forward;
-        // In the close-up the sword crosses the chest, then opens outward on release.
-        Vector3 bladeHeading = special ? Quaternion.AngleAxis(-sweep, Vector3.up) * forward : horizontal;
-        Vector3 blade = (bladeHeading * Mathf.Cos(pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(pitch * Mathf.Deg2Rad)).normalized;
+        Vector3 blade = BladeDirection(forward, swing, side, rising, heavy, special);
+        float settle = special ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(impact + .27f, 1f, progress));
+        blade = Vector3.Slerp(blade, (forward + Vector3.up * .25f).normalized, settle);
+        if (!special && entry < 1f && entryBlade.sqrMagnitude > .5f)
+            blade = Vector3.Slerp(root.TransformDirection(entryBlade), blade, entry);
 
         if (chest != null)
         {
             chestRest = chest.localRotation;
             chest.rotation = Quaternion.AngleAxis(sweep * weight * .27f, Vector3.up) * chest.rotation;
+            if (!special)
+            {
+                // Load on the rear shoulder, drive through contact, settle back onto the feet.
+                float lean = Mathf.Lerp(heavy || rising ? -13f : -6f, rising ? -5f : 11f, swing);
+                chest.rotation = Quaternion.AngleAxis(lean * weight, right) * chest.rotation;
+            }
+            if (linkedSwing) chest.localRotation = Quaternion.Slerp(entryPose.chest, chest.localRotation, entry);
+            lastSwing.chest = chest.localRotation;
             posedChest = true;
         }
         if (arm != null && forearm != null && hand != null)
@@ -111,17 +150,27 @@ sealed class AttackPose
             Vector3 reach = shoulder + horizontal * .43f + forward * .16f +
                 Vector3.up * Mathf.Clamp(blade.y * .47f - .08f, -.38f, .40f);
             BendArm(Vector3.Lerp(hand.position, reach, weight), right);
+            if (linkedSwing)
+            {
+                arm.localRotation = Quaternion.Slerp(entryPose.arm, arm.localRotation, entry);
+                forearm.localRotation = Quaternion.Slerp(entryPose.forearm, forearm.localRotation, entry);
+            }
+            lastSwing.arm = arm.localRotation;
+            lastSwing.forearm = forearm.localRotation;
         }
         if (sword != null)
         {
             Vector3 grip = hand != null ? hand.position : root.position + Vector3.up + horizontal * .40f;
             SetSword(grip, blade);
+            if (special) sweepVisual?.Hide();
+            else sweepVisual?.Draw(grip, forward, swing, side, rising, heavy, color,
+                1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(impact + .13f, impact + .27f, progress)));
         }
         if (trail != null)
         {
             trail.startColor = color;
             trail.endColor = new Color(color.r, color.g, color.b, 0f);
-            trail.emitting = swing > 0f && swing < 1f;
+            trail.emitting = special && swing > 0f && swing < 1f;
         }
     }
 

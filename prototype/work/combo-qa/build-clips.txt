@@ -1,0 +1,63 @@
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.Animations;
+using System.Linq;
+var controller=AssetDatabase.LoadAssetAtPath<AnimatorController>("Assets/animetors/Sample Animator Controller.controller");
+if(controller.layers.Any(x=>x.name=="Sword Combo")) throw new System.Exception("Combo layer already exists");
+var folder="Assets/animetions/UnityChanSword";
+AssetDatabase.CreateFolder("Assets/animetions","UnityChanSword");
+var mask=new AvatarMask {name="Sword Upper Body"};
+for(int i=0;i<(int)AvatarMaskBodyPart.LastBodyPart;i++) mask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i,false);
+foreach(var part in new[]{AvatarMaskBodyPart.Body,AvatarMaskBodyPart.LeftArm,AvatarMaskBodyPart.RightArm,AvatarMaskBodyPart.LeftFingers,AvatarMaskBodyPart.RightFingers})
+ mask.SetHumanoidBodyPartActive(part,true);
+AssetDatabase.CreateAsset(mask,folder+"/Sword Upper Body.mask");
+controller.AddLayer("Sword Combo");
+var layers=controller.layers;
+var layer=layers[layers.Length-1];
+layer.avatarMask=mask;
+layer.defaultWeight=0;
+layer.blendingMode=AnimatorLayerBlendingMode.Override;
+controller.layers=layers;
+var idle=layer.stateMachine.AddState("Ready");
+idle.writeDefaultValues=false;
+layer.stateMachine.defaultState=idle;
+string[] names={"Cross Cut","Return Cut","Rising Cut","Element Cleave"};
+int[] totals={13,14,18,21}, strikes={3,4,5,6}, catches={7,8,11,13};
+// Torso pitch, roll, twist; off-hand lift, reach and elbow; weapon shoulder lift and pitch.
+string[] muscles={"Spine Front-Back","Spine Left-Right","Spine Twist Left-Right","Left Arm Down-Up","Left Arm Front-Back","Left Forearm Stretch","Right Shoulder Down-Up","Right Shoulder Front-Back"};
+float[][] anticipation={
+ new[]{-.10f,.12f,.36f,-.53f,.28f,-.70f,.12f,-.25f},
+ new[]{-.15f,-.16f,-.39f,-.48f,-.24f,-.34f,.04f,.25f},
+ new[]{-.37f,.22f,.33f,-.55f,.38f,-.78f,-.30f,-.16f},
+ new[]{.18f,.15f,.39f,-.23f,.45f,-.75f,.57f,-.35f}};
+float[][] contact={
+ new[]{-.22f,-.09f,.01f,-.40f,.06f,-.49f,.09f,.31f},
+ new[]{-.23f,.09f,-.04f,-.37f,.09f,-.58f,.15f,.38f},
+ new[]{-.14f,-.12f,.02f,-.40f,.18f,-.52f,.12f,.26f},
+ new[]{-.28f,-.10f,.08f,-.45f,.14f,-.52f,.12f,.45f}};
+float[][] follow={
+ anticipation[1],new[]{-.14f,.17f,.32f,-.52f,.27f,-.68f,.16f,-.22f},
+ new[]{.29f,-.22f,-.43f,-.28f,-.38f,-.32f,.57f,.14f},
+ new[]{-.44f,-.19f,-.40f,-.49f,-.27f,-.39f,-.27f,.27f}};
+for(int i=0;i<names.Length;i++){
+ var clip=new AnimationClip{name=names[i],frameRate=30f};
+ var times=new[]{0f,(strikes[i]-1.6f)/30f,strikes[i]/30f,catches[i]/30f,totals[i]/30f};
+ for(int m=0;m<muscles.Length;m++){
+  float[] values={i==0 ? anticipation[i][m]*.4f : follow[i==1?0:1][m],anticipation[i][m],contact[i][m],follow[i][m],follow[i][m]*.2f};
+  var curve=new AnimationCurve();
+  for(int k=0;k<times.Length;k++)curve.AddKey(new Keyframe(times[k],values[k],0,0));
+  AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve("",typeof(Animator),muscles[m]),curve);
+ }
+ AssetDatabase.CreateAsset(clip,folder+"/"+names[i]+".anim");
+ var param="SwordPhase"+(i+1);
+ controller.AddParameter(param,AnimatorControllerParameterType.Float);
+ var state=layer.stateMachine.AddState(names[i],new Vector3(270f,60f+i*65f,0));
+ state.motion=clip;
+ state.writeDefaultValues=false;
+ state.timeParameter=param;
+ state.timeParameterActive=true;
+ EditorUtility.SetDirty(state);
+}
+EditorUtility.SetDirty(controller);
+AssetDatabase.SaveAssets();
+return controller.layers.Length+" layers, "+layer.stateMachine.states.Length+" states";

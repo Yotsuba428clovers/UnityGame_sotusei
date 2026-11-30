@@ -23,6 +23,12 @@ public class GameManager : MonoBehaviour
     public float LastCoinAt { get; private set; } = float.NegativeInfinity;
     public int Combo { get; private set; }
     public int MaxCombo { get; private set; }
+    public int PerfectDodges { get; private set; }
+    public int ReactionsTriggered { get; private set; }
+    public float DamageTaken { get; private set; }
+    public int FinalScore { get; private set; }
+    public string FinalRank { get; private set; } = "C";
+    public int RankBonusCoins { get; private set; }
     public float ElapsedTime => runSeconds;
     public bool IsEndless => BattleLoadout.IsEndless;
     public string BannerText { get; private set; } = "";
@@ -53,6 +59,43 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing || amount <= 0) return;
         Coins += amount;
         LastCoinAt = Time.unscaledTime;
+    }
+
+    public void RecordPerfectDodge()
+    {
+        if (State != GameState.Playing) return;
+        PerfectDodges++;
+    }
+
+    public void RecordReaction()
+    {
+        if (State != GameState.Playing) return;
+        ReactionsTriggered++;
+    }
+
+    public void RecordPlayerDamage(float amount)
+    {
+        if (State != GameState.Playing || amount <= 0f) return;
+        DamageTaken += amount;
+    }
+
+    public void EvaluateRunScore(bool cleared)
+    {
+        int killPts = Kills * 120;
+        int comboPts = MaxCombo * 85;
+        int dodgePts = PerfectDodges * 450;
+        int reactionPts = ReactionsTriggered * 160;
+        int clearPts = cleared ? 4000 : 0;
+        int speedPts = cleared ? Mathf.Max(0, Mathf.RoundToInt((240f - ClearTime) * 18f)) : 0;
+        int damagePenalty = Mathf.Min(2500, Mathf.RoundToInt(DamageTaken * 4f));
+        FinalScore = Mathf.Max(0, killPts + comboPts + dodgePts + reactionPts + clearPts + speedPts - damagePenalty);
+
+        if (cleared)
+            FinalRank = FinalScore >= 16500 ? "S" : FinalScore >= 12500 ? "A" : FinalScore >= 8500 ? "B" : "C";
+        else
+            FinalRank = FinalScore >= 12000 ? "S" : FinalScore >= 7500 ? "A" : FinalScore >= 3800 ? "B" : "C";
+
+        RankBonusCoins = FinalRank == "S" ? 40 : FinalRank == "A" ? 25 : FinalRank == "B" ? 15 : 5;
     }
 
     public void ShowBanner(string text, float seconds)
@@ -143,9 +186,9 @@ public class GameManager : MonoBehaviour
 
     public void ReturnToTitle()
     {
-        if (SettingsMenu.BlocksGameplay) return;
+        if (SettingsMenu.BlocksGameplay || SceneLoader.IsLoading) return;
         Time.timeScale = 1f;
-        SceneManager.LoadScene("TitleScene");
+        SceneLoader.Load("TitleScene");
     }
 
     void OnDestroy()

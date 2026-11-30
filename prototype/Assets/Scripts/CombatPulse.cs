@@ -8,10 +8,44 @@ public class CombatPulse : MonoBehaviour
     float angle;
     Color tint;
     bool warning;
+    bool glint;
     bool slamWave;
     float crestWidth;
     const int Points=80;
     Vector3[] positions=new Vector3[Points];
+    public static CombatPulse AttackGlint(Vector3 position, float life)
+    {
+        if (CombatPresentation.Instance == null) return null;
+        var go = new GameObject("Enemy Attack Glint");
+        go.transform.position = position;
+        var pulse = go.AddComponent<CombatPulse>();
+        pulse.radius = .55f;
+        pulse.life = Mathf.Max(.14f, life);
+        pulse.tint = new Color(1f, .24f, .16f, 1f);
+        pulse.glint = true;
+        pulse.angle = 360f;
+        pulse.line = go.AddComponent<LineRenderer>();
+        pulse.line.sharedMaterial = CombatPresentation.Instance.effectMaterial;
+        pulse.line.useWorldSpace = false;
+        pulse.line.loop = true;
+        pulse.line.positionCount = Points;
+        pulse.line.widthMultiplier = .055f;
+        pulse.line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        // 鋭い十字の紅金閃光スパーク（カメラ方向へ自動ビルボード）
+        var star = new GameObject("Glint Cross");
+        star.transform.SetParent(go.transform, false);
+        pulse.charge = star.AddComponent<LineRenderer>();
+        pulse.charge.sharedMaterial = pulse.line.sharedMaterial;
+        pulse.charge.useWorldSpace = false;
+        pulse.charge.loop = false;
+        pulse.charge.positionCount = 5;
+        pulse.charge.widthMultiplier = .05f;
+        pulse.charge.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        EnemyCutInVisibility.Track(go);
+        return pulse;
+    }
+
     public static CombatPulse Create(Vector3 position, Color color, float radius, float life,
         bool warning = false, Vector3 forward = default, float angle = 360f, bool enemyEffect = false)
     {
@@ -70,8 +104,33 @@ public class CombatPulse : MonoBehaviour
     }
     void Update()
     {
-        elapsed+=warning?Time.deltaTime:Time.unscaledDeltaTime;float p=Mathf.Clamp01(elapsed/life);
-        if(warning)
+        elapsed+=(warning||glint)?Time.deltaTime:Time.unscaledDeltaTime;float p=Mathf.Clamp01(elapsed/life);
+        if(glint)
+        {
+            var cam = Camera.main;
+            if (cam != null) transform.rotation = cam.transform.rotation;
+            float ringR = Mathf.Lerp(radius, .12f, p);
+            float alpha = Mathf.Sin(Mathf.Clamp01(p) * Mathf.PI);
+            Color col = Color.Lerp(tint, new Color(1f, .92f, .42f, 1f), p * .65f);
+            line.widthMultiplier = .038f + alpha * .052f;
+            for (int i = 0; i < Points; i++)
+            {
+                float rad = i / (float)Points * Mathf.PI * 2f;
+                positions[i] = new Vector3(Mathf.Cos(rad) * ringR, Mathf.Sin(rad) * ringR, 0f);
+            }
+            line.SetPositions(positions);
+            var c = new Color(col.r, col.g, col.b, .35f + alpha * .65f);
+            line.startColor = line.endColor = c;
+
+            float arm = Mathf.Lerp(.18f, .64f, Mathf.Sin(p * Mathf.PI));
+            charge.SetPosition(0, new Vector3(-arm, 0f, 0f));
+            charge.SetPosition(1, new Vector3(arm, 0f, 0f));
+            charge.SetPosition(2, Vector3.zero);
+            charge.SetPosition(3, new Vector3(0f, -arm * .85f, 0f));
+            charge.SetPosition(4, new Vector3(0f, arm * .85f, 0f));
+            charge.startColor = charge.endColor = new Color(1f, .96f, .72f, alpha);
+        }
+        else if(warning)
         {
             line.widthMultiplier=.08f+p*.16f;Draw(radius,.45f+p*.55f);
             for(int i=0;i<Points;i++)positions[i]*=p;

@@ -1,0 +1,1 @@
+return typeof(UnityChanComboCheck).GetMethod("Run").Invoke(null,null);

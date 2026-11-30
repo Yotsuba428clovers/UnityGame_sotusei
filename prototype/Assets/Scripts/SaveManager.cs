@@ -1,16 +1,27 @@
 using System;
 using UnityEngine;
 
-// A dedicated key keeps existing settings untouched. Only records persist.
+// ラン記録・累積コイン・恒久魔剣強化レベル・最高ランクを永続保存する
 public static class SaveManager
 {
     const string Key = "Prototype.Musou.Stage01.Records.v1";
+
     [Serializable]
     public sealed class Records
     {
         public int runs, clears, bestKills, bestCombo;
         public float bestClearSeconds;
         public RunResult lastResult;
+
+        // ローグライトやり込み用（既存セーブとも後方互換）
+        public int bankCoins;
+        public int totalCoinsEarned;
+        public int bestScore;
+        public string bestRank = "";
+        public int bestPerfectDodges;
+
+        // 恒久魔剣強化レベル（各 0〜5）
+        public int atkLv, hpLv, reactLv, gaugeLv, speedLv;
     }
 
     public static Records Load()
@@ -26,7 +37,14 @@ public static class SaveManager
         }
     }
 
-    public static void Record(RunResult result)
+    public static void Save(Records data)
+    {
+        if (data == null) return;
+        PlayerPrefs.SetString(Key, JsonUtility.ToJson(data));
+        PlayerPrefs.Save();
+    }
+
+    public static void Record(RunResult result, int coinsEarned = 0, int score = 0, string rank = "", int perfectDodges = 0)
     {
         var data = Load();
         data.runs++;
@@ -38,8 +56,36 @@ public static class SaveManager
         }
         data.bestKills = Mathf.Max(data.bestKills, result.kills);
         data.bestCombo = Mathf.Max(data.bestCombo, result.maxCombo);
+        data.bestPerfectDodges = Mathf.Max(data.bestPerfectDodges, perfectDodges);
+
+        if (coinsEarned > 0)
+        {
+            data.bankCoins += coinsEarned;
+            data.totalCoinsEarned += coinsEarned;
+        }
+        if (score > data.bestScore)
+        {
+            data.bestScore = score;
+            if (!string.IsNullOrEmpty(rank)) data.bestRank = rank;
+        }
+        else if (RankOrder(rank) > RankOrder(data.bestRank))
+        {
+            data.bestRank = rank;
+        }
+
         data.lastResult = result;
-        PlayerPrefs.SetString(Key, JsonUtility.ToJson(data));
-        PlayerPrefs.Save();
+        Save(data);
+    }
+
+    static int RankOrder(string r)
+    {
+        switch (r)
+        {
+            case "S": return 4;
+            case "A": return 3;
+            case "B": return 2;
+            case "C": return 1;
+            default: return 0;
+        }
     }
 }

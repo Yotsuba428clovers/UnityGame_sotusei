@@ -84,6 +84,8 @@ public class Enemy : MonoBehaviour
     PlayerCombat player;
     Vector3 knockVel;
     static int effectFrame = -1, damagePopups, deathEffects;
+    static float nextGlobalEnemySwing;
+    CombatPulse activeGlint;
     float airTime, airHeight, airOffset;
     float impactPauseUntil;
     float nextAttack, stunUntil, slowUntil, burnUntil, flashUntil, frozenUntil;
@@ -95,13 +97,20 @@ public class Enemy : MonoBehaviour
     Vector3 lastHitDir;   // 最後に受けた攻撃の方向
     Collider[] cols;
     Animator anim;
+    EnemyHitPose hitPose;
     bool hasSpeedParam;
     CombatPulse activeWarning;
 
     void Awake() { EnemyCutInVisibility.Track(gameObject); }
     void OnEnable() { All.Add(this); }
-    void OnDisable() { All.Remove(this); if (Boss == this) Boss = null; CancelAttack(); }
-    void ClearWarning(){if(activeWarning!=null)Destroy(activeWarning.gameObject);activeWarning=null;}
+    void OnDisable() { All.Remove(this); if (Boss == this) Boss = null; hitPose?.Clear(); CancelAttack(); }
+    void ClearWarning()
+    {
+        if (activeWarning != null) Destroy(activeWarning.gameObject);
+        activeWarning = null;
+        if (activeGlint != null) Destroy(activeGlint.gameObject);
+        activeGlint = null;
+    }
     void CancelAttack()
     {
         if (attack != null) StopCoroutine(attack);
@@ -135,12 +144,14 @@ public class Enemy : MonoBehaviour
         anim = GetComponentInChildren<Animator>();
         if (anim != null) anim.applyRootMotion = false;   // モデルだけが動いて、当たり判定が置いていかれるのを防ぐ
         hasSpeedParam = AnimHelper.Has(anim, "Speed", AnimatorControllerParameterType.Float);
+        hitPose = new EnemyHitPose(transform, anim);
 
         if(GetComponent<EnemyStatusVisual>()==null)gameObject.AddComponent<EnemyStatusVisual>();
     }
 
     void Update()
     {
+        hitPose?.Restore();
         if (SettingsMenu.BlocksGameplay || (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)) return;
         if (IsDead) return;
         if (scorchTicks > 0 && Time.time >= nextScorchTick)
@@ -182,8 +193,12 @@ public class Enemy : MonoBehaviour
                 move += dir * speed;
                 walkSpeed = speed;
             }
-            if (dist <= attackRange && Time.time >= nextAttack &&
-                ArenaGeometry.ClearPath(transform.position, player.transform.position)) attack = StartCoroutine(AttackRoutine());
+            if (dist <= attackRange && Time.time >= nextAttack && (isBoss || Time.time >= nextGlobalEnemySwing) &&
+                ArenaGeometry.ClearPath(transform.position, player.transform.position))
+            {
+                if (!isBoss) nextGlobalEnemySwing = Time.time + .24f;
+                attack = StartCoroutine(AttackRoutine());
+            }
         }
         if (hasSpeedParam) anim.SetFloat("Speed", walkSpeed, 0.1f, Time.deltaTime);
         Vector3 position = transform.position;
@@ -206,6 +221,14 @@ public class Enemy : MonoBehaviour
             position.y += airOffset;
         }
         transform.position = position;
+    }
+
+    void LateUpdate()
+    {
+        if (IsDead || hitPose == null) return;
+        bool held = Time.unscaledTime < impactPauseUntil || IsFrozen || SettingsMenu.BlocksGameplay ||
+            (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing);
+        hitPose.Sample(held ? 0f : Time.deltaTime);
     }
     // 敵同士が重なりすぎないように
     Vector3 Separation()
@@ -234,10 +257,14 @@ public class Enemy : MonoBehaviour
         nextAttack = Time.time + attackCooldown + Random.Range(0f, 0.5f);
         AnimHelper.Trigger(anim, "Attack");
         CombatPresentation.Sound(2,transform.position);
+        float windup = Mathf.Max(attackWindup, .44f);
         if(showAttackWarning)
+        {
             activeWarning=CombatPulse.Create(attackStyle==AttackStyle.GroundSlam?impactPosition:impactPosition+transform.forward*attackRange*.5f,
-                new Color(1,.32f,.13f),attackStyle==AttackStyle.GroundSlam?slamRadius:attackRange*.65f,attackWindup,true, enemyEffect: true);
-        yield return new WaitForSeconds(attackWindup);   // 攻撃モーションの「当たる瞬間」まで
+                new Color(1,.32f,.13f),attackStyle==AttackStyle.GroundSlam?slamRadius:attackRange*.65f,windup,true, enemyEffect: true);
+            activeGlint=CombatPulse.AttackGlint(transform.position + Vector3.up * (isBoss ? 2.55f : 1.55f), windup);
+        }
+        yield return new WaitForSeconds(windup);   // 攻撃モーションの「当たる瞬間」まで
         ClearWarning();
         if (!IsDead && player != null)
         {
@@ -306,6 +333,7 @@ public class Enemy : MonoBehaviour
         float distance = Mathf.Min(offset.magnitude, maxDistance);
         float speed = Mathf.Sqrt(2f * 25f * distance);
         knockVel = offset.normalized * speed;
+        if (distance > .01f) hitPose?.Contact(offset, Mathf.Clamp01(distance / 2f), isBoss, WardRemaining > 0);
         Interrupt(speed / 25f);
     }
 
@@ -411,6 +439,16 @@ public class Enemy : MonoBehaviour
 
         float bossResist = isBoss ? 0.25f : 1f;
 
+        if (damage > 0f && !IsFrozen)
+        {
+            Vector3 away = flat;
+            if (away.sqrMagnitude < .0001f && player != null)
+                away = transform.position - player.transform.position;
+            float force = Mathf.Max(Mathf.InverseLerp(.1f, 2f, flat.magnitude),
+                Mathf.InverseLerp(15f, 75f, damage));
+            hitPose?.Contact(away, force, isBoss, WardRemaining > 0);
+        }
+
         // knockbackは「飛ぶ距離(m)」として扱い、初速に変換
         float dist = knockback.magnitude * bossResist;
         if (Time.time < frozenUntil) dist = 0f;   // 凍結中は吹っ飛ばない
@@ -486,6 +524,7 @@ public class Enemy : MonoBehaviour
     {
         if (IsDead) return;
         IsDead = true;
+        hitPose?.Clear();
         CancelAttack();
         All.Remove(this);
         if (Boss == this) Boss = null;

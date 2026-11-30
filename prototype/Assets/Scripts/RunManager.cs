@@ -21,7 +21,9 @@ public sealed class RunManager : MonoBehaviour
     {
         if (State != RunState.Playing) return;
         State = cleared ? RunState.Cleared : RunState.Failed;
-        results.Record(cleared, game.Kills, game.MaxCombo, game.ClearTime);
+        game.EvaluateRunScore(cleared);
+        results.Record(cleared, game.Kills, game.MaxCombo, game.ClearTime,
+            game.Coins + game.RankBonusCoins, game.FinalScore, game.FinalRank, game.PerfectDodges);
     }
 
     public void RestartRun()
@@ -35,6 +37,6 @@ public sealed class RunManager : MonoBehaviour
         }
         State = RunState.Restarting;
         Time.timeScale = 1f;
-        SceneManager.LoadScene(scene.path);
+        SceneLoader.Load(scene.name);
     }
 }

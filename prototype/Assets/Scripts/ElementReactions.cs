@@ -93,10 +93,11 @@ public static class ElementReactions
         if (fxFrame != Time.frameCount) { fxFrame = Time.frameCount; fxCount = 0; }
         bool show = fxCount++ < 3;
         Color color = Color.Lerp(ElementUtil.GetColor(opener), ElementUtil.GetColor(finisher), .65f);
-        float reactionDamage = r.damage;
+        float reactionDamage = r.damage * PermanentUpgrades.ReactionMultiplier;
         bool focused = caster && opener == finisher && caster.FirstElement == opener && caster.SecondElement == opener;
         if (focused)
             reactionDamage *= BattleLoadout.FocusedReactionMultiplier;
+        GameManager.Instance?.RecordReaction();
         if (show)
         {
             float size = r.shape == Shape.Chain || r.shape == Shape.Single ? 1.4f : r.range;

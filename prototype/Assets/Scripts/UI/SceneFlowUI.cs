@@ -19,10 +19,13 @@ public class SceneFlowUI : MonoBehaviour
 
     bool transitioning;
     bool openingLobby;
+    bool helpClosing;
     Vector2 origin;
     PlayerCombat battlePlayer;
     BattleLobby lobby;
+    UiSlitWipe helpWipe;
     public bool LobbyOpen => lobby != null && lobby.gameObject.activeSelf;
+    public bool ShopOpen => lobby != null && lobby.ShopOpen;
 
     void Awake()
     {
@@ -40,7 +43,12 @@ public class SceneFlowUI : MonoBehaviour
             SetupTitleButtons();
             GameMusicPlayer.Play(GameMusicPlayer.Track.Title);
             TitleShowcaseStage.Instance?.SetLobbyMode(false, BattleLoadout.SelectedStage);
-            if (primaryButton != null) primaryButton.Select();
+            UiSfx.Suppress(.55f);
+            if (primaryButton != null)
+            {
+                primaryButton.Select();
+                UiShine.Attach((RectTransform)primaryButton.transform, new Color(1f, .99f, .88f, .44f), 3.6f);
+            }
         }
         else if (EventSystem.current != null)
         {
@@ -60,6 +68,13 @@ public class SceneFlowUI : MonoBehaviour
                 text.rectTransform.sizeDelta = new Vector2(780, 310);
                 text.fontSize = 20;
             }
+            var backdrop = help.transform.Find("Backdrop");
+            if (backdrop != null && help.transform.Find("Dynamic Diagonal Ribbon") == null)
+            {
+                var rib = UiDiagonalRibbon.Create(help.transform, "CONTROLS", -275f, 10f, 16);
+                rib.transform.SetSiblingIndex(backdrop.GetSiblingIndex() + 1);
+            }
+            helpWipe = UiSlitWipe.Attach((RectTransform)help.transform, (RectTransform)transform, new Color(1f, .96f, .86f, 1f));
         }
         LocalizedLabel.BindTree(transform);
     }
@@ -133,20 +148,31 @@ public class SceneFlowUI : MonoBehaviour
     IEnumerator Reveal()
     {
         curtain.blocksRaycasts = true;
-        content.alpha = 0f;
-        for (float t = 0f; t < .65f; t += Time.unscaledDeltaTime)
-        {
-            float p = Mathf.Clamp01(t / .65f);
-            float ease = 1f - Mathf.Pow(1f - p, 3f);
-            content.alpha = ease;
-            content.GetComponent<RectTransform>().anchoredPosition = origin + Vector2.down * (1f - ease) * 18f;
-            curtain.alpha = 1f - Mathf.Clamp01(t / .38f);
-            yield return null;
-        }
         content.alpha = 1f;
         content.GetComponent<RectTransform>().anchoredPosition = origin;
+        if (titleScreen) PlayTitleStaggerIn(.08f);
+        for (float t = 0f; t < .42f; t += Time.unscaledDeltaTime)
+        {
+            curtain.alpha = 1f - Mathf.Clamp01(t / .36f);
+            yield return null;
+        }
         curtain.alpha = 0f;
         curtain.blocksRaycasts = false;
+    }
+
+    void PlayTitleStaggerIn(float baseDelay)
+    {
+        var items = new System.Collections.Generic.List<RectTransform>();
+        foreach (var child in UiMotion.Children(content.transform, true))
+        {
+            string n = child.name;
+            if (n.IndexOf("Shade", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Vignette", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Watermark", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                continue;
+            items.Add(child);
+        }
+        UiMotion.StaggerIn(items, baseDelay, .036f, r => UiMotion.SideOffset(r, 48f), .36f, true);
     }
 
     void Update()
@@ -177,6 +203,7 @@ public class SceneFlowUI : MonoBehaviour
         content.interactable = false;
 
         // 紋章の短い発光と魔剣・カメラの遷移を同時に走らせ、軽快なテンポでロビーへ繋ぐ
+        UiSfx.Play(UiSfx.Kind.Whoosh);
         TitleShowcaseStage.Instance?.TriggerTitleCrestPulse();
         TitleShowcaseStage.Instance?.SetLobbyMode(true, BattleLoadout.SelectedStage);
 
@@ -224,11 +251,14 @@ public class SceneFlowUI : MonoBehaviour
     public void CloseLobby()
     {
         if (transitioning || openingLobby || !LobbyOpen) return;
+        UiSfx.Play(UiSfx.Kind.Back);
         lobby.gameObject.SetActive(false);
         TitleShowcaseStage.Instance?.SetLobbyMode(false, BattleLoadout.SelectedStage);
         content.gameObject.SetActive(true);
         content.alpha = 1f;
         content.interactable = true;
+        UiSfx.Suppress(.3f);
+        PlayTitleStaggerIn(.02f);
         if (primaryButton) primaryButton.Select();
     }
 
@@ -259,17 +289,39 @@ public class SceneFlowUI : MonoBehaviour
 
     public void ToggleHelp()
     {
-        if (transitioning || openingLobby || help == null || SettingsMenu.IsOpen || LobbyOpen) return;
+        if (transitioning || openingLobby || helpClosing || help == null || SettingsMenu.IsOpen || LobbyOpen) return;
         bool show = !help.gameObject.activeSelf;
-        help.gameObject.SetActive(show);
-        content.interactable = !show;
         if (show)
         {
+            help.gameObject.SetActive(true);
+            content.interactable = false;
+            UiSfx.Play(UiSfx.Kind.Open);
             var close = help.GetComponentInChildren<Button>();
             if (close != null) close.Select();
-            StartCoroutine(ShowHelp());
+            if (helpWipe != null) helpWipe.Open(.26f);
+            else StartCoroutine(ShowHelp());
         }
-        else if (primaryButton != null) primaryButton.Select();
+        else
+        {
+            UiSfx.Play(UiSfx.Kind.Close);
+            if (helpWipe != null)
+            {
+                helpClosing = true;
+                helpWipe.Close(.18f, () =>
+                {
+                    helpClosing = false;
+                    help.gameObject.SetActive(false);
+                    content.interactable = true;
+                    if (primaryButton != null) primaryButton.Select();
+                });
+            }
+            else
+            {
+                help.gameObject.SetActive(false);
+                content.interactable = true;
+                if (primaryButton != null) primaryButton.Select();
+            }
+        }
     }
 
     IEnumerator ShowHelp()
@@ -292,16 +344,8 @@ public class SceneFlowUI : MonoBehaviour
         }
         transitioning = true;
         content.interactable = false;
-        curtain.blocksRaycasts = true;
         if (status != null) status.text = "PREPARING THE ARENA…";
-        for (float t = 0f; t < .42f; t += Time.unscaledDeltaTime)
-        {
-            curtain.alpha = Mathf.SmoothStep(0f, 1f, t / .42f);
-            yield return null;
-        }
-        curtain.alpha = 1f;
-        Time.timeScale = 1f;
-        var operation = SceneManager.LoadSceneAsync(scene);
-        while (!operation.isDone) yield return null;
+        SceneLoader.Load(scene);
+        yield break;
     }
 }

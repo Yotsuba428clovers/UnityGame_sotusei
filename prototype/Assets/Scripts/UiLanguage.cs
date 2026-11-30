@@ -71,7 +71,8 @@ public static class UiLanguage
         {"Low  >", "低  >"}, {"Medium  >", "中  >"}, {"High  >", "高  >"},
         {"Very Low  >", "最低  >"}, {"Very High  >", "最高  >"}, {"Ultra  >", "最高品質  >"},
         {"Very Low", "最低"}, {"Low", "低"}, {"Medium", "中"}, {"High", "高"}, {"Very High", "最高"}, {"Ultra", "最高品質"},
-        {"High Fidelity  >", "高品質  >"}, {"Balanced  >", "標準  >"}, {"Performant  >", "軽量  >"}
+        {"High Fidelity  >", "高品質  >"}, {"Balanced  >", "標準  >"}, {"Performant  >", "軽量  >"},
+        {"High Fidelity", "高品質"}, {"Balanced", "標準"}, {"Performant", "軽量"}
     };
     static readonly KeyValuePair<string,string>[] Tokens =
     {

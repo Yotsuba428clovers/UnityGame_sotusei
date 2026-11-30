@@ -63,10 +63,11 @@ public class HUD : MonoBehaviour
     ElementCrestGraphic openerCrest, finisherCrest;
     float shownReaction = float.NegativeInfinity;
 
-    // リザルト画面
-    RectTransform clearPanel;
+    // リザルト画面（S/A/B/C ランクスタンプ＋スコア内訳）
+    RectTransform clearPanel, rankStampRoot;
     CanvasGroup clearGroup;
-    Text clearStats, resultHeading;
+    Text clearStats, resultHeading, rankLetterLabel, rankTitleLabel;
+    BattleRingGraphic rankRing;
     Button retryButton;
 
     float displayedHp = 1f, trailingHp = 1f, displayedCharge;
@@ -174,14 +175,31 @@ public class HUD : MonoBehaviour
 
     Button ResultButton(string name, Vector2 position, string label, UnityEngine.Events.UnityAction action)
     {
-        var background = Box(name, clearPanel, new Vector2(.5f, .5f), position, new Vector2(245f, 54f),
-            new Color(.24f, .22f, .14f, 1f));
-        background.raycastTarget = true;
-        var button = background.gameObject.AddComponent<Button>();
-        button.targetGraphic = background;
+        var r = Rect(name, clearPanel, new Vector2(.5f, .5f), position, new Vector2(248f, 54f));
+        var face = r.gameObject.AddComponent<ElementCrestGraphic>();
+        face.shape = ElementCrestGraphic.ShapeKind.ChamferBox;
+        face.cut = 10f;
+        face.color = new Color(.14f, .17f, .23f, .96f);
+        face.raycastTarget = true;
+
+        var rim = Rect("Rim", r, new Vector2(.5f, .5f), Vector2.zero, new Vector2(248f, 54f)).gameObject.AddComponent<ElementCrestGraphic>();
+        rim.shape = ElementCrestGraphic.ShapeKind.ChamferOutline;
+        rim.cut = 10f;
+        rim.stroke = 1.6f;
+        rim.color = Gold;
+        rim.raycastTarget = false;
+
+        var button = r.gameObject.AddComponent<Button>();
+        button.targetGraphic = face;
+        button.transition = Selectable.Transition.None;
+        var motion = r.gameObject.AddComponent<MenuButtonMotion>();
+        motion.targetGraphic = face;
+        motion.normal = new Color(.14f, .17f, .23f, .96f);
+        motion.highlighted = new Color(.28f, .24f, .14f, 1f);
+        motion.hoverScale = 1.05f;
         button.onClick.AddListener(action);
-        Label("Label", background.transform, new Vector2(.5f, .5f), Vector2.zero,
-            new Vector2(220f, 50f), 22, White).text = label;
+        Label("Label", r, new Vector2(.5f, .5f), Vector2.zero,
+            new Vector2(220f, 50f), 21, White, TextAnchor.MiddleCenter, true, true).text = label;
         return button;
     }
 
@@ -207,6 +225,24 @@ public class HUD : MonoBehaviour
         BuildHitComboCounter();
         BuildGenshinActionCluster();
         BuildResultPanel();
+        PlayBattleHudIntro();
+    }
+
+    // 戦闘開始時：各HUD要素が最寄りの画面端から段差をつけて軽快に滑り込む
+    void PlayBattleHudIntro()
+    {
+        var items = new System.Collections.Generic.List<RectTransform>();
+        for (int i = 0; i < root.childCount; i++)
+        {
+            var child = root.GetChild(i) as RectTransform;
+            if (child == null || !child.gameObject.activeSelf) continue;
+            string n = child.name;
+            if (n == "Combo" || n == "Reaction record" || n == "Tactical guide" ||
+                n == "Boss health" || n == "Stage results" || n == "Battle banner" || n == "Wind buff")
+                continue;
+            items.Add(child);
+        }
+        UiMotion.StaggerIn(items, .06f, .028f, r => UiMotion.AnchorOffset(r, 64f), .36f, false);
     }
 
     void BuildTopHealthAndObjective()
@@ -418,16 +454,38 @@ public class HUD : MonoBehaviour
 
     void BuildResultPanel()
     {
-        clearPanel = Rect("Stage results", root, new Vector2(.74f, .5f), Vector2.zero, new Vector2(600f, 500f));
+        clearPanel = Rect("Stage results", root, new Vector2(.74f, .5f), Vector2.zero, new Vector2(648f, 540f));
         clearGroup = clearPanel.gameObject.AddComponent<CanvasGroup>();
         clearGroup.alpha = 0f;
         clearGroup.blocksRaycasts = false;
-        Box("Result backing", clearPanel, new Vector2(.5f, .5f), Vector2.zero, new Vector2(600f, 500f), new Color(.035f, .045f, .07f, .94f));
-        Box("Gold rule", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, 128f), new Vector2(510f, 2f), Gold);
-        resultHeading = Label("Result heading", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, 180f), new Vector2(545f, 84f), 46, GoldBright, TextAnchor.MiddleCenter, true, true);
-        clearStats = Label("Stage stats", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, -8f), new Vector2(480f, 224f), 22, White, TextAnchor.MiddleLeft, false);
-        retryButton = ResultButton("Retry", new Vector2(-132f, -174f), "PLAY AGAIN  /  R", () => GameManager.Instance?.RestartBattle());
-        ResultButton("Title", new Vector2(132f, -174f), "BACK TO TITLE", () => GameManager.Instance?.ReturnToTitle());
+
+        var face = Rect("Result backing", clearPanel, new Vector2(.5f, .5f), Vector2.zero, new Vector2(648f, 540f)).gameObject.AddComponent<ElementCrestGraphic>();
+        face.shape = ElementCrestGraphic.ShapeKind.ChamferBox;
+        face.cut = 16f;
+        face.color = new Color(.045f, .055f, .085f, .95f);
+        face.raycastTarget = false;
+
+        var rim = Rect("Result rim", clearPanel, new Vector2(.5f, .5f), Vector2.zero, new Vector2(648f, 540f)).gameObject.AddComponent<ElementCrestGraphic>();
+        rim.shape = ElementCrestGraphic.ShapeKind.ChamferOutline;
+        rim.cut = 16f;
+        rim.stroke = 2.2f;
+        rim.color = Gold;
+        rim.raycastTarget = false;
+
+        Box("Gold rule", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, 140f), new Vector2(548f, 2f), Gold);
+        resultHeading = Label("Result heading", clearPanel, new Vector2(.5f, .5f), new Vector2(-62f, 196f), new Vector2(430f, 80f), 44, GoldBright, TextAnchor.MiddleLeft, true, true);
+
+        // 右上：S / A / B / C ランクスタンプ
+        rankStampRoot = Rect("Rank Stamp", clearPanel, new Vector2(.5f, .5f), new Vector2(218f, 196f), new Vector2(114f, 114f));
+        Ring("Rank Disc", rankStampRoot, 108f, new Color(.07f, .085f, .13f, .95f), 1f);
+        rankRing = Ring("Rank Ring", rankStampRoot, 114f, GoldBright, .08f);
+        rankTitleLabel = Label("Rank Caption", rankStampRoot, new Vector2(.5f, .5f), new Vector2(0f, 34f), new Vector2(96f, 20f), 12, Silver, TextAnchor.MiddleCenter, false);
+        rankTitleLabel.text = "RANK";
+        rankLetterLabel = Label("Rank Letter", rankStampRoot, new Vector2(.5f, .5f), new Vector2(0f, -6f), new Vector2(96f, 76f), 58, GoldBright, TextAnchor.MiddleCenter, false, true);
+
+        clearStats = Label("Stage stats", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, -12f), new Vector2(548f, 272f), 20, White, TextAnchor.MiddleLeft, false);
+        retryButton = ResultButton("Retry", new Vector2(-140f, -196f), "PLAY AGAIN  /  R", () => GameManager.Instance?.RestartBattle());
+        ResultButton("Title", new Vector2(140f, -196f), "BACK TO TITLE", () => GameManager.Instance?.ReturnToTitle());
         clearPanel.gameObject.SetActive(false);
     }
 
@@ -546,16 +604,22 @@ public class HUD : MonoBehaviour
     {
         Color activeElemColor = ElementUtil.GetColor(player.CurrentElement);
 
-        // □ 通常攻撃ボタンの押下ポップ
+        // □ 通常攻撃ボタンの押下ポップ（ジャスト回避直後のカウンター受付中は金色に脈動）
+        bool counterReady = player.IsCounterReady;
+        float counterPulse = counterReady ? (.55f + .45f * Mathf.Sin(Time.unscaledTime * 18f)) : 0f;
         float lightFlash = Mathf.Clamp01(1f - (Time.unscaledTime - player.LastLightAt) / .18f);
-        lightBtnRoot.localScale = Vector3.Lerp(lightBtnRoot.localScale, Vector3.one * (1f + lightFlash * .12f), blend);
-        lightRing.color = Color.Lerp(new Color(.92f, .82f, .54f, .72f), Color.white, lightFlash);
+        lightBtnRoot.localScale = Vector3.Lerp(lightBtnRoot.localScale, Vector3.one * (1f + lightFlash * .12f + counterPulse * .10f), blend);
+        lightRing.color = counterReady
+            ? Color.Lerp(GoldBright, Color.white, counterPulse * .6f)
+            : Color.Lerp(new Color(.92f, .82f, .54f, .72f), Color.white, lightFlash);
 
         // △ 属性強攻撃ボタン：現在の装備属性シンボルに連動＆押下ポップ
         float heavyFlash = Mathf.Clamp01(1f - (Time.unscaledTime - player.LastHeavyAt) / .24f);
-        heavyBtnRoot.localScale = Vector3.Lerp(heavyBtnRoot.localScale, Vector3.one * (1f + heavyFlash * .14f), blend);
-        heavyElementCrest.SetElement(player.CurrentElement, Color.Lerp(activeElemColor, Color.white, heavyFlash * .4f));
-        heavyRing.color = Color.Lerp(activeElemColor, Color.white, heavyFlash * .6f);
+        heavyBtnRoot.localScale = Vector3.Lerp(heavyBtnRoot.localScale, Vector3.one * (1f + heavyFlash * .14f + counterPulse * .10f), blend);
+        heavyElementCrest.SetElement(player.CurrentElement, Color.Lerp(activeElemColor, Color.white, heavyFlash * .4f + counterPulse * .4f));
+        heavyRing.color = counterReady
+            ? Color.Lerp(GoldBright, Color.white, counterPulse * .6f)
+            : Color.Lerp(activeElemColor, Color.white, heavyFlash * .6f);
 
         // × 回避ボタン：回避中・クールタイム状態を反映
         bool dodgeReady = player.DodgeReadyNow;
@@ -620,13 +684,14 @@ public class HUD : MonoBehaviour
             if (Enemy.All[i] != null && Enemy.All[i].PrimedElement.HasValue) { anyPrimed = true; break; }
         }
 
+        bool counterReady = player.IsCounterReady;
         string[] keys =
         {
             "□ → □ → □",
             "□ → □ → △",
             "□×3 → L1/R1",
             sameBuild ? "△ → △" : "△ → L1/R1",
-            "×  /  ○"
+            counterReady ? "□ / △" : "×回避 → □/△"
         };
         string[] descs =
         {
@@ -636,7 +701,9 @@ public class HUD : MonoBehaviour
             sameBuild
                 ? UiLanguage.Pick($"{reactionTitle}（+35%）", $"{reactionTitle} (+35%)")
                 : UiLanguage.Pick($"反応：{reactionTitle}", $"React: {reactionTitle}"),
-            UiLanguage.Pick("回避  /  必殺技", "Dodge  /  Ultimate")
+            counterReady
+                ? UiLanguage.Pick("★ カウンター反撃！", "★ COUNTER SLASH!")
+                : UiLanguage.Pick("ジャスト回避反撃 / ○必殺", "Perfect Counter / ○ ULT")
         };
 
         int step = player.LightComboStep;
@@ -653,10 +720,10 @@ public class HUD : MonoBehaviour
                 || (i == 1 && step == 2)
                 || (i == 2 && shiftReady)
                 || (i == 3 && anyPrimed)
-                || (i == 4 && player.Gauge >= player.maxGauge);
+                || (i == 4 && (counterReady || player.Gauge >= player.maxGauge));
 
             guideRowBgs[i].color = highlight
-                ? ((i == 2 || i == 3) ? new Color(elemCol.r, elemCol.g, elemCol.b, .30f) : new Color(.90f, .78f, .44f, .22f))
+                ? ((i == 2 || i == 3) ? new Color(elemCol.r, elemCol.g, elemCol.b, .30f) : new Color(.98f, .84f, .38f, counterReady && i == 4 ? .42f : .22f))
                 : Color.clear;
             guideKeys[i].color = highlight ? GoldBright : ((i == 2 || i == 3) ? Color.Lerp(elemCol, Color.white, .35f) : Gold);
             guideDescs[i].color = highlight ? White : Silver;
@@ -707,6 +774,18 @@ public class HUD : MonoBehaviour
                 : (cleared ? "STAGE CLEAR" : "GAME OVER");
             clearPanel.gameObject.SetActive(true);
             clearGroup.blocksRaycasts = true;
+            UiSfx.Play(UiSfx.Kind.Open);
+            UiEnterAnim.Get(clearPanel).PlayIn(0f, new Vector2(54f, 0f), .36f);
+            if (rankStampRoot != null)
+            {
+                string rank = gm.FinalRank;
+                Color rankCol = rank == "S" ? GoldBright : rank == "A" ? Celadon : rank == "B" ? new Color(.58f, .80f, 1f) : Silver;
+                rankLetterLabel.text = rank;
+                rankLetterLabel.color = rankCol;
+                rankRing.color = rankCol;
+                rankRing.SetVerticesDirty();
+                UiEnterAnim.Get(rankStampRoot).PlayIn(.22f, Vector2.zero, .34f, UiEnterAnim.Mode.Pop);
+            }
             if (EventSystem.current != null && !SettingsMenu.IsOpen)
             {
                 EventSystem.current.sendNavigationEvents = true;
@@ -721,10 +800,15 @@ public class HUD : MonoBehaviour
                               $"ENEMIES DEFEATED   {gm.Kills} (PHASE {(spawner != null ? spawner.EndlessPhase : 1)})")
             : UiLanguage.Pick($"撃破数　　　　　 {gm.Kills} / {GameManager.KillGoal}",
                               $"ENEMIES DEFEATED   {gm.Kills} / {GameManager.KillGoal}");
+        int totalCoins = gm.Coins + gm.RankBonusCoins;
         clearStats.text =
-            UiLanguage.Pick($"クリア時間　　　 {timeText}", $"TIME               {timeText}") + "\n\n" +
-            killsLine + "\n\n" +
-            UiLanguage.Pick($"最大コンボ　　　 {gm.MaxCombo}", $"MAX COMBO          {gm.MaxCombo}") + "\n\n" +
-            UiLanguage.Pick($"獲得コイン　　　 {gm.Coins}", $"COINS COLLECTED    {gm.Coins}");
+            UiLanguage.Pick($"総合スコア　　　 {gm.FinalScore:N0} pts（ランク {gm.FinalRank}）",
+                            $"TOTAL SCORE        {gm.FinalScore:N0} pts (RANK {gm.FinalRank})") + "\n\n" +
+            UiLanguage.Pick($"クリア時間　　　 {timeText}", $"TIME               {timeText}") + "\n" +
+            killsLine + "\n" +
+            UiLanguage.Pick($"最大コンボ　　　 {gm.MaxCombo}　　ジャスト回避：{gm.PerfectDodges}回",
+                            $"MAX COMBO          {gm.MaxCombo}     PERFECT DODGE: {gm.PerfectDodges}") + "\n\n" +
+            UiLanguage.Pick($"獲得コイン　　　 {gm.Coins} ＋ ランク報酬 {gm.RankBonusCoins} ＝ 計 +{totalCoins}（魔剣強化へ貯蓄）",
+                            $"COINS EARNED       {gm.Coins} + Rank Bonus {gm.RankBonusCoins} = +{totalCoins} (Banked)");
     }
 }

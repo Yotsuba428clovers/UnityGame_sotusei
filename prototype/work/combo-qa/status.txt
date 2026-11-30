@@ -1,0 +1,14 @@
+Sword Combo layer 1
+transition Light1 -> Light2 angle=0.00
+transition Light2 -> Light3 angle=0.00
+Light1 arc degrees=95.3 peak vertical=0.40
+Light2 arc degrees=152.9 peak vertical=0.37
+Light3 arc degrees=138.3 peak vertical=0.95
+PASS Light1 Light2 Light3 None
+FFG damage=86.5625
+PASS Light1 Light2 Branch None
+PASS Light1 None Light1 None
+FFF damage=91.25
+PASS Light1 Light2 Light3 None
+Animator states over half weight: Cross Cut, Return Cut, Rising Cut, Element Cleave; left arm max degrees 77.90404; end weight 0
+PASS

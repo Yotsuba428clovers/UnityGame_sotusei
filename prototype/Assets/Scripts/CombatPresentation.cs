@@ -11,9 +11,9 @@ public class CombatPresentation : MonoBehaviour
     public Material effectMaterial { get; private set; }
 
     [Header("ジャスト回避演出")]
-    [Range(.1f, 1f)] public float justDodgeTimeScale = .35f;
-    [Min(.05f)] public float justDodgeDuration = .3f;
-    public Color justDodgeColor = new Color(.45f, .9f, 1f);
+    [Range(.1f, 1f)] public float justDodgeTimeScale = .24f;
+    [Min(.05f)] public float justDodgeDuration = .48f;
+    public Color justDodgeColor = new Color(.45f, .92f, 1f);
 
     float dodgeStarted, dodgeUntil;
     AudioSource audioSource, pitchedSource, ambience;
@@ -337,24 +337,75 @@ public class CombatPresentation : MonoBehaviour
         self.damageFlash.color = new Color(.85f, .015f, .025f, self.damageAlpha);
     }
 
-    public static void JustDodge(Vector3 position)
+    public static void JustDodge(Vector3 position, Element element = Element.Ice)
     {
         var self = Instance;
         if (self == null) return;
         self.dodgeStarted = Time.unscaledTime;
         self.dodgeUntil = self.dodgeStarted + Mathf.Max(.05f, self.justDodgeDuration);
-        self.flashColor = self.justDodgeColor;
-        self.flashAlpha = .10f;
-        var ground = CombatPulse.Create(position, self.justDodgeColor, 2.8f, .4f);
+        self.flashColor = Color.Lerp(self.justDodgeColor, Color.white, .35f);
+        self.flashAlpha = .20f;
+        var ground = CombatPulse.Create(position, self.justDodgeColor, 3.4f, .46f);
         if (ground != null) ground.name = "Just Dodge Ground Ring";
-        var halo = CombatPulse.Create(position + Vector3.up, Color.white, 1.25f, .28f);
+        var halo = CombatPulse.Create(position + Vector3.up, Color.white, 1.55f, .34f);
         if (halo != null)
         {
             halo.name = "Just Dodge Halo";
             halo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         }
-        self.audioSource.PlayOneShot(self.shiftChimeClip, self.soundVolume * .75f);
-        CameraFollow.Punch(3f, .25f);
+        if (self.catalog != null)
+        {
+            int idx = (int)element;
+            if (self.catalog.elementNova != null && idx < self.catalog.elementNova.Length && self.catalog.elementNova[idx] != null)
+                Fx.Play(self.catalog.elementNova[idx], position + Vector3.up * .4f, Quaternion.identity, 1.05f);
+            if (self.catalog.shiftSlashFlashSfx != null)
+                self.audioSource.PlayOneShot(self.catalog.shiftSlashFlashSfx, self.soundVolume * .92f);
+        }
+        self.audioSource.PlayOneShot(self.shiftChimeClip, self.soundVolume * .95f);
+        CameraFollow.Punch(3.8f, .34f);
+        Rumble.Play(.25f, .52f, .16f);
+
+        DamagePopup.SpawnText(position + Vector3.up * 2.15f,
+            UiLanguage.Pick("ジャスト回避！", "PERFECT DODGE!"),
+            new Color(.56f, .96f, 1f), true);
+        StatusCutIn.ShowStatus("PERFECT DODGE", "ジャスト回避！", "PERFECT DODGE!",
+            "今だ！攻撃 [□ / △] でカウンター反撃！",
+            "Strike now [□ / △] for Counter Slash!", element, 2);
+    }
+
+    // ジャスト回避直後の高速反撃「カウンター反撃！」演出
+    public static void CounterSlashImpact(Vector3 position, Vector3 forward, Element element)
+    {
+        var self = Instance;
+        Color col = Color.Lerp(ElementUtil.GetColor(element), new Color(1f, .90f, .46f), .38f);
+        int idx = (int)element;
+
+        if (self != null)
+        {
+            self.flashColor = Color.Lerp(col, Color.white, .5f);
+            self.flashAlpha = Mathf.Max(self.flashAlpha, .24f);
+            if (self.catalog != null)
+            {
+                Quaternion look = Quaternion.LookRotation(forward, Vector3.up);
+                if (self.catalog.elementShiftWhirlwind != null && idx < self.catalog.elementShiftWhirlwind.Length && self.catalog.elementShiftWhirlwind[idx] != null)
+                    Fx.Play(self.catalog.elementShiftWhirlwind[idx], position + Vector3.up * 1.05f, look, 2.2f);
+                if (self.catalog.elementReactionBurst != null && idx < self.catalog.elementReactionBurst.Length && self.catalog.elementReactionBurst[idx] != null)
+                    Fx.Play(self.catalog.elementReactionBurst[idx], position + Vector3.up * .8f + forward * 1.1f, Quaternion.identity, 1.25f);
+                if (self.catalog.shiftSlashMagicSfx != null)
+                    self.audioSource.PlayOneShot(self.catalog.shiftSlashMagicSfx, self.soundVolume * 1.05f);
+                if (self.catalog.hitMetalSfx != null)
+                    self.audioSource.PlayOneShot(self.catalog.hitMetalSfx, self.soundVolume * .95f);
+            }
+            self.audioSource.PlayOneShot(self.wardShatterClip, self.soundVolume * .90f);
+            CameraFollow.Punch(4.4f, .30f);
+            CameraFollow.Shake(.32f, .20f);
+            Rumble.Play(.40f, .82f, .18f);
+        }
+
+        CombatPulse.Create(position + Vector3.up * .35f, col, 5.6f, .38f);
+        DamagePopup.SpawnText(position + Vector3.up * 2.35f,
+            UiLanguage.Pick("カウンター反撃！", "COUNTER SLASH!"),
+            new Color(1f, .92f, .44f), true);
     }
 
     public static void Special(PlayerCombat caster, Element element, Vector3 position)

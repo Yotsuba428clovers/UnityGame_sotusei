@@ -101,7 +101,6 @@ public sealed class PlayerBuild : MonoBehaviour
         if(Has(UpgradeEffect.DodgeHeal))combat.RestoreHealth(combat.maxHp*.03f);
         if(Has(UpgradeEffect.Counter))counter=true;
         if(Has(UpgradeEffect.DodgeLightning))Area(transform.position,5,combat.lightDamage,Element.Lightning);
-        CombatPresentation.JustDodge(transform.position);
     }
     public void EnemyKilled(Enemy enemy)
     {
