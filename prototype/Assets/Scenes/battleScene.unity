@@ -32963,6 +32963,8 @@ MonoBehaviour:
     type: 3}
   enemyPrefab: {fileID: 2962147543686755155, guid: 71894d00caec72149be139d6a319a3da,
     type: 3}
+  slimePrefab: {fileID: 1987082005890413045, guid: 42f466d4234c29e4ba7f557c86756669,
+    type: 3}
   bossPrefab: {fileID: 0}
   enhanceBattlePresentation: 0
   firstPersonView: 0
@@ -76871,6 +76873,11 @@ MonoBehaviour:
   targetGraphic: {fileID: 0}
   focusFrame: {fileID: 0}
   hoverScale: 1.028
+  selectOnHover: 0
+  playSounds: 1
+  useShine: 1
+  clickSound: 1
+  shineColor: {r: 1, g: 1, b: 1, a: 0.38}
 --- !u!222 &1642281106
 CanvasRenderer:
   m_ObjectHideFlags: 0

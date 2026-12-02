@@ -11,8 +11,8 @@ public static class ElementUtil
         {
             case Element.Fire: return new Color(1f, 0.35f, 0.1f);
             case Element.Ice: return new Color(0.4f, 0.8f, 1f);
-            case Element.Lightning: return new Color(1f, 0.9f, 0.2f);
-            default: return new Color(0.5f, 1f, 0.6f);
+            case Element.Lightning: return new Color(0.74f, 0.34f, 1f);
+            default: return new Color(0.42f, 0.96f, 0.68f);
         }
     }
 

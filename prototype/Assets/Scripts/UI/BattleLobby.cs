@@ -528,6 +528,13 @@ public sealed class BattleLobby : MonoBehaviour
         DisplayLabel(forgeButton.transform, "Forge Coins", 104f, 0f, 64f, 34f, 17, GoldBright,
             () => PermanentUpgrades.BankCoins.ToString("N0"), TextAnchor.MiddleRight);
 
+        // 購入可能な恒久強化があるときは右上に「強化可!」バッジを表示
+        var forgeBadge = Rect(forgeButton.transform, "Forge Ready Badge", 112f, 24f, 84f, 22f);
+        ChamferFill(forgeBadge, "Badge Bg", 0f, 0f, 84f, 22f, 5f, Celadon);
+        DisplayLabel(forgeBadge, "Badge Label", 0f, 0f, 78f, 20f, 12, Obsidian,
+            () => L("強化可!", "READY!"), TextAnchor.MiddleCenter);
+        refreshCallbacks.Add(() => forgeBadge.gameObject.SetActive(PermanentUpgrades.HasAnyAffordable()));
+
         // 主操作（Tier 1）：右下「出撃」大型黄金紋章ボタン
         ElementCrestGraphic deployOuter;
         deployButton = BuildChamferButton(

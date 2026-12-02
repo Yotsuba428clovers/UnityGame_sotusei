@@ -42,10 +42,10 @@ sealed class EnemyHitPose
                 if (VisualOnly(bone)) rig.Add(new Channel { bone = bone, joint = joint });
             }
         }
-        // Unrigged actors (including QuickSetup's primitive enemy) can still tip around their feet.
-        if (rig.Count == 0 && animator == null)
+        // Unrigged actors and Generic-rig creatures (such as Slimes) without humanoid Spine/Head can still tip around their feet.
+        if (rig.Count == 0)
             foreach (Transform child in root)
-                if (VisualOnly(child) && child.GetComponentInChildren<MeshRenderer>() != null)
+                if (VisualOnly(child) && (child.GetComponentInChildren<MeshRenderer>() != null || child.GetComponentInChildren<SkinnedMeshRenderer>() != null))
                     rig.Add(new Channel { bone = child, joint = Joint.RigidModel });
 
         channels = rig.ToArray();

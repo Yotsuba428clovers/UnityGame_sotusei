@@ -2,6 +2,8 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using DG.Tweening;
+using DgEase = DG.Tweening.Ease;
 
 // マウスホバーとキーボード・パッド選択の両方で拡縮・発光・入力フォーカス枠を駆動する
 // 選択時はバネで弾むポップと光沢スイープ、決定時は押し込みと効果音で手触りのある反応を返す
@@ -136,12 +138,15 @@ public class MenuButtonMotion : MonoBehaviour, IPointerEnterHandler, IPointerExi
     {
         if (selectable != null && !selectable.IsInteractable()) return;
         springVelocity += 1.2f;
+        transform.DOKill(true);
+        transform.DOPunchScale(new Vector3(0.085f, -0.06f, 0f), 0.22f, 6, 0.55f).SetUpdate(true);
         Shine()?.Play();
         if (playSounds) UiSfx.Play(clickSound);
     }
 
     void OnDisable()
     {
+        transform.DOKill();
         hovered = selected = wasActive = false;
         spring = springVelocity = 0f;
         transform.localScale = Vector3.one;

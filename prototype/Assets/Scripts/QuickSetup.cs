@@ -7,6 +7,7 @@ public class QuickSetup : MonoBehaviour
 {
     public GameObject playerModelPrefab;
     public GameObject enemyPrefab;
+    public GameObject slimePrefab;
     public GameObject bossPrefab;
     public bool enhanceBattlePresentation=true;
     public bool firstPersonView;
@@ -131,6 +132,7 @@ public class QuickSetup : MonoBehaviour
         var spawner = sys.AddComponent<EnemySpawner>();
         spawner.player = player.transform;
         spawner.enemyPrefab = enemyPrefab;
+        spawner.slimePrefab = slimePrefab != null ? slimePrefab : Resources.Load<GameObject>("Slime_Prefab");
         spawner.bossPrefab = bossPrefab != null ? bossPrefab : Resources.Load<GameObject>("Stone_Prefab");
         var hud = sys.AddComponent<HUD>();
         sys.AddComponent<SettingsMenu>();

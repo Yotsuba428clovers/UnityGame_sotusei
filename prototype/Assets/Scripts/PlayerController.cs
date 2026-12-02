@@ -39,10 +39,13 @@ public class PlayerController : MonoBehaviour
     PlayerInputs input;
     Animator anim;
     PlayerCombat combat;
+    SquashStretch squash;
     bool hasSpeedParam;
     float vy, dodgeEnd, nextDodge, slowUntil, slowMul = 1f;
     Vector3 dodgeDir;
     float dodgeSpeedNow;
+    Vector3 lungeDir;
+    float lungeTotal, lungeDuration, lungeElapsed, lungeApplied;
     readonly List<Collider> ignoredEnemies = new List<Collider>();
     Collider[] nearby = new Collider[32];
     public bool DodgeReady => !Locked && !IsStaggered && !IsDodging && Time.time >= nextDodge;
@@ -57,6 +60,7 @@ public class PlayerController : MonoBehaviour
     {
         combat = GetComponent<PlayerCombat>();
         anim = GetComponentInChildren<Animator>();
+        squash = SquashStretch.Attach(gameObject, anim != null ? anim.transform : transform);
         hasSpeedParam = AnimHelper.Has(anim, "Speed", AnimatorControllerParameterType.Float);
     }
 
@@ -67,20 +71,28 @@ public class PlayerController : MonoBehaviour
         slowMul = multiplier;
     }
 
-    public void StepForward(float distance)
+    // 1フレーム瞬間移動ではなく、EaseOutCubic 曲線で滑らかに踏み込む
+    public void StepForward(float distance, float duration = .12f)
     {
-        cc.Move(transform.forward * distance);
+        if (distance <= 0.001f) return;
+        lungeDir = transform.forward;
+        lungeTotal = distance;
+        lungeDuration = Mathf.Max(.04f, duration);
+        lungeElapsed = 0f;
+        lungeApplied = 0f;
     }
 
     void BeginDodge(Vector3 direction)
     {
         IsDodging = true;
+        lungeTotal = 0f;
         DodgeStarted = Time.time;
         dodgeEnd = Time.time + dodgeDuration;
         dodgeSpeedNow = dodgeSpeed;
         bool directed = direction.sqrMagnitude > .01f;
         dodgeDir = directed ? direction.normalized : -transform.forward;
         if (directed) FaceDirection(dodgeDir);
+        squash?.Pulse(new Vector3(.88f, .86f, 1.24f));
         AnimHelper.Trigger(anim, "Dodge");
     }
 
@@ -164,13 +176,20 @@ public class PlayerController : MonoBehaviour
             if (Time.time >= dodgeEnd)
             {
                 IsDodging = false;
+                squash?.Squash(.10f);
             }
-            else vel = dodgeDir * dodgeSpeedNow;
+            else
+            {
+                // 回避速度に EaseOutQuad を掛け、初速のキレと終盤の自然な着地減速を両立
+                float speedCurve = Mathf.Lerp(1.48f, .44f, Ease.OutQuad(DodgeProgress));
+                vel = dodgeDir * (dodgeSpeedNow * speedCurve);
+            }
         }
         else if (!blocked)
         {
             float mul = combat != null && combat.IsAttackPaused ? 0f : Time.time < slowUntil ? slowMul : 1f;
-            vel = dir * moveSpeed * mul;
+            float windMoveMul = combat != null && combat.InWindDomain ? 1.25f : 1f;
+            vel = dir * moveSpeed * windMoveMul * mul;
             if (dir.sqrMagnitude > 0.01f && mul > 0.2f)
             {
                 var follow = cameraTransform != null ? cameraTransform.GetComponent<CameraFollow>() : null;
@@ -183,6 +202,17 @@ public class PlayerController : MonoBehaviour
         vy += gravity * Time.deltaTime;
         vel.y = vy;
         Vector3 displacement = vel * Time.deltaTime;
+
+        // イージング踏み込み（Hit Stop 中は一時停止）
+        if (lungeTotal > 0f && !IsDodging && (combat == null || !combat.IsAttackPaused))
+        {
+            lungeElapsed = Mathf.Min(lungeDuration, lungeElapsed + Time.deltaTime);
+            float targetDist = lungeTotal * Ease.OutCubic(lungeElapsed / lungeDuration);
+            float deltaDist = targetDist - lungeApplied;
+            lungeApplied = targetDist;
+            if (deltaDist > 0f) displacement += lungeDir * deltaDist;
+            if (lungeElapsed >= lungeDuration) lungeTotal = 0f;
+        }
         bool crossingEnemies = IsDodging || ignoredEnemies.Count > 0;
         if (IsDodging) IgnoreDodgeContacts(displacement.magnitude);
         int steps = crossingEnemies ? Mathf.Max(1, Mathf.CeilToInt(displacement.magnitude / .25f)) : 1;
@@ -200,6 +230,38 @@ public class PlayerController : MonoBehaviour
         }
         if (!IsDodging) RestoreClearedContacts();
 
+        // ゴーレム等との物理重なり押し出しによる地面すり抜けを防ぐフェイルセーフ床復帰
+        ClampAboveArenaFloor();
+
         if (hasSpeedParam) anim.SetFloat("Speed", new Vector3(vel.x, 0f, vel.z).magnitude);
+    }
+
+    void ClampAboveArenaFloor()
+    {
+        if (cc == null || !cc.enabled) return;
+        float floorY;
+        if (ArenaGeometry.SampleMeadowFloor(transform.position, out var meadow))
+        {
+            floorY = meadow.point.y;
+        }
+        else if (Physics.Raycast(transform.position + Vector3.up * 6f, Vector3.down, out var hit, 18f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+            hit.collider.GetComponentInParent<Enemy>() == null &&
+            hit.collider.GetComponentInParent<PlayerController>() == null)
+        {
+            floorY = hit.point.y;
+        }
+        else return;
+
+        // 足元が床面より 0.14m 以上潜り込んでいたら即座に床の上へ復帰させる
+        if (transform.position.y < floorY - .14f)
+        {
+            cc.enabled = false;
+            Vector3 p = transform.position;
+            p.y = floorY + .05f;
+            transform.position = p;
+            cc.enabled = true;
+            vy = -2f;
+        }
     }
 }

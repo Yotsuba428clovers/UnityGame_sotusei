@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using DG.Tweening;
+using DgEase = DG.Tweening.Ease;
 
 // 戦闘HUD：原神風の円形アクションボタン群（PS配置デフォルト）、常時コンボガイド、コインカウンター、エンドレス対応
 public class HUD : MonoBehaviour
@@ -14,8 +16,12 @@ public class HUD : MonoBehaviour
     RectTransform root;
 
     // 左上：HP・バフ
-    Image hpFill, hpTrail;
+    RectTransform hpPanelRoot;
+    Image hpFill, hpTrail, buffsBg;
     Text hpLabel, buffsLabel;
+    float lastPlayerHp = -1f;
+    string lastBannerShown = "";
+    float lastLightFlashAt, lastHeavyFlashAt, lastSwitchFlashAt;
 
     // 上部中央：ウェーブ/エンドレス・ボス・戦術ガイド
     Image objectiveFill, bossFill;
@@ -39,10 +45,10 @@ public class HUD : MonoBehaviour
     readonly Text[] guideDescs = new Text[5];
     readonly Image[] guideRowBgs = new Image[5];
 
-    // 左下：ヒットコンボ数
+    // 左下：ヒットコンボ数（DMC / ZZZ 風スタイリッシュランク連動）
     CanvasGroup comboGroup;
-    Text comboLabel;
-    float comboScale = 1f;
+    Text comboLabel, comboRankLabel;
+    Image comboEdgeBar;
     int previousCombo;
 
     // 右下：原神風・円形アクションクラスタ（□通常 / △属性強 / ×回避 / ○必殺技 / L1・R1属性オーブ）
@@ -89,7 +95,17 @@ public class HUD : MonoBehaviour
     static readonly Color PsCircle = new Color(1f, .56f, .46f, 1f);
 
     void Awake() { Instance = this; }
-    void OnDestroy() { if (Instance == this) Instance = null; }
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        if (hpPanelRoot != null) hpPanelRoot.DOKill();
+        if (comboLabel != null) comboLabel.rectTransform.DOKill();
+        if (coinRoot != null) coinRoot.DOKill();
+        if (ultBtnRoot != null) ultBtnRoot.DOKill();
+        if (ultInnerRing != null) ultInnerRing.rectTransform.DOKill();
+        if (banner != null) banner.rectTransform.DOKill();
+        if (rankStampRoot != null) rankStampRoot.DOKill();
+    }
 
     public static void ShowTacticalGuide(string japanese, string english, float seconds)
     {
@@ -250,6 +266,7 @@ public class HUD : MonoBehaviour
         // 左上：HPバー
         var hp = Rect("Health", root, new Vector2(0f, 1f), new Vector2(44f, -48f), new Vector2(520f, 48f));
         hp.pivot = new Vector2(0f, .5f);
+        hpPanelRoot = hp;
         Box("HP label backing", hp, new Vector2(0f, .5f), new Vector2(78f, 0f), new Vector2(156f, 38f), new Color(.22f, .20f, .12f, .78f));
         hpLabel = Label("HP", hp, new Vector2(0f, .5f), new Vector2(78f, 0f), new Vector2(150f, 38f), 21, White);
         hpFill = Bar("Health bar", hp, new Vector2(0f, .5f), new Vector2(328f, 0f), new Vector2(320f, 14f), new Color(.38f, .95f, .24f));
@@ -257,7 +274,10 @@ public class HUD : MonoBehaviour
         hpTrail.rectTransform.pivot = new Vector2(0f, .5f);
         hpTrail.transform.SetAsFirstSibling();
         Box("Gold health rule", hp, new Vector2(0f, .5f), new Vector2(328f, -14f), new Vector2(320f, 1.5f), new Color(.90f, .80f, .50f, .55f));
-        buffsLabel = Label("Wind buff", root, new Vector2(0f, 1f), new Vector2(48f, -98f), new Vector2(320f, 32f), 20, GoldBright, TextAnchor.MiddleLeft);
+        buffsBg = Box("Wind buff", root, new Vector2(0f, 1f), new Vector2(44f, -98f), new Vector2(500f, 34f), new Color(.03f, .055f, .085f, .78f));
+        buffsBg.rectTransform.pivot = new Vector2(0f, .5f);
+        buffsBg.gameObject.SetActive(false);
+        buffsLabel = Label("Wind buff text", buffsBg.transform, new Vector2(0f, .5f), new Vector2(12f, 0f), new Vector2(476f, 30f), 18, GoldBright, TextAnchor.MiddleLeft, false);
         buffsLabel.rectTransform.pivot = new Vector2(0f, .5f);
 
         // 上部中央：ウェーブ / エンドレス進捗
@@ -340,13 +360,14 @@ public class HUD : MonoBehaviour
 
     void BuildHitComboCounter()
     {
-        var combo = Rect("Combo", root, new Vector2(0f, 0f), new Vector2(44f, 94f), new Vector2(190f, 88f));
+        var combo = Rect("Combo", root, new Vector2(0f, 0f), new Vector2(44f, 102f), new Vector2(236f, 104f));
         combo.pivot = new Vector2(0f, .5f);
         comboGroup = combo.gameObject.AddComponent<CanvasGroup>();
         comboGroup.alpha = 0f;
-        Box("Combo panel", combo, new Vector2(.5f, .5f), Vector2.zero, new Vector2(190f, 88f), DarkGlass);
-        Box("Combo gold edge", combo, new Vector2(0f, .5f), Vector2.zero, new Vector2(3f, 88f), Gold);
-        comboLabel = Label("Hit count", combo, new Vector2(.5f, .5f), Vector2.zero, new Vector2(164f, 78f), 52, White, TextAnchor.MiddleLeft, true, true);
+        Box("Combo panel", combo, new Vector2(.5f, .5f), Vector2.zero, new Vector2(236f, 104f), DarkGlass);
+        comboEdgeBar = Box("Combo gold edge", combo, new Vector2(0f, .5f), Vector2.zero, new Vector2(5f, 104f), Gold);
+        comboRankLabel = Label("Combo rank", combo, new Vector2(.5f, 1f), new Vector2(8f, -18f), new Vector2(204f, 24f), 16, GoldBright, TextAnchor.MiddleLeft, false, true);
+        comboLabel = Label("Hit count", combo, new Vector2(.5f, .5f), new Vector2(8f, -10f), new Vector2(204f, 70f), 50, White, TextAnchor.MiddleLeft, true, true);
     }
 
     // 右下：原神風・円形アクションボタン群（デフォルトPS配置：□通常 / △属性強 / ×回避 / ○必殺 / L1・R1属性切替）
@@ -506,24 +527,60 @@ public class HUD : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         float blend = 1f - Mathf.Exp(-11f * dt);
 
-        // HPバー
+        // HPバー（被弾時にDOTweenシェイク＋35%以下でクリムゾン警告脈動）
+        if (lastPlayerHp >= 0f && player.Hp < lastPlayerHp - 0.5f && hpPanelRoot != null)
+        {
+            hpPanelRoot.DOKill(true);
+            hpPanelRoot.anchoredPosition = new Vector2(44f, -48f);
+            hpPanelRoot.DOShakeAnchorPos(.28f, new Vector2(14f, 5f), 26, 90f, false, true).SetUpdate(true);
+        }
+        lastPlayerHp = player.Hp;
+
         float hp = Mathf.Clamp01(player.Hp / Mathf.Max(1f, player.maxHp));
         displayedHp = Mathf.Lerp(displayedHp, hp, blend);
         trailingHp = Mathf.MoveTowards(trailingHp, hp, dt * .25f);
         SetBar(hpFill, displayedHp, 320f);
         SetBar(hpTrail, Mathf.Max(displayedHp, trailingHp), 320f);
-        hpLabel.text = "HP  " + Mathf.CeilToInt(player.Hp) + " / " + Mathf.CeilToInt(player.maxHp);
+        bool lowHp = !player.IsDead && hp <= .35f;
+        float dangerPulse = lowHp ? (.5f + .5f * Mathf.Sin(Time.unscaledTime * 8f)) : 0f;
+        hpFill.color = lowHp
+            ? Color.Lerp(new Color(.96f, .20f, .18f), new Color(1f, .62f, .24f), dangerPulse)
+            : (hp <= .6f ? new Color(.88f, .82f, .22f) : new Color(.38f, .95f, .24f));
+        hpLabel.color = lowHp ? Color.Lerp(White, new Color(1f, .44f, .38f), dangerPulse) : White;
+        hpLabel.text = lowHp
+            ? $"⚠ {Mathf.CeilToInt(player.Hp)}/{Mathf.CeilToInt(player.maxHp)}"
+            : "HP  " + Mathf.CeilToInt(player.Hp) + " / " + Mathf.CeilToInt(player.maxHp);
 
-        // コインカウンター更新（取得時に跳ねて＋1ポップ）
+        // コインカウンター更新（取得時にDOTweenパンチ＋＋1ポップ）
         UpdateCoinCounter(gm, dt, blend);
 
-        // ヒットコンボ数
+        // ヒットコンボ数（DMC / ZZZ 風スタイリッシュランク昇格＋DOTweenパンチ＆微回転）
         float targetAlpha = gm.Combo > 1 && gm.ComboActive ? 1f : 0f;
-        comboGroup.alpha = Mathf.MoveTowards(comboGroup.alpha, targetAlpha, dt * 5f);
-        if (gm.Combo != previousCombo && gm.Combo > 1) comboScale = 1.15f;
+        comboGroup.alpha = Mathf.MoveTowards(comboGroup.alpha, targetAlpha, dt * 5.5f);
+        if (gm.Combo != previousCombo && gm.Combo > 1)
+        {
+            comboLabel.rectTransform.DOKill(true);
+            comboLabel.rectTransform.localScale = Vector3.one;
+            comboLabel.rectTransform.localRotation = Quaternion.identity;
+            float punch = gm.Combo >= 50 ? .42f : gm.Combo >= 20 ? .34f : .26f;
+            comboLabel.rectTransform.DOPunchScale(new Vector3(punch, punch * .65f, 0f), .22f, 6, .55f).SetUpdate(true);
+            comboLabel.rectTransform.DOPunchRotation(new Vector3(0f, 0f, Random.Range(-6.5f, 6.5f)), .20f, 6, .5f).SetUpdate(true);
+        }
         previousCombo = gm.Combo;
-        comboScale = Mathf.Lerp(comboScale, 1f, blend);
-        comboLabel.rectTransform.localScale = Vector3.one * comboScale;
+
+        Color rankCol = gm.Combo >= 80 ? new Color(1f, .32f, .24f)
+            : gm.Combo >= 50 ? new Color(.82f, .44f, 1f)
+            : gm.Combo >= 25 ? GoldBright
+            : gm.Combo >= 10 ? new Color(.48f, .96f, 1f)
+            : White;
+        string rankTitle = gm.Combo >= 80 ? "SSS  GODLIKE!"
+            : gm.Combo >= 50 ? "SS  STORM!"
+            : gm.Combo >= 25 ? "S  SAVAGE!"
+            : gm.Combo >= 10 ? "A  STYLISH"
+            : "COMBO";
+        if (comboRankLabel != null) { comboRankLabel.text = rankTitle; comboRankLabel.color = rankCol; }
+        if (comboEdgeBar != null) comboEdgeBar.color = rankCol;
+        comboLabel.color = Color.Lerp(White, rankCol, gm.Combo >= 10 ? .45f : 0f);
         comboLabel.text = gm.Combo + " <size=20>HIT</size>";
 
         // 上部ウェーブ / エンドレス進捗
@@ -535,10 +592,47 @@ public class HUD : MonoBehaviour
         // 常時表示コンボ＆反応ガイド更新
         UpdateComboGuide();
 
-        buffsLabel.text = player.WindBuffRemaining > 0f ? "↻  WIND MODE  " + player.WindBuffRemaining.ToString("0.0") + "s" : "";
+        buffsLabel.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
+        if (player.InWindDomain)
+        {
+            buffsLabel.color = Celadon;
+            buffsLabel.text = UiLanguage.Pick(
+                $"✦ 風領域 強化中（ATK/速度+35%・移動+25%） {player.WindDomainRemaining:0.0}s",
+                $"✦ WIND DOMAIN BUFF (ATK/SPD +35% · MOVE +25%) {player.WindDomainRemaining:0.0}s");
+        }
+        else if (player.HasWindDomain)
+        {
+            buffsLabel.color = GoldBright;
+            buffsLabel.text = UiLanguage.Pick(
+                $"↻ 風領域 展開中（エリア内で強化） {player.WindDomainRemaining:0.0}s",
+                $"↻ WIND DOMAIN ACTIVE (Step inside to buff) {player.WindDomainRemaining:0.0}s");
+        }
+        else if (player.WindBuffRemaining > 0f)
+        {
+            buffsLabel.color = GoldBright;
+            buffsLabel.text = UiLanguage.Pick(
+                $"↻ 追い風加速  {player.WindBuffRemaining:0.0}s",
+                $"↻ WIND MODE  {player.WindBuffRemaining:0.0}s");
+        }
+        else
+        {
+            buffsLabel.text = "";
+        }
+        if (buffsBg != null) buffsBg.gameObject.SetActive(!string.IsNullOrEmpty(buffsLabel.text));
         UpdateReactionStrip();
         UpdateTacticalGuide(dt);
-        banner.text = gm.BannerRemaining > 0f ? gm.BannerText : "";
+        string bannerTxt = gm.BannerRemaining > 0f ? gm.BannerText : "";
+        if (bannerTxt != lastBannerShown)
+        {
+            lastBannerShown = bannerTxt;
+            if (!string.IsNullOrEmpty(bannerTxt))
+            {
+                banner.rectTransform.DOKill(true);
+                banner.rectTransform.localScale = new Vector3(1.48f, .62f, 1f);
+                banner.rectTransform.DOScale(Vector3.one, .30f).SetEase(DgEase.OutBack, 1.8f).SetUpdate(true);
+            }
+        }
+        banner.text = bannerTxt;
     }
 
     void UpdateCoinCounter(GameManager gm, float dt, float blend)
@@ -551,17 +645,21 @@ public class HUD : MonoBehaviour
                 coinPopScale = 1.24f;
                 coinGainAlpha = 1f;
                 coinGainLabel.text = "+" + (gm.Coins - lastCoins);
+                coinRoot.DOKill(true);
+                coinRoot.localScale = Vector3.one;
+                coinRoot.DOPunchScale(new Vector3(.16f, .16f, 0f), .22f, 6, .55f).SetUpdate(true);
             }
             lastCoins = gm.Coins;
             coinCountLabel.text = gm.Coins.ToString("N0");
         }
         coinPopScale = Mathf.Lerp(coinPopScale, 1f, blend);
-        coinCountLabel.rectTransform.localScale = Vector3.one * coinPopScale;
+        float popDiff = Mathf.Max(0f, coinPopScale - 1f);
+        coinCountLabel.rectTransform.localScale = new Vector3(1f + popDiff * 1.15f, 1f + popDiff * .65f, 1f);
 
         if (coinGainAlpha > 0f)
         {
             coinGainAlpha = Mathf.MoveTowards(coinGainAlpha, 0f, dt * 1.9f);
-            coinGainLabel.color = new Color(1f, .96f, .58f, coinGainAlpha);
+            coinGainLabel.color = new Color(1f, .96f, .58f, Ease.OutQuad(coinGainAlpha));
             coinGainLabel.rectTransform.anchoredPosition = new Vector2(-116f, (1f - coinGainAlpha) * 14f);
         }
     }
@@ -604,18 +702,30 @@ public class HUD : MonoBehaviour
     {
         Color activeElemColor = ElementUtil.GetColor(player.CurrentElement);
 
-        // □ 通常攻撃ボタンの押下ポップ（ジャスト回避直後のカウンター受付中は金色に脈動）
+        // □ 通常攻撃ボタンの押下ポップ（DOTween 弾性パンチ＋ジャスト回避後のカウンター脈動）
         bool counterReady = player.IsCounterReady;
         float counterPulse = counterReady ? (.55f + .45f * Mathf.Sin(Time.unscaledTime * 18f)) : 0f;
+        if (player.LastLightAt > lastLightFlashAt + .01f)
+        {
+            lastLightFlashAt = player.LastLightAt;
+            lightBtnRoot.DOKill(true);
+            lightBtnRoot.localScale = Vector3.one;
+            lightBtnRoot.DOPunchScale(Vector3.one * .18f, .18f, 6, .55f).SetUpdate(true);
+        }
         float lightFlash = Mathf.Clamp01(1f - (Time.unscaledTime - player.LastLightAt) / .18f);
-        lightBtnRoot.localScale = Vector3.Lerp(lightBtnRoot.localScale, Vector3.one * (1f + lightFlash * .12f + counterPulse * .10f), blend);
         lightRing.color = counterReady
             ? Color.Lerp(GoldBright, Color.white, counterPulse * .6f)
             : Color.Lerp(new Color(.92f, .82f, .54f, .72f), Color.white, lightFlash);
 
-        // △ 属性強攻撃ボタン：現在の装備属性シンボルに連動＆押下ポップ
+        // △ 属性強攻撃ボタン：現在の装備属性シンボルに連動＆DOTweenパンチ
+        if (player.LastHeavyAt > lastHeavyFlashAt + .01f)
+        {
+            lastHeavyFlashAt = player.LastHeavyAt;
+            heavyBtnRoot.DOKill(true);
+            heavyBtnRoot.localScale = Vector3.one;
+            heavyBtnRoot.DOPunchScale(Vector3.one * .24f, .22f, 6, .55f).SetUpdate(true);
+        }
         float heavyFlash = Mathf.Clamp01(1f - (Time.unscaledTime - player.LastHeavyAt) / .24f);
-        heavyBtnRoot.localScale = Vector3.Lerp(heavyBtnRoot.localScale, Vector3.one * (1f + heavyFlash * .14f + counterPulse * .10f), blend);
         heavyElementCrest.SetElement(player.CurrentElement, Color.Lerp(activeElemColor, Color.white, heavyFlash * .4f + counterPulse * .4f));
         heavyRing.color = counterReady
             ? Color.Lerp(GoldBright, Color.white, counterPulse * .6f)
@@ -623,11 +733,11 @@ public class HUD : MonoBehaviour
 
         // × 回避ボタン：回避中・クールタイム状態を反映
         bool dodgeReady = player.DodgeReadyNow;
-        dodgeBtnRoot.localScale = Vector3.Lerp(dodgeBtnRoot.localScale, Vector3.one * (player.IsDodgingNow ? 1.12f : 1f), blend);
+        dodgeBtnRoot.localScale = Vector3.Lerp(dodgeBtnRoot.localScale, Vector3.one * (player.IsDodgingNow ? 1.14f : 1f), blend);
         dodgeRing.color = dodgeReady ? new Color(.58f, .86f, 1f, .82f) : new Color(.35f, .40f, .48f, .45f);
         dodgeDisc.color = dodgeReady ? new Color(.035f, .052f, .090f, .88f) : new Color(.02f, .03f, .05f, .60f);
 
-        // ○ 必殺技（元素爆発）ボタン
+        // ○ 必殺技（元素爆発）ボタン：100%到達の瞬間にDOTween大パンチ＆リング回転フラッシュ！
         float gauge = Mathf.Clamp01(player.Gauge / Mathf.Max(1f, player.maxGauge));
         bool ready = player.Gauge >= player.maxGauge;
         displayedCharge = ready ? 1f : Mathf.MoveTowards(displayedCharge, gauge, dt * (gauge < displayedCharge ? 5f : 2.2f));
@@ -636,13 +746,32 @@ public class HUD : MonoBehaviour
         ultChargeRing.color = ready ? charged : activeElemColor;
         ultElementCrest.SetElement(player.CurrentElement, ready ? Color.Lerp(activeElemColor, Color.white, .35f) : Color.Lerp(activeElemColor, Silver, .35f));
         ultInnerRing.color = Color.Lerp(ultInnerRing.color, ready ? GoldBright : activeElemColor, blend);
-        if (ready && !wasReady) ultBtnRoot.localScale = Vector3.one * 1.18f;
+        if (ready && !wasReady)
+        {
+            ultBtnRoot.DOKill(true);
+            ultBtnRoot.localScale = Vector3.one;
+            ultBtnRoot.DOPunchScale(Vector3.one * .34f, .38f, 8, .65f).SetUpdate(true);
+            ultInnerRing.rectTransform.DOKill(true);
+            ultInnerRing.rectTransform.DORotate(new Vector3(0f, 0f, -180f), .46f, RotateMode.FastBeyond360).SetEase(DgEase.OutBack).SetUpdate(true);
+        }
         wasReady = ready;
-        ultBtnRoot.localScale = Vector3.Lerp(ultBtnRoot.localScale, Vector3.one * (ready ? 1f + Mathf.Sin(Time.unscaledTime * 5f) * .03f : 1f), blend);
+        if (!DOTween.IsTweening(ultBtnRoot))
+            ultBtnRoot.localScale = Vector3.Lerp(ultBtnRoot.localScale, Vector3.one * (ready ? 1f + Mathf.Sin(Time.unscaledTime * 5f) * .035f : 1f), blend);
         ultReadyGlow.color = new Color(charged.r, charged.g, charged.b, ready ? .45f + Mathf.Sin(Time.unscaledTime * 5.5f) * .18f : 0f);
         ultChargeLabel.text = ready ? "ULT!" : Mathf.FloorToInt(gauge * 100f) + "%";
         ultChargeLabel.color = ready ? GoldBright : White;
         ultKeyLabel.color = ready ? GoldBright : White;
+
+        if (player.LastSwitchAt > lastSwitchFlashAt + .01f)
+        {
+            lastSwitchFlashAt = player.LastSwitchAt;
+            var activeOrb = orbRoots[Mathf.Clamp(player.ActiveSlot, 0, 1)];
+            if (activeOrb != null)
+            {
+                activeOrb.DOKill(true);
+                activeOrb.DOPunchScale(Vector3.one * .24f, .22f, 6, .55f).SetUpdate(true);
+            }
+        }
 
         // L1 / R1 2属性オーブ切替（コンボ〆で特殊切替斬りが狙える瞬間は金色に脈動！）
         bool shiftReady = player.IsShiftSlashReady;
@@ -659,7 +788,8 @@ public class HUD : MonoBehaviour
             orbRings[i].color = Color.Lerp(orbRings[i].color, targetRing, blend);
             orbDiscs[i].color = Color.Lerp(orbDiscs[i].color, active ? Color.Lerp(Dark, c, .32f) : (shiftCue ? Color.Lerp(Dark, Gold, .28f * shiftPulse) : Dark), blend);
             float targetScale = active ? 1.12f : (shiftCue ? 1.06f + shiftPulse * .10f : .94f);
-            orbRoots[i].localScale = Vector3.Lerp(orbRoots[i].localScale, Vector3.one * targetScale, blend);
+            if (!DOTween.IsTweening(orbRoots[i]))
+                orbRoots[i].localScale = Vector3.Lerp(orbRoots[i].localScale, Vector3.one * targetScale, blend);
             orbNameLabels[i].font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
             orbNameLabels[i].text = shiftCue ? UiLanguage.Pick("切替斬!", "SHIFT!") : UiLanguage.Translate(ElementUtil.GetLabel(slots[i]));
             orbNameLabels[i].color = shiftCue ? GoldBright : (active ? White : Silver);
@@ -784,7 +914,10 @@ public class HUD : MonoBehaviour
                 rankLetterLabel.color = rankCol;
                 rankRing.color = rankCol;
                 rankRing.SetVerticesDirty();
-                UiEnterAnim.Get(rankStampRoot).PlayIn(.22f, Vector2.zero, .34f, UiEnterAnim.Mode.Pop);
+                rankStampRoot.DOKill(true);
+                rankStampRoot.localScale = Vector3.one * 2.5f;
+                rankStampRoot.DOScale(Vector3.one, .42f).SetDelay(.18f).SetEase(DgEase.OutBounce).SetUpdate(true);
+                rankStampRoot.DOPunchRotation(new Vector3(0f, 0f, -14f), .38f, 6, .5f).SetDelay(.22f).SetUpdate(true);
             }
             if (EventSystem.current != null && !SettingsMenu.IsOpen)
             {

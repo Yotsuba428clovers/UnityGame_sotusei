@@ -41,6 +41,10 @@ public class SceneFlowUI : MonoBehaviour
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SetupTitleButtons();
+            // タイトルロゴ下の4属性極小紋章の色を最新の属性カラー（雷＝紫）に同期
+            var miniLightning = content.transform.Find("Mini Element Lightning");
+            if (miniLightning != null && miniLightning.TryGetComponent<ElementCrestGraphic>(out var lg))
+                lg.SetElement(Element.Lightning, ElementUtil.GetColor(Element.Lightning));
             GameMusicPlayer.Play(GameMusicPlayer.Track.Title);
             TitleShowcaseStage.Instance?.SetLobbyMode(false, BattleLoadout.SelectedStage);
             UiSfx.Suppress(.55f);

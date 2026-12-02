@@ -29,6 +29,45 @@ public sealed class BattleVfxAudioCatalog : ScriptableObject
     public GameObject coinSparkle;
     public GameObject arenaAmbientMotes;
 
+    [Header("属性別ULT専用（風領域・氷霧・紫雷）")]
+    public GameObject windDomainField;
+    public GameObject windDomainCircle;
+    public GameObject frostUltExplosion;
+    public GameObject lightningUltExplosion;
+
+    [Header("属性別ゴースト（魂）エフェクト（0:炎 1:氷 2:雷(紫) 3:風）")]
+    public GameObject[] elementSoulGhost = new GameObject[4];
+
+    [Header("AAA複合レイヤー：StylizedSlash Pack2 (NamuFX・横斬り厳選)")]
+    public GameObject namuLightSlash1;
+    public GameObject namuLightSlash2;
+    public GameObject namuLightFinisher;
+    public GameObject[] namuElementSlash = new GameObject[4];
+    public GameObject namuShiftAoe;
+    public GameObject namuCounterInk;
+    public GameObject namuLightningAoe;
+
+    [Header("AAA複合レイヤー：Cartoon FX Remaster (CFXR)")]
+    public GameObject[] cfxrSwordSpiral = new GameObject[4];
+    public GameObject[] cfxrSwordCrossHit = new GameObject[4];
+    public GameObject[] cfxrElementHitAir = new GameObject[4];
+    public GameObject cfxrFlash;
+    public GameObject cfxrGroundHit;
+    public GameObject cfxrJustDodgeGlow;
+    public GameObject cfxrFireUltBurst;
+    public GameObject cfxrVioletFirework;
+    public GameObject cfxrWindRunicAura;
+    public GameObject cfxrWindTrails;
+    public GameObject cfxrWindLeavesShield;
+
+    [Header("AAA複合レイヤー：100BestEffectPack (URP厳選)")]
+    public GameObject bestFireBurst;
+    public GameObject bestFireUlt;
+    public GameObject bestLightningBurst;
+    public GameObject bestExplosionCore;
+    public GameObject bestMagicBreak;
+    public GameObject bestWindPortal;
+
     [Header("Epic Toon FX WAV効果音")]
     public AudioClip[] elementReactionSfx = new AudioClip[4];
     public AudioClip[] elementSwingSfx = new AudioClip[4];

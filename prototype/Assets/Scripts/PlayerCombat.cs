@@ -30,8 +30,9 @@ public class PlayerCombat : MonoBehaviour
     static readonly Timing ShiftTiming = new Timing(19, 4, 10, 0, 0, 11);
     static readonly Timing CounterTiming = new Timing(20, 3, 10, 0, 0, 12);
     static readonly Timing Special = new Timing(26, 8f, 9f, 0, 0, 26);
+    static readonly Timing LightningSpecial = new Timing(34, 24f, 25f, 0, 0, 34);
 
-    public float maxHp = 500f;
+    public float maxHp = 220f;
     public float maxGauge = 100f;
     public float gaugePerHit = 4f;
     public float damageInvincibility = 0.75f;
@@ -62,10 +63,16 @@ public class PlayerCombat : MonoBehaviour
     public float Gauge { get; private set; }
     public bool IsDead { get; private set; }
     public float WindBuffRemaining => Mathf.Max(0f, windBuffUntil - Time.time);
-    public float AttackSpeed => (WindBuffRemaining > 0f ? 1.25f : 1f) * PermanentUpgrades.SpeedMultiplier;
+    public bool InWindDomain => WindDomainField.IsInside(transform.position);
+    public bool HasWindDomain => WindDomainField.HasActive;
+    public float WindDomainRemaining => WindDomainField.Remaining;
+    public float AttackSpeed => (WindBuffRemaining > 0f ? 1.25f : 1f) * (InWindDomain ? 1.35f : 1f) * PermanentUpgrades.SpeedMultiplier;
     public bool IsAttackPaused => Time.unscaledTime < impactPauseUntil;
-    public bool IsUltimateWindup => move == Move.Special && frame < Special.HitStart && !IsDead;
-    public float UltimateWindupProgress => Mathf.Clamp01(frame / Special.HitStart);
+    public bool IsUltimateWindup => move == Move.Special && frame < timing.HitStart && !IsDead;
+    public float UltimateWindupProgress => timing.HitStart > 0f ? Mathf.Clamp01(frame / timing.HitStart) : 1f;
+    public Element UltimateElement => attackElement;
+    public Vector3 UltimateOrigin => attackOrigin;
+    public Vector3 UltimateForward => attackForward;
     public int LightComboStep => move == Move.Light1 ? 1 : move == Move.Light2 ? 2 : move == Move.Light3 ? 3 : 0;
     public bool IsHeavyMove => move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash || move == Move.CounterSlash;
     public bool IsCounterReady => !IsDead && Time.unscaledTime <= counterWindowUntil && move != Move.Special && move != Move.CounterSlash;
@@ -84,6 +91,8 @@ public class PlayerCombat : MonoBehaviour
     PlayerInputs input;
     Animator anim;
     AttackPose pose;
+    SquashStretch squash;
+    SwordRibbonTrail swordTrail;
     int comboLayer = -1, activeComboClip;
     static readonly int[] ComboStates = {
         0, Animator.StringToHash("Sword Combo.Cross Cut"), Animator.StringToHash("Sword Combo.Return Cut"),
@@ -132,6 +141,8 @@ public class PlayerCombat : MonoBehaviour
         if (anim != null && anim.runtimeAnimatorController != null && anim.isHuman)
             comboLayer = anim.GetLayerIndex("Sword Combo");
         pose = new AttackPose(transform, anim, swordRenderers);
+        squash = SquashStretch.Attach(gameObject, anim != null ? anim.transform : transform);
+        swordTrail = CustomCombatVfx.AttachSwordTrail(swordRenderers);
         foreach (var source in GetComponentsInChildren<AudioSource>())
             source.gameObject.AddComponent<AudioVolumeChannel>().Configure(source, AudioVolumeChannel.Bus.Voice);
         ApplySwordColor();
@@ -141,6 +152,20 @@ public class PlayerCombat : MonoBehaviour
     {
         pose?.Restore();
         UpdateAttack();
+        if (!IsDead && InWindDomain && !SettingsMenu.BlocksGameplay &&
+            (GameManager.Instance == null || GameManager.Instance.State == GameManager.GameState.Playing))
+        {
+            RestoreHealth(6f * Time.deltaTime);
+        }
+        if (anim != null && !IsDead)
+            anim.speed = IsAttackPaused ? 0f : 1f;
+        if (swordTrail != null)
+        {
+            bool trailActive = !IsDead && move != Move.None && frame >= timing.HitStart - 1.5f && frame <= timing.HitEnd + 3.5f;
+            Color trailCol = move == Move.CounterSlash ? new Color(1f, .90f, .44f)
+                : IsLight ? new Color(.52f, .86f, 1f) : ElementUtil.GetColor(attackElement);
+            swordTrail.SetState(trailActive, trailCol, !IsLight || move == Move.Light3);
+        }
         SampleComboClip();
     }
 
@@ -172,14 +197,15 @@ public class PlayerCombat : MonoBehaviour
 
     void UpdateAttack()
     {
-        if (SettingsMenu.BlocksGameplay || !Application.isFocused || IsDead || controller.IsStaggered ||
+        if (SettingsMenu.BlocksGameplay || IsDead || controller.IsStaggered ||
             (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing))
         {
             queued = Command.None;
             return;
         }
 
-        int elementStep = input.ElementStep;
+        bool canReadInput = Application.isFocused;
+        int elementStep = canReadInput ? input.ElementStep : 0;
         if (elementStep != 0)
         {
             int requestedSlot = elementStep > 0 ? 1 : 0;
@@ -215,7 +241,8 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
-        Command command = input.Heavy ? Command.Strong : input.Attack ? Command.Light :
+        Command command = !canReadInput ? Command.None :
+            input.Heavy ? Command.Strong : input.Attack ? Command.Light :
             input.Special ? Command.Special : Command.None;
 
         // ジャスト回避直後のカウンター受付中に通常/強攻撃を押すと、回避中でも即座にカウンター反撃へ移行
@@ -325,12 +352,12 @@ public class PlayerCombat : MonoBehaviour
         move = next;
         if (next == Move.Light1 || next == Move.Light2 || next == Move.Light3) LastLightAt = Time.unscaledTime;
         else if (next == Move.Strong || next == Move.Branch || next == Move.ShiftSlash || next == Move.CounterSlash) LastHeavyAt = Time.unscaledTime;
+        attackElement = CurrentElement;
         timing = next == Move.Light1 ? Light1 : next == Move.Light2 ? Light2 :
             next == Move.Light3 ? Light3 : next == Move.ShiftSlash ? ShiftTiming :
             next == Move.CounterSlash ? CounterTiming :
-            next == Move.Special ? Special : Strong;
+            next == Move.Special ? (attackElement == Element.Lightning ? LightningSpecial : Special) : Strong;
         speed = IsLight ? AttackSpeed : 1f;
-        attackElement = CurrentElement;
         Vector3 direction = controller.InputDirection();
         if (next != Move.CounterSlash) controller.FaceDirection(direction);
         attackForward = transform.forward;
@@ -338,9 +365,11 @@ public class PlayerCombat : MonoBehaviour
         hits = 0;
         hitSet.Clear();
 
-        if (next == Move.Light2) controller.StepForward(.9f);
-        else if (next == Move.ShiftSlash) controller.StepForward(1.35f);
-        else if (next == Move.CounterSlash) controller.StepForward(1.85f);
+        if (next == Move.Light2) controller.StepForward(.95f);
+        else if (next == Move.ShiftSlash) controller.StepForward(1.45f);
+        else if (next == Move.CounterSlash) controller.StepForward(1.95f);
+        if (next == Move.Strong || next == Move.Branch || next == Move.Light3 || next == Move.ShiftSlash || next == Move.CounterSlash)
+            squash?.Squash(.12f);
         attackOrigin = transform.position;
         float duration = timing.Duration / (30f * speed);
         if (next == Move.Light3 || next == Move.Branch || next == Move.Strong || next == Move.CounterSlash)
@@ -352,8 +381,21 @@ public class PlayerCombat : MonoBehaviour
         if (next != Move.Special) return;
 
         Gauge = 0f;
-        invincibleUntil = Mathf.Max(invincibleUntil, duration + Time.time);
+        invincibleUntil = Mathf.Max(invincibleUntil, duration + Time.time + .4f);
         CombatPresentation.Special(this, attackElement, attackOrigin);
+        // 雷ULTはカットイン中に瞬間移動・モーションブラー範囲斬撃を連続実行する
+        if (attackElement == Element.Lightning)
+            LightningBlinkBlitz.Run(this, attackOrigin, attackForward, specialDamage);
+    }
+
+    // 指定属性の必殺技を即時発動（テスト・演出検証および将来の演出フック用）
+    public void CastSpecialElement(Element elem)
+    {
+        if (IsDead) return;
+        CurrentElement = elem;
+        ApplySwordColor();
+        Gauge = maxGauge;
+        Begin(Move.Special);
     }
 
     bool IsLight => move == Move.Light1 || move == Move.Light2 || move == Move.Light3;
@@ -371,6 +413,7 @@ public class PlayerCombat : MonoBehaviour
         if (move != Move.None) controller.SlowFor(0f, 1f);
         move = Move.None;
         impactPauseUntil = 0f;
+        if (anim != null && !IsDead) anim.speed = 1f;
         queued = Command.None;
         ApplySwordColor();
     }
@@ -380,16 +423,40 @@ public class PlayerCombat : MonoBehaviour
         Vector3 center = transform.position;
         if (move == Move.Special)
         {
+            if (attackElement == Element.Ice)
+            {
+                // 氷ULT：前方に冷気霧の属性弾を発射
+                FrostMistOrb.Spawn(this, attackOrigin, attackForward, specialDamage);
+                squash?.Stretch(.20f, 3f);
+                CameraFollow.ShakeDirectional(attackForward, .30f, .20f);
+                Rumble.Play(.48f, .62f, .20f);
+                return;
+            }
+            if (attackElement == Element.Lightning)
+            {
+                // 雷ULT：カットイン内の瞬間移動範囲連撃を締める終劇雷撃
+                GetComponent<LightningBlinkBlitz>()?.FinishFinalJudgment();
+                squash?.Stretch(.24f, 3f);
+                return;
+            }
             if (attackElement == Element.Wind)
             {
-                center = ForwardFocus(attackOrigin, 3f);
+                // 風ULT：エメラルドの風領域を展開し、エリア内の自己強化を発動
+                WindDomainField.Deploy(attackOrigin, this, 10f, 8.5f);
                 windBuffUntil = Time.time + 5f;
+                PlayEffect(FxKind.Special, attackElement, attackOrigin, attackForward);
+                squash?.Stretch(.22f, 3f);
+                CameraFollow.ShakeDirectional(attackForward, .38f, .26f);
+                Rumble.Play(.55f, .68f, .24f);
+                return;
             }
-            else center = attackOrigin;
 
+            // 炎ULT：従来の紅蓮カットインそのまま＋炸裂はAAA複合フレアバースト
+            center = attackOrigin;
             PlayEffect(FxKind.Special, attackElement, center, attackForward);
-
-            CameraFollow.Shake(.34f, .25f);
+            CombatPresentation.FireUltImpact(center, attackForward);
+            squash?.Stretch(.22f, 3f);
+            CameraFollow.ShakeDirectional(attackForward, .40f, .28f);
             Rumble.Play(.6f, .7f, .24f);
             return;
         }
@@ -397,21 +464,25 @@ public class PlayerCombat : MonoBehaviour
         CombatPresentation.Sound(0, center);
         if (move == Move.CounterSlash)
         {
+            squash?.Stretch(.22f, 3.5f);
             CombatPresentation.CounterSlashImpact(center, attackForward, attackElement);
             return;
         }
         if (move == Move.ShiftSlash)
         {
+            squash?.Stretch(.18f, 3f);
             CombatPresentation.ShiftSlashImpact(center, attackForward, attackElement);
             return;
         }
         if (IsLight)
         {
+            squash?.Stretch(move == Move.Light3 ? .16f : .08f, 2f);
             CombatPresentation.PlayLightSlashFx(center, attackForward, LightComboStep);
             return;
         }
+        squash?.Stretch(move == Move.Branch ? .18f : .14f, 2.5f);
+        // 強攻撃の斬撃は剣軌道・サイズ適正化済みの CombatPresentation.PlayElementSlashFx に1本化（重複＆巨大化を防止）
         CombatPresentation.PlayElementSlashFx(center, attackForward, attackElement, move == Move.Branch);
-        PlayEffect(FxKind.Heavy, attackElement, center, attackForward);
     }
 
     void ResolveImpact()
@@ -428,7 +499,7 @@ public class PlayerCombat : MonoBehaviour
                 if (!CanHit(enemy)) continue;
                 Vector3 target = enemy.AttackTargetFrom(source);
                 if (FlatDistanceSquared(source, target) > counterRadius * counterRadius || !ArenaGeometry.ClearPath(source, target)) continue;
-                Hit(enemy, heavyDamage * 1.65f, attackElement, AwayFrom(enemy, source) * 2.8f);
+                Hit(enemy, heavyDamage * 1.65f, attackElement, AwayFrom(enemy, source) * 3.8f);
                 if (enemy.isBoss) enemy.DamageBreak(45f);
                 else enemy.Interrupt(.65f);
             }
@@ -443,7 +514,7 @@ public class PlayerCombat : MonoBehaviour
                 if (!CanHit(enemy)) continue;
                 Vector3 target = enemy.AttackTargetFrom(source);
                 if (FlatDistanceSquared(source, target) > shiftRadius * shiftRadius || !ArenaGeometry.ClearPath(source, target)) continue;
-                Hit(enemy, heavyDamage * 1.15f, attackElement, AwayFrom(enemy, source) * 1.9f);
+                Hit(enemy, heavyDamage * 1.15f, attackElement, AwayFrom(enemy, source) * 2.8f);
                 if (!enemy.isBoss) enemy.Interrupt(.40f);
             }
             return;
@@ -458,13 +529,33 @@ public class PlayerCombat : MonoBehaviour
                 Vector3 target = enemy.AttackTargetFrom(source);
                 if (!InSector(target, source, range, angle) || !ArenaGeometry.ClearPath(source, target)) continue;
                 bool launch = move == Move.Light3;
-                float push = launch ? 1.4f : move == Move.Light2 ? .28f : .10f;
+                float push = launch ? 2.45f : move == Move.Light2 ? .95f : .60f;
                 Hit(enemy, lightDamage * (launch ? 1.65f : 1f), null,
                     AwayFrom(enemy, source) * push);
-                if (launch) enemy.Launch(1.25f);
-                else if (!enemy.isBoss) enemy.Interrupt(.18f);
+                if (launch) enemy.Launch(1.35f);
+                else if (!enemy.isBoss) enemy.Interrupt(.22f);
             }
             return;
+        }
+
+        if (move == Move.Special)
+        {
+            if (attackElement == Element.Ice || attackElement == Element.Lightning)
+                return;
+            if (attackElement == Element.Wind)
+            {
+                // 風ULT展開時の全方位薙ぎ払い＆中央への軽い引き寄せ
+                const float domainRadius = 8.5f;
+                foreach (var enemy in candidates)
+                {
+                    if (!CanHit(enemy)) continue;
+                    Vector3 target = enemy.AttackTargetFrom(source);
+                    if (FlatDistanceSquared(source, target) > domainRadius * domainRadius || !ArenaGeometry.ClearPath(source, target)) continue;
+                    Hit(enemy, specialDamage * .70f, Element.Wind, Vector3.zero);
+                    enemy.PullToward(source, 3.8f);
+                }
+                return;
+            }
         }
 
         if (attackElement == Element.Lightning)
@@ -579,6 +670,8 @@ public class PlayerCombat : MonoBehaviour
     void Hit(Enemy enemy, float damage, Element? element, Vector3 knockback)
     {
         if (!hitSet.Add(enemy)) return;
+        // 風領域エリア内では自己強化バフにより全攻撃ダメージ+35%、ゲージ回収+25%
+        if (InWindDomain) damage *= 1.35f;
         Vector3 hitPosition = enemy.AttackTargetFrom(transform.position) + Vector3.up * .9f;
         bool accepted = element.HasValue
             ? enemy.ApplyElementHit(element.Value, damage, knockback, this, move == Move.Special)
@@ -588,7 +681,8 @@ public class PlayerCombat : MonoBehaviour
             enemy.DamageBreak(move == Move.Special ? 45f : 25f);
         bool first = hits == 0;
         hits++;
-        if (move != Move.Special && (hits <= 6 || enemy.isBoss)) AddGauge(enemy.isBoss ? gaugePerHit * 2f : gaugePerHit);
+        float gaugeMul = InWindDomain ? 1.25f : 1f;
+        if (move != Move.Special && (hits <= 6 || enemy.isBoss)) AddGauge((enemy.isBoss ? gaugePerHit * 2f : gaugePerHit) * gaugeMul);
         GameManager.Instance?.AddCombo(1);
 
         bool special = move == Move.Special;
@@ -598,8 +692,8 @@ public class PlayerCombat : MonoBehaviour
         {
             // One prominent burst per move; the rest use small contact flashes.
             bool accent = first && (heavy || enemy.IsDead);
-            float scale = accent ? (special ? 1.2f : .82f) : heavy ? .78f : .60f;
-            CombatPresentation.StrikeImpact(hitPosition, element, accent, scale * fxScale,
+            float scale = accent ? (special ? .95f : .72f) : heavy ? .62f : .48f;
+            CombatPresentation.StrikeImpact(hitPosition, element, accent, scale,
                 GetFx(FxKind.Hit, element ?? Element.Lightning));
             if (enemy.WardRemaining == 0)
             {
@@ -609,7 +703,7 @@ public class PlayerCombat : MonoBehaviour
                 Vector3 contact = view && !enemy.isBoss ? hitPosition + (view.transform.position - hitPosition).normalized *
                     Mathf.Clamp(enemy.Radius, .18f, .7f) : hitPosition;
                 BladeContactSparks.Play(contact, strikeDirection.sqrMagnitude > .001f ? strikeDirection : attackForward,
-                    element, accent, scale * fxScale);
+                    element, accent, scale);
             }
         }
 
@@ -618,36 +712,36 @@ public class PlayerCombat : MonoBehaviour
             CombatPresentation.StrikeSound(heavy || enemy.IsDead, heavy ? .98f : .74f);
             if (!special)
             {
-                // 攻撃種別ごとのメリハリあるヒットストップ・FOVズームパンチ・画面揺れ
+                // 攻撃種別ごとのメリハリある Hit Stop・方向性Screen Shake・FOVパンチ
                 bool isCounter = move == Move.CounterSlash;
                 bool isShift = move == Move.ShiftSlash;
-                float pause = isCounter ? .085f : isShift ? .068f : heavy ? .056f : enemy.IsDead ? .036f : .022f;
+                float pause = isCounter ? .105f : isShift ? .082f : heavy ? .068f : finisher ? .062f : enemy.IsDead ? .045f : .032f;
                 impactPauseUntil = Time.unscaledTime + pause;
                 if (isCounter)
                 {
-                    CameraFollow.Punch(3.6f, .24f);
-                    CameraFollow.Shake(.30f, .18f);
+                    CameraFollow.Punch(4.0f, .26f);
+                    CameraFollow.ShakeDirectional(attackForward, .36f, .22f);
                 }
                 else if (isShift)
                 {
-                    CameraFollow.Punch(2.8f, .20f);
-                    CameraFollow.Shake(.26f, .16f);
+                    CameraFollow.Punch(3.0f, .22f);
+                    CameraFollow.ShakeDirectional(attackForward, .30f, .18f);
                 }
                 else if (heavy)
                 {
-                    CameraFollow.Punch(finisher ? 1.5f : 2.0f, .16f);
-                    CameraFollow.Shake(finisher ? .17f : .23f, .14f);
+                    CameraFollow.Punch(finisher ? 1.8f : 2.3f, .18f);
+                    CameraFollow.ShakeDirectional(attackForward, finisher ? .22f : .27f, .16f);
                 }
                 else
                 {
-                    CameraFollow.Shake(.055f, .07f);
+                    CameraFollow.ShakeDirectional(attackForward, .085f, .09f);
                 }
                 Rumble.Play(isCounter ? .32f : .14f, isCounter ? .78f : (heavy ? .58f : .26f), isCounter ? .14f : .09f);
             }
         }
         else if (hits == 4 && !special)
         {
-            CameraFollow.Shake(heavy ? .24f : .11f, .11f);
+            CameraFollow.ShakeDirectional(attackForward, heavy ? .26f : .14f, .13f);
             CombatPresentation.StrikeSound(true, .30f);
         }
         if (IsAttackPaused) enemy.PauseOnHit(impactPauseUntil);
@@ -675,8 +769,9 @@ public class PlayerCombat : MonoBehaviour
         Hp = Mathf.Max(0f, Hp - damage);
         GameManager.Instance?.RecordPlayerDamage(damage);
         invincibleUntil = Time.time + damageInvincibility;
+        squash?.Squash(.24f, 3f);
         CombatPresentation.PlayerDamage();
-        CameraFollow.Shake(.2f, .15f);
+        CameraFollow.Shake(.32f, .22f);
         if (Hp <= 0f)
         {
             IsDead = true;
@@ -708,6 +803,7 @@ public class PlayerCombat : MonoBehaviour
 
     public void ResetRunResources()
     {
+        WindDomainField.ClearActive();
         Hp = maxHp;
         Gauge = 0f;
         windBuffUntil = 0f;
@@ -769,8 +865,10 @@ public class PlayerCombat : MonoBehaviour
         GameObject prefab = GetFx(kind, element);
         if (prefab == null) return;
         Quaternion facing = Quaternion.LookRotation(forward);
-        Vector3 offset = kind == FxKind.Heavy ? facing * fxOffset : Vector3.up * .1f;
-        Vector3 rotation = kind == FxKind.Special ? specialRotation : kind == FxKind.Switch ? switchRotation : fxRotation;
-        Fx.Play(prefab, center + offset, facing * Quaternion.Euler(rotation), fxScale);
+        Vector3 offset = kind == FxKind.Heavy ? facing * fxOffset : Vector3.up * .25f;
+        // シーンの fxScale=3 で視界を塞がないよう適正スケールへ正規化
+        float normalizedScale = Mathf.Clamp(fxScale * .38f, .75f, 1.15f);
+        Quaternion rot = kind == FxKind.Special ? facing : kind == FxKind.Switch ? facing : facing * Quaternion.Euler(90f, 0f, 0f);
+        Fx.Play(prefab, center + offset, rot, normalizedScale, .90f);
     }
 }

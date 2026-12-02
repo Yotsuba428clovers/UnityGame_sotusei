@@ -27,12 +27,12 @@ public static class EpicToonCatalogSetup
         catalog.lightFinisherSlash = LoadGo("Combat/Sword/Slash/SwordSlashThick/SwordSlashThickWhite.prefab");
         catalog.lightFinisherSpin = LoadGo("Combat/Sword/Spin/SwordSpinWhite.prefab");
 
-        // 属性別斬撃（0:炎 1:氷 2:雷 3:風）
+        // 属性別斬撃（0:炎 1:氷 2:雷(紫) 3:風）
         catalog.elementSlash = new[]
         {
             LoadGo("Combat/Sword/Slash/SwordSlashThick/SwordSlashThickRed.prefab"),
             LoadGo("Combat/Sword/Slash/SwordSlashThick/SwordSlashThickBlue.prefab"),
-            LoadGo("Combat/Sword/Slash/SwordSlashThin/SwordSlashThinYellow.prefab"),
+            LoadGo("Combat/Sword/Slash/SwordSlashThick/SwordSlashThickParple.prefab"),
             LoadGo("Combat/Sword/Slash/SwordSlashThick/SwordSlashThickGreen.prefab")
         };
 
@@ -41,7 +41,7 @@ public static class EpicToonCatalogSetup
         {
             LoadGo("Combat/Nova/Fire/NovaFireRed.prefab"),
             LoadGo("Combat/Nova/Frost/NovaFrost.prefab"),
-            LoadGo("Combat/Nova/Lightning/NovaLightningYellow.prefab"),
+            LoadGo("Combat/Nova/Lightning/NovaLightningPurple.prefab"),
             LoadGo("Combat/Nova/Standard/NovaGreen.prefab")
         };
 
@@ -54,13 +54,22 @@ public static class EpicToonCatalogSetup
             LoadGo("Combat/Sword/Whirlwind/SwordWhirlwindGreen.prefab")
         };
 
-        // 属性反応の大型爆発バースト
+        // 属性反応バースト（爆破を廃止し、属性ごとのクリーンなゴースト＆ノヴァ系へ統一）
         catalog.elementReactionBurst = new[]
         {
-            LoadGo("Combat/Explosions/MagicNovaExplosion/MagicNovaExplosionFire.prefab"),
-            LoadGo("Combat/Explosions/FrostExplosion/FrostExplosion.prefab"),
-            LoadGo("Combat/Explosions/LightningExplosion/LightningExplosionYellow.prefab"),
-            LoadGo("Combat/Explosions/MagicNovaExplosion/MagicNovaExplosionGreen.prefab")
+            LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionOrange.prefab"),
+            LoadGo("Combat/Nova/Frost/NovaFrost.prefab"),
+            LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionPurple.prefab"),
+            LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionGreen.prefab")
+        };
+
+        // 属性別ゴースト（魂）エフェクト（0:炎 1:氷 2:雷(紫) 3:風）
+        catalog.elementSoulGhost = new[]
+        {
+            LoadGo("Combat/Death/Souls/SoulFireDeath.prefab"),
+            LoadGo("Combat/Death/Souls/SoulFrostDeath.prefab"),
+            LoadGo("Combat/Death/Souls/SoulMysticDeath.prefab"),
+            LoadGo("Combat/Death/Souls/SoulCuteDeath.prefab")
         };
 
         // 属性ヒット魔法スパーク
@@ -68,7 +77,7 @@ public static class EpicToonCatalogSetup
         {
             LoadGo("Combat/Sword/Hit/SwordHitMagic/SwordHitMagicRed.prefab"),
             LoadGo("Combat/Sword/Hit/SwordHitMagic/SwordHitMagicBlue.prefab"),
-            LoadGo("Combat/Sword/Hit/SwordHitMagic/SwordHitMagicYellow.prefab"),
+            LoadGo("Combat/Sword/Hit/SwordHit/SwordHitParple.prefab"),
             LoadGo("Combat/Sword/Hit/SwordHitMagic/SwordHitMagicGreen.prefab")
         };
 
@@ -77,7 +86,7 @@ public static class EpicToonCatalogSetup
         {
             LoadGo("Combat/Explosions/FireballSharpExplosion/ExplosionFireballSharpFire.prefab"),
             LoadGo("Combat/Magic/PillarBlast/MagicPillarBlastBlue.prefab"),
-            LoadGo("Combat/Magic/PillarBlast/MagicPillarBlastYellow.prefab"),
+            LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionPurple.prefab"),
             LoadGo("Combat/Magic/PillarBlast/MagicPillarBlastGreen.prefab")
         };
 
@@ -86,6 +95,68 @@ public static class EpicToonCatalogSetup
         catalog.wardBreakBurst = LoadGo("Combat/Explosions/SparkleExplosion/SparkleExplosionYellow.prefab");
         catalog.coinSparkle = LoadGo("Combat/Explosions/SparkleExplosion/SparkleExplosionYellow.prefab");
         catalog.arenaAmbientMotes = LoadGo("Environment/Dust/DustMotesLively.prefab");
+
+        // 属性別ULT専用（風領域・氷霧爆発・紫雷大爆発）
+        catalog.windDomainField = LoadGo("Combat/Magic/Field/MagicFieldGreen.prefab");
+        catalog.windDomainCircle = LoadGo("Combat/Magic/Circle/MagicCircleGreen.prefab");
+        catalog.frostUltExplosion = LoadGo("Combat/Explosions/FrostExplosion/FrostExplosion.prefab");
+        catalog.lightningUltExplosion = LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionPurple.prefab");
+
+        // AAA複合レイヤー①：StylizedSlash Pack2 (NamuFX・色一致＆水平斬りのみ厳選、黒インク・ランダム縦回転AoEは廃止)
+        const string NamuRoot = "Assets/NamuFX/Simple Stylized Slash vol2/Prefabs/";
+        catalog.namuLightSlash1 = LoadPath(NamuRoot + "Slash_A.prefab");
+        catalog.namuLightSlash2 = LoadPath(NamuRoot + "Slash_A.prefab");
+        catalog.namuLightFinisher = null; // 縦斬り上げはCFXR PLAINを剣軌道角で制御
+        catalog.namuElementSlash = new[]
+        {
+            null,                                      // 炎：CFXR FIRE 360 + SwordSlashThickRed で純紅蓮に統一
+            LoadPath(NamuRoot + "Slash_Water.prefab"), // 氷：水氷飛沫の横斬り
+            null,                                      // 雷：SwordSlashThickParple + CFXR紫染め で純紫に統一
+            null                                       // 風：SwordSlashThickGreen + CFXR葉/風 で純エメラルドに統一
+        };
+        catalog.namuShiftAoe = null;
+        catalog.namuCounterInk = null;
+        catalog.namuLightningAoe = null;
+
+        // AAA複合レイヤー②：Cartoon FX Remaster (CFXR・爆破＆白飛びFlashを廃止し、剣軌跡・ヒット火花・風ルーンのみ厳選)
+        const string CfxrRoot = "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/";
+        catalog.cfxrSwordSpiral = new[]
+        {
+            LoadPath(CfxrRoot + "Sword Trails/Fire/CFXR4 Sword Trail FIRE (360 Spiral).prefab"),
+            LoadPath(CfxrRoot + "Sword Trails/Ice/CFXR4 Sword Trail ICE (360 Spiral).prefab"),
+            LoadPath(CfxrRoot + "Sword Trails/Plain/CFXR4 Sword Trail PLAIN (360 Spiral).prefab"),
+            LoadPath(CfxrRoot + "Sword Trails/Plain/CFXR4 Sword Trail PLAIN (360 Spiral).prefab")
+        };
+        catalog.cfxrSwordCrossHit = new[]
+        {
+            LoadPath(CfxrRoot + "Sword Trails/Fire/CFXR4 Sword Hit FIRE (Cross).prefab"),
+            LoadPath(CfxrRoot + "Sword Trails/Ice/CFXR4 Sword Hit ICE (Cross).prefab"),
+            LoadPath(CfxrRoot + "Electric/CFXR3 Hit Electric C (Air).prefab"),
+            LoadPath(CfxrRoot + "Nature/CFXR3 Hit Leaves A (Lit).prefab")
+        };
+        catalog.cfxrElementHitAir = new[]
+        {
+            LoadPath(CfxrRoot + "Fire/CFXR3 Hit Fire B (Air).prefab"),
+            LoadPath(CfxrRoot + "Ice/CFXR3 Hit Ice B (Air).prefab"),
+            LoadPath(CfxrRoot + "Electric/CFXR Electrified 3.prefab"),
+            LoadPath(CfxrRoot + "Nature/CFXR3 Hit Leaves A (Lit).prefab")
+        };
+        catalog.cfxrFlash = null;
+        catalog.cfxrGroundHit = null;
+        catalog.cfxrJustDodgeGlow = LoadPath(CfxrRoot + "Impacts/CFXR Impact Glowing HDR (Blue).prefab");
+        catalog.cfxrFireUltBurst = null;
+        catalog.cfxrVioletFirework = null;
+        catalog.cfxrWindRunicAura = LoadPath(CfxrRoot + "Magic Misc/CFXR3 Magic Aura A (Runic).prefab");
+        catalog.cfxrWindTrails = LoadPath(CfxrRoot + "Nature/CFXR4 Wind Trails.prefab");
+        catalog.cfxrWindLeavesShield = LoadPath(CfxrRoot + "Nature/CFXR3 Shield Leaves A (Lit).prefab");
+
+        // AAA複合レイヤー③：爆破系は全廃止（視界クリア＆ゴースト重視）
+        catalog.bestFireBurst = null;
+        catalog.bestFireUlt = null;
+        catalog.bestLightningBurst = null;
+        catalog.bestExplosionCore = null;
+        catalog.bestMagicBreak = null;
+        catalog.bestWindPortal = null;
 
         // Epic Toon FX WAV効果音
         catalog.elementReactionSfx = new[]
@@ -121,9 +192,12 @@ public static class EpicToonCatalogSetup
         foreach (var g in catalog.elementReactionBurst) if (g) assigned++;
         foreach (var g in catalog.elementShiftWhirlwind) if (g) assigned++;
         foreach (var c in catalog.elementReactionSfx) if (c) assigned++;
-        return $"Built BattleVfxAudioCatalog ({assigned}/15 key assets verified).";
+        int ghostAssigned = 0;
+        foreach (var g in catalog.elementSoulGhost) if (g) ghostAssigned++;
+        return $"Built BattleVfxAudioCatalog ({assigned}/15 base + {ghostAssigned}/4 element soul ghosts verified).";
     }
 
     static GameObject LoadGo(string relPath) => AssetDatabase.LoadAssetAtPath<GameObject>(PrefabRoot + relPath);
+    static GameObject LoadPath(string fullPath) => AssetDatabase.LoadAssetAtPath<GameObject>(fullPath);
     static AudioClip LoadClip(string file) => AssetDatabase.LoadAssetAtPath<AudioClip>(SoundRoot + file);
 }

@@ -20,12 +20,12 @@ MonoBehaviour:
   elementSlash:
   - {fileID: 1205235233878744, guid: 2b2844f70cdc117499cbac5446906321, type: 3}
   - {fileID: 1737036121482468, guid: 6c3372b1be39690469c1358cce9a28b6, type: 3}
-  - {fileID: 1137603909547500, guid: 106c729e6a225324fbfcd3790a15051e, type: 3}
+  - {fileID: 1805875275914810, guid: 2b567eadfb3fbcd40b2937e0cac6e890, type: 3}
   - {fileID: 1468796934134510, guid: 71a2a62d15c9ca84486fefc600f82ec9, type: 3}
   elementNova:
   - {fileID: 184608, guid: 9edc33f62cf3ae849badc4cc12fe5f8a, type: 3}
   - {fileID: 196790, guid: c4687addc3c65b24aab69e2c9efa22c5, type: 3}
-  - {fileID: 134696, guid: b7e5be8cde65c7c42915ee6e2273d19b, type: 3}
+  - {fileID: 136356, guid: cdfcd716b63de1949901e631d78cb0b3, type: 3}
   - {fileID: 126184, guid: cab33341e16d3e94cb595dd8726cfdf5, type: 3}
   elementShiftWhirlwind:
   - {fileID: 1406907532779234, guid: 73be07efb61e82a4cb2f82a0d6e98c44, type: 3}
@@ -35,17 +35,17 @@ MonoBehaviour:
   elementReactionBurst:
   - {fileID: 1887159375177322, guid: 3bc5000d25fb154448f96dd3c713e545, type: 3}
   - {fileID: 153912, guid: 932046b7eaf3b554f8d74c81e2f00558, type: 3}
-  - {fileID: 160900, guid: 1b1f4eecb848b384f93fd0216a95f56e, type: 3}
+  - {fileID: 150606, guid: 625165fb93553b14f8ed057807ed752a, type: 3}
   - {fileID: 1210279020206292, guid: 088a2305698fbda4987e422b6bb5e4c2, type: 3}
   elementHitMagic:
   - {fileID: 104240, guid: afaa5e50193589145b3cc1d5c84cf5e8, type: 3}
   - {fileID: 108496, guid: 9acec412cf3cb0b4ea6bd5b99ee797bc, type: 3}
-  - {fileID: 178598, guid: 351dec89524a0c64b97fd0eeb9fbbba1, type: 3}
+  - {fileID: 173668, guid: 5d476fdbb7a864646aa6a217aa4e6166, type: 3}
   - {fileID: 173314, guid: 4d3473d4bd4973043a81c15073823353, type: 3}
   elementPillar:
   - {fileID: 1636806931387756, guid: 448e8d4f82f29da4298ec7ad31825184, type: 3}
   - {fileID: 159062, guid: e4fc72c1b3da74d4697708bcd2a9db60, type: 3}
-  - {fileID: 183926, guid: 96d8221c1bb8b404fb8cd7080f372017, type: 3}
+  - {fileID: 150606, guid: 625165fb93553b14f8ed057807ed752a, type: 3}
   - {fileID: 161470, guid: ef2fdb9a8a7d35c448dae6d056e9b1e7, type: 3}
   wardShieldLoop: {fileID: 1527444747669750, guid: d689eae7844400f4883b231a5cd72279,
     type: 3}
@@ -54,6 +54,65 @@ MonoBehaviour:
   coinSparkle: {fileID: 1438902432858508, guid: 70d6dfe08ec8a1447b4822e95e56918e,
     type: 3}
   arenaAmbientMotes: {fileID: 173810, guid: 258197df3dfea514095084e83b1981fc, type: 3}
+  windDomainField: {fileID: 158776, guid: c4e46d0b8ddbfe049ac8facbc1652648, type: 3}
+  windDomainCircle: {fileID: 173324, guid: 8f75fe73ef3ce1e4ab33ff60e0cf9996, type: 3}
+  frostUltExplosion: {fileID: 153912, guid: 932046b7eaf3b554f8d74c81e2f00558, type: 3}
+  lightningUltExplosion: {fileID: 150606, guid: 625165fb93553b14f8ed057807ed752a,
+    type: 3}
+  namuLightSlash1: {fileID: 5484218944294176571, guid: 063091fcdabad66489d9c94721816c86,
+    type: 3}
+  namuLightSlash2: {fileID: 7611201976539897820, guid: 39706049c667f7d4bbca965b63cd3bec,
+    type: 3}
+  namuLightFinisher: {fileID: 26357312617216343, guid: 43a6fff530ea41e47b72e332549cc9d2,
+    type: 3}
+  namuElementSlash:
+  - {fileID: 1004038278230665889, guid: 4a3f5dad39cb5084e982602bb505a400, type: 3}
+  - {fileID: 607914935907159708, guid: 22b9fc8929c1f1e43b844b37ab4cb21b, type: 3}
+  - {fileID: 2325732570684588342, guid: 894285b31f621f44087dc11942be0772, type: 3}
+  - {fileID: 1713045243172065375, guid: f791790f35137b946b82347edb9264f2, type: 3}
+  namuShiftAoe: {fileID: 6855955652325114174, guid: f8dc879bd6649cb4782409815764d676,
+    type: 3}
+  namuCounterInk: {fileID: 8587560481101609250, guid: 2204f06b178af014986bf95a7bda8e6e,
+    type: 3}
+  namuLightningAoe: {fileID: 6438811975416736645, guid: 9f9e5972d4aa84545b6da5d63c048d25,
+    type: 3}
+  cfxrSwordSpiral:
+  - {fileID: 2360655870356088562, guid: 57a776ff377f3c44e8403e2067a4d41f, type: 3}
+  - {fileID: 5318118474938795680, guid: 69d8f05fda8421849a84b27b8c0d773d, type: 3}
+  - {fileID: 6710139492206580332, guid: 95b8d3d65b5d7f1409c4ed1723887826, type: 3}
+  - {fileID: 6710139492206580332, guid: 95b8d3d65b5d7f1409c4ed1723887826, type: 3}
+  cfxrSwordCrossHit:
+  - {fileID: 6263782476919498309, guid: 1fd2749f2a4056446881dce86ed70c39, type: 3}
+  - {fileID: 888444077320411739, guid: 0c2509361b13505428ce788b7f846686, type: 3}
+  - {fileID: 1141330259687333427, guid: 6718dc24203da53468af9ada8fef7d6d, type: 3}
+  - {fileID: 2353600328335836179, guid: ceec7516237b4104b94300043ca39784, type: 3}
+  cfxrElementHitAir:
+  - {fileID: 2504214343621411470, guid: 3ed0d324122d7b24eaec75c55c74aafc, type: 3}
+  - {fileID: 5112403345868107898, guid: 6f34ef0d986e9db4199cf75805f79753, type: 3}
+  - {fileID: 9027514048236820045, guid: effb650189dc5714e9e9801b1cfb3991, type: 3}
+  - {fileID: 8771972552311404799, guid: bbf9e36a48d6c5648a13889afab076fd, type: 3}
+  cfxrFlash: {fileID: 7177991128484655659, guid: 59a35ab9f68edff40b6e5332bed330f5,
+    type: 3}
+  cfxrGroundHit: {fileID: 3432958286849152088, guid: 87ee7299dd44ed747af24dbb91bcd33b,
+    type: 3}
+  cfxrJustDodgeGlow: {fileID: 2708598583397607911, guid: 6398d43fe79ea0140913dc5530c646af,
+    type: 3}
+  cfxrFireUltBurst: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7,
+    type: 3}
+  cfxrVioletFirework: {fileID: 8791802859087666345, guid: ae07f2a45f14a82428409cfe410e6002,
+    type: 3}
+  cfxrWindRunicAura: {fileID: 3280519133390621005, guid: a71be3e7990efb040a07565c43cbb198,
+    type: 3}
+  cfxrWindTrails: {fileID: 3696007233179127096, guid: c248f95ffea8b8543bc7ad0fffe0216d,
+    type: 3}
+  cfxrWindLeavesShield: {fileID: 4772634663576830964, guid: e1385af346f4e624eb313ec1ea4fcd7e,
+    type: 3}
+  bestFireBurst: {fileID: 100002, guid: ede8520cf1c531c41abd875548404c2c, type: 3}
+  bestFireUlt: {fileID: 100004, guid: 52dd769f34e1ae94c9171c06735bf43d, type: 3}
+  bestLightningBurst: {fileID: 100002, guid: 0b6e1ebc5f3b9a641854a0be50cef7f0, type: 3}
+  bestExplosionCore: {fileID: 100008, guid: f55f0defa3c68c1498d7f9cae620bc19, type: 3}
+  bestMagicBreak: {fileID: 100010, guid: 11e125d5598e71a4d996d75ed4e78fe1, type: 3}
+  bestWindPortal: {fileID: 100008, guid: e139c99a5ed32f84da65ff9be7b49c98, type: 3}
   elementReactionSfx:
   - {fileID: 8300000, guid: 64fb9477894fa2e4a997518fbb1c2f15, type: 3}
   - {fileID: 8300000, guid: df0ec39bb7429284fb2f1c3413e68098, type: 3}

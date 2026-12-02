@@ -9,6 +9,7 @@ public class EnemySpawner : MonoBehaviour
 
     public Transform player;
     public GameObject enemyPrefab;
+    public GameObject slimePrefab;
     public GameObject bossPrefab;
     public int Wave { get; private set; }
     public bool IsEndless { get; private set; }
@@ -31,6 +32,7 @@ public class EnemySpawner : MonoBehaviour
     void Start()
     {
         if (player == null) return;
+        if (slimePrefab == null) slimePrefab = Resources.Load<GameObject>("Slime_Prefab");
         stormCourt = BattleLoadout.StageForScene(gameObject.scene.name) == BattleStage.Storm;
         IsEndless = BattleLoadout.IsEndless;
         stageOrigin = player.position;
@@ -130,45 +132,62 @@ public class EnemySpawner : MonoBehaviour
             if (i < wardedCount)
                 ward = (EndlessPhase >= 4 && (endlessSpawnCounter % 3 == 0)) ? 2 : 1;
             endlessSpawnCounter++;
-            SpawnAtWorldPosition(enemyPrefab, spawnPos, false, ward);
+            GameObject prefab = (ward == 0 && slimePrefab != null && (endlessSpawnCounter % 5 == 1 || endlessSpawnCounter % 5 == 3))
+                ? slimePrefab : enemyPrefab;
+            SpawnAtWorldPosition(prefab, spawnPos, false, ward);
         }
     }
 
     void SpawnBossAroundPlayer()
     {
         float angleDeg = player.eulerAngles.y + Random.Range(-40f, 40f);
-        Vector3 spawnPos = FindSafeRingPointAroundPlayer(angleDeg, 11.5f, 15.0f);
+        Vector3 spawnPos = FindSafeRingPointAroundPlayer(angleDeg, 11.5f, 15.0f, 1.8f);
         SpawnAtWorldPosition(bossPrefab, spawnPos, true, 0);
         GameManager.Instance?.ShowBanner(UiLanguage.Pick("強敵ボス乱入！", "BOSS INVASION!"), 1.55f);
         CameraFollow.Shake(.22f, .4f);
     }
 
-    Vector3 FindSafeRingPointAroundPlayer(float startAngleDeg, float minRadius, float maxRadius)
+    Vector3 FindSafeRingPointAroundPlayer(float startAngleDeg, float minRadius, float maxRadius, float clearance = .95f)
     {
         Vector3 center = player.position;
-        for (int attempt = 0; attempt < 12; attempt++)
+        for (int attempt = 0; attempt < 16; attempt++)
         {
-            float angle = (startAngleDeg + attempt * 31f) * Mathf.Deg2Rad;
+            float angle = (startAngleDeg + attempt * 27f) * Mathf.Deg2Rad;
             float dist = Random.Range(minRadius, maxRadius);
             Vector3 candidate = center + new Vector3(Mathf.Sin(angle) * dist, 0f, Mathf.Cos(angle) * dist);
             if (!TrySampleFloor(candidate, out float floorY)) continue;
             candidate.y = floorY;
+            if (!HasObstacleClearance(candidate, clearance)) continue;
             if (!ArenaGeometry.ClearPath(center, candidate)) continue;
             return candidate;
         }
 
-        // 狭い場所やアリーナ端にいる場合はプレイヤー近傍の安全な床へフォールバック
-        for (int attempt = 0; attempt < 8; attempt++)
+        // 障害物あり・見通しなしでも、最低限クリアランスと安全距離が取れる床を探索
+        float fallbackMin = Mathf.Max(5.5f, minRadius * .75f);
+        for (int attempt = 0; attempt < 12; attempt++)
         {
-            float angle = (startAngleDeg + attempt * 45f) * Mathf.Deg2Rad;
-            Vector3 candidate = center + new Vector3(Mathf.Sin(angle) * 6.0f, 0f, Mathf.Cos(angle) * 6.0f);
-            if (TrySampleFloor(candidate, out float floorY))
+            float angle = (startAngleDeg + attempt * 30f) * Mathf.Deg2Rad;
+            Vector3 candidate = center + new Vector3(Mathf.Sin(angle) * fallbackMin, 0f, Mathf.Cos(angle) * fallbackMin);
+            if (TrySampleFloor(candidate, out float floorY) && HasObstacleClearance(candidate, .65f))
             {
                 candidate.y = floorY;
                 return candidate;
             }
         }
-        return center + player.forward * 5.5f;
+
+        Vector3 fb = center + player.forward * fallbackMin;
+        if (TrySampleFloor(fb, out float fbY)) fb.y = fbY;
+        return fb;
+    }
+
+    // 柱や壁の内部・密着位置にスポーンしてスタックするのを防ぐ周囲クリアランス判定
+    static bool HasObstacleClearance(Vector3 pos, float radius)
+    {
+        Vector3 probe = pos + Vector3.up * .85f;
+        return ArenaGeometry.ClearDistance(probe, Vector3.forward, radius, .22f) >= radius * .92f
+            && ArenaGeometry.ClearDistance(probe, Vector3.back, radius, .22f) >= radius * .92f
+            && ArenaGeometry.ClearDistance(probe, Vector3.right, radius, .22f) >= radius * .92f
+            && ArenaGeometry.ClearDistance(probe, Vector3.left, radius, .22f) >= radius * .92f;
     }
 
     static bool TrySampleFloor(Vector3 position, out float y)
@@ -235,8 +254,17 @@ public class EnemySpawner : MonoBehaviour
                 offset = new Vector3(side * (7.5f + wingIndex % 3 * 1.35f), 0f,
                     7f + wingIndex / 3 * 1.4f + flankDepth);
             }
-            Spawn(enemyPrefab, offset, false, WardSegments(index));
+            int ward = WardSegments(index);
+            Spawn(PickWaveEnemyPrefab(index, ward), offset, false, ward);
         }
+    }
+
+    // 通常ウェーブ：前衛からスライムが軽快に飛び出し、スケルトンと混成編隊を組む
+    GameObject PickWaveEnemyPrefab(int index, int wardSegments)
+    {
+        if (slimePrefab == null || wardSegments > 0) return enemyPrefab;
+        if (index < Columns) return (index % 5 != 2) ? slimePrefab : enemyPrefab; // 最前列はスライム中心
+        return ((index + Wave) % 3 == 0) ? slimePrefab : enemyPrefab;
     }
 
     int WardSegments(int index)
@@ -264,6 +292,17 @@ public class EnemySpawner : MonoBehaviour
     {
         Vector3 position = stageOrigin + stageRotation * offset;
         if (TrySampleFloor(position, out float y)) position.y = y;
+
+        // ゴーレム（ボス）や敵がプレイヤーと重なって出現し、物理押し出しで地面をすり抜けるのを防止
+        float minPlayerDist = boss ? 7.8f : 2.4f;
+        Vector3 flatToPlayer = Vector3.ProjectOnPlane(position - player.position, Vector3.up);
+        if (flatToPlayer.sqrMagnitude < minPlayerDist * minPlayerDist)
+        {
+            float awayAngle = flatToPlayer.sqrMagnitude > .01f
+                ? Mathf.Atan2(flatToPlayer.x, flatToPlayer.z) * Mathf.Rad2Deg
+                : player.eulerAngles.y;
+            position = FindSafeRingPointAroundPlayer(awayAngle, boss ? 9.0f : 3.5f, boss ? 13.5f : 6.5f, boss ? 1.8f : .85f);
+        }
         SpawnAtWorldPosition(prefab, position, boss, wardSegments);
     }
 
@@ -282,25 +321,32 @@ public class EnemySpawner : MonoBehaviour
                 enemy.maxHp = 1200f;
                 enemy.attackStyle = Enemy.AttackStyle.GroundSlam;
                 enemy.attackRange = 4f;
-                enemy.attackDamage = 28f;
+                enemy.attackDamage = 38f;
                 enemy.attackWindup = .8f;
+            }
+            else
+            {
+                enemy.attackDamage = Mathf.Max(enemy.attackDamage, 36f);
             }
             if (stormCourt)
             {
                 enemy.maxHp = 950f;
-                enemy.attackDamage *= 1.15f;
+                enemy.attackDamage *= 1.18f;
             }
             if (IsEndless)
             {
                 enemy.maxHp *= 1f + (EndlessPhase - 1) * .08f;
+                enemy.attackDamage *= 1f + (EndlessPhase - 1) * .06f;
             }
             return;
         }
 
         float height = BodyHeight(actor.transform, 2f);
-        actor.transform.localScale *= Mathf.Clamp(ordinaryHeight / height, .35f, 2f);
+        float targetHeight = enemy.preferredHeight > .1f ? enemy.preferredHeight : ordinaryHeight;
+        actor.transform.localScale *= Mathf.Clamp(targetHeight / height, .35f, 2f);
         float hpScale = IsEndless ? (1f + (EndlessPhase - 1) * .08f) : 1f;
-        enemy.maxHp = (stormCourt ? 72f : 48f) * hpScale;
+        enemy.maxHp = (stormCourt ? 72f : 48f) * hpScale * Mathf.Max(.2f, enemy.spawnerHpMultiplier);
+        enemy.attackDamage = (stormCourt ? 20f : 16f) * (IsEndless ? 1f + (EndlessPhase - 1) * .05f : 1f) * Mathf.Max(.2f, enemy.spawnerDamageMultiplier);
         if (stormCourt) enemy.moveSpeed *= 1.12f;
         if (wardSegments > 0) enemy.SetWard(wardSegments);
     }

@@ -18,11 +18,17 @@ public class Enemy : MonoBehaviour
     public float maxHp = 60f;
     public float moveSpeed = 3.2f;
     public float bodyRadius = 0.5f;
+    [Tooltip("スポナーの身長自動調整の目標高さ(m)。0以下ならプレイヤー身長に合わせる")]
+    public float preferredHeight = 0f;
+    [Tooltip("スポナー標準HPに対する倍率（1=標準、スライム等の軽量敵は0.8など）")]
+    public float spawnerHpMultiplier = 1f;
+    [Tooltip("スポナー標準攻撃力に対する倍率")]
+    public float spawnerDamageMultiplier = 1f;
 
     [Header("攻撃")]
     public float attackRange = 1.7f;
-    public float attackDamage = 8f;
-    public float attackCooldown = 1.4f;
+    public float attackDamage = 16f;
+    public float attackCooldown = 1.35f;
     public float attackWindup = 0.4f;
     public float attackRecovery = 0.4f;   // ダメージ判定の後、動き出すまでの硬直(攻撃モーションの後半の長さ)
 
@@ -42,6 +48,8 @@ public class Enemy : MonoBehaviour
 
     [Header("やられ演出")]
     public AnimationClip deathAnimation;
+    [Tooltip("撃破時に固有エフェクトを出す場合のPrefab（未設定時はプレイヤー既定の撃破FXを使用）")]
+    public GameObject customDeathFx;
     public float deathLaunchSpeed = 14f;   // 吹っ飛ぶ水平速度
     public float deathLaunchUp = 9f;       // 上方向の初速
     public float deathSpin = 720f;         // 回転速度(度/秒)
@@ -76,6 +84,11 @@ public class Enemy : MonoBehaviour
         {
             BreakRemaining=100;breakUntil=Time.time+3f;stunUntil=Mathf.Max(stunUntil,breakUntil);
             CancelAttack();knockVel=Vector3.zero;
+            Element elem = player != null ? player.CurrentElement : Element.Lightning;
+            BreakEyeCutIn.Trigger(elem, isBossBreak: true);
+            CustomCombatVfx.SpawnShatterShards(transform.position, new Color(1f, .86f, .34f), 22, 6.8f);
+            CustomCombatVfx.SpawnShockwaveDome(transform.position, new Color(1f, .88f, .40f), 6.2f, .46f);
+            CameraFollow.Shake(.36f, .26f);
             StatusCutIn.ShowStatus("BREAK", "ブレイク！", "BOSS BREAK!", "ボスが体勢を崩した！ 大ダメージの好機！", "The boss is staggered — unleash your combo!", Element.Lightning, 3);
         }
     }
@@ -95,11 +108,20 @@ public class Enemy : MonoBehaviour
     float nextWardPopupAt;
     Coroutine attack;
     Vector3 lastHitDir;   // 最後に受けた攻撃の方向
+    Vector3 hitTrembleOffset;
+    SquashStretch squash;
     Collider[] cols;
     Animator anim;
     EnemyHitPose hitPose;
     bool hasSpeedParam;
     CombatPulse activeWarning;
+
+    // 柱・障害物回避ステアリング＆スタック脱出用状態
+    int avoidSign = 1;
+    float avoidCommitUntil;
+    float forceAvoidUntil;
+    float stuckTimer;
+    Vector3 lastProgressPos;
 
     void Awake() { EnemyCutInVisibility.Track(gameObject); }
     void OnEnable() { All.Add(this); }
@@ -130,9 +152,13 @@ public class Enemy : MonoBehaviour
 
         Vector3 s = transform.lossyScale;
         var col = gameObject.AddComponent<CapsuleCollider>();
-        col.center = transform.InverseTransformPoint(b.center);
+        float sy = Mathf.Max(0.0001f, s.y);
         col.radius = Mathf.Max(b.size.x, b.size.z) * 0.5f / Mathf.Max(0.0001f, Mathf.Max(s.x, s.z));
-        col.height = Mathf.Max(b.size.y / Mathf.Max(0.0001f, s.y), col.radius * 2f);
+        col.height = Mathf.Max(b.size.y / sy, col.radius * 2f);
+        Vector3 localCenter = transform.InverseTransformPoint(b.center);
+        // 巨大ボス等のコライダー底面が地面より下へ突き抜けてプレイヤーを床下へ押し出すのを防ぐ
+        localCenter.y = Mathf.Max(localCenter.y, col.height * 0.5f);
+        col.center = localCenter;
     }
     void Start()
     {
@@ -145,12 +171,68 @@ public class Enemy : MonoBehaviour
         if (anim != null) anim.applyRootMotion = false;   // モデルだけが動いて、当たり判定が置いていかれるのを防ぐ
         hasSpeedParam = AnimHelper.Has(anim, "Speed", AnimatorControllerParameterType.Float);
         hitPose = new EnemyHitPose(transform, anim);
+        avoidSign = (GetInstanceID() & 1) == 0 ? 1 : -1;
+        lastProgressPos = transform.position;
 
         if(GetComponent<EnemyStatusVisual>()==null)gameObject.AddComponent<EnemyStatusVisual>();
+        squash = SquashStretch.Attach(gameObject);
+        if (isBoss && player != null) StartCoroutine(PreventSpawnOverlapWithPlayer());
+    }
+
+    // ボス出現直後にプレイヤーと重なっていた場合、離れるまで一時的に物理衝突を無視して地面すり抜けを防ぐ
+    IEnumerator PreventSpawnOverlapWithPlayer()
+    {
+        var playerCc = player != null ? player.GetComponent<CharacterController>() : null;
+        if (playerCc == null || cols == null || cols.Length == 0) yield break;
+
+        bool anyOverlapping = false;
+        Bounds pb = playerCc.bounds;
+        pb.Expand(.5f);
+        for (int i = 0; i < cols.Length; i++)
+        {
+            if (cols[i] != null && cols[i].enabled && cols[i].bounds.Intersects(pb))
+            {
+                anyOverlapping = true;
+                Physics.IgnoreCollision(playerCc, cols[i], true);
+            }
+        }
+        if (!anyOverlapping) yield break;
+
+        float limit = Time.time + 3.0f;
+        while (Time.time < limit && !IsDead && playerCc != null)
+        {
+            yield return null;
+            pb = playerCc.bounds;
+            pb.Expand(.25f);
+            bool stillTouching = false;
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] != null && cols[i].enabled && cols[i].bounds.Intersects(pb))
+                {
+                    stillTouching = true;
+                    break;
+                }
+            }
+            if (!stillTouching) break;
+        }
+
+        if (playerCc != null && cols != null)
+            for (int i = 0; i < cols.Length; i++)
+                if (cols[i] != null) Physics.IgnoreCollision(playerCc, cols[i], false);
+    }
+
+    void ClearTremble()
+    {
+        if (hitTrembleOffset.sqrMagnitude > 0f)
+        {
+            transform.position -= hitTrembleOffset;
+            hitTrembleOffset = Vector3.zero;
+        }
     }
 
     void Update()
     {
+        ClearTremble();
         hitPose?.Restore();
         if (SettingsMenu.BlocksGameplay || (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)) return;
         if (IsDead) return;
@@ -164,7 +246,12 @@ public class Enemy : MonoBehaviour
 
         if (Time.unscaledTime < impactPauseUntil)
         {
+            // Hit Stop 中はアニメ・ノックバックを停止しつつ、打撃の衝撃で小刻みに微振動させる
             if (anim != null) anim.speed = 0f;
+            Vector3 side = lastHitDir.sqrMagnitude > .001f ? Vector3.Cross(Vector3.up, lastHitDir).normalized : transform.right;
+            float amp = (isBoss ? .035f : .065f) * Mathf.Sin(Time.unscaledTime * 115f);
+            hitTrembleOffset = side * amp;
+            transform.position += hitTrembleOffset;
             return;
         }
         if (anim != null) anim.speed = IsFrozen || IsBroken ? 0f : (IsChilled ? 0.55f : 1f);
@@ -181,20 +268,31 @@ public class Enemy : MonoBehaviour
         bool stunned = Time.time < stunUntil || airTime > 0f;
 
         Vector3 move = IsFrozen ? Vector3.zero : knockVel + Separation();
-        knockVel = Vector3.MoveTowards(knockVel, Vector3.zero, 25f * Time.deltaTime);
+        // イージング指数減衰（EaseOut）：初速で勢いよく吹き飛び、摩擦で滑らかに減速停止する
+        knockVel = Vector3.Lerp(knockVel, Vector3.zero, 1f - Mathf.Exp(-10.5f * Time.deltaTime));
+        if (knockVel.sqrMagnitude < .04f) knockVel = Vector3.zero;
 
         float walkSpeed = 0f;
         if (!stunned && attack == null)
         {
             float speed = moveSpeed * (Time.time < slowUntil ? 0.45f : 1f);
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 10f * Time.deltaTime);
-            if (dist > attackRange * 0.8f)
+            bool hasClearLine = ArenaGeometry.ClearPath(transform.position, player.transform.position);
+            bool shouldChase = dist > attackRange * 0.8f || !hasClearLine;
+            Vector3 moveDir = shouldChase ? ComputeSteerDirection(dir) : dir;
+            if (moveDir.sqrMagnitude > .001f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveDir), 10f * Time.deltaTime);
+            if (shouldChase)
             {
-                move += dir * speed;
+                move += moveDir * speed;
                 walkSpeed = speed;
+                TrackObstacleStuck();
             }
-            if (dist <= attackRange && Time.time >= nextAttack && (isBoss || Time.time >= nextGlobalEnemySwing) &&
-                ArenaGeometry.ClearPath(transform.position, player.transform.position))
+            else
+            {
+                stuckTimer = 0f;
+                lastProgressPos = transform.position;
+            }
+            if (dist <= attackRange && Time.time >= nextAttack && (isBoss || Time.time >= nextGlobalEnemySwing) && hasClearLine)
             {
                 if (!isBoss) nextGlobalEnemySwing = Time.time + .24f;
                 attack = StartCoroutine(AttackRoutine());
@@ -207,8 +305,24 @@ public class Enemy : MonoBehaviour
         {
             float distance = step.magnitude;
             Vector3 heading = step / distance;
-            position += heading * ArenaGeometry.ClearDistance(position + Vector3.up * (.75f - airOffset),
-                heading, distance, Mathf.Min(.45f, Radius));
+            float probeRad = Mathf.Min(.45f, Radius);
+            Vector3 probeOrigin = position + Vector3.up * (.75f - airOffset);
+            float clear = ArenaGeometry.ClearDistance(probeOrigin, heading, distance, probeRad);
+            if (clear >= distance * .35f)
+            {
+                position += heading * clear;
+            }
+            else
+            {
+                // 柱や壁に正面衝突した場合は左右へ滑らかに壁ずりスライドして引っかかりを防ぐ
+                Vector3 slideA = Quaternion.Euler(0f, 68f * avoidSign, 0f) * heading;
+                Vector3 slideB = Quaternion.Euler(0f, -68f * avoidSign, 0f) * heading;
+                float clearA = ArenaGeometry.ClearDistance(probeOrigin, slideA, distance, probeRad);
+                float clearB = ArenaGeometry.ClearDistance(probeOrigin, slideB, distance, probeRad);
+                if (clearA >= clearB && clearA > .002f) position += slideA * clearA;
+                else if (clearB > .002f) { avoidSign = -avoidSign; position += slideB * clearB; }
+                else position += heading * clear;
+            }
         }
         if (step.sqrMagnitude > .000001f && ArenaGeometry.SampleMeadowFloor(position, out var meadow))
             position.y = meadow.point.y + airOffset;
@@ -219,6 +333,7 @@ public class Enemy : MonoBehaviour
             position.y -= airOffset;
             airOffset = 4f * airHeight * progress * (1f - progress);
             position.y += airOffset;
+            if (airTime <= 0f) squash?.Squash(.28f, 3f);
         }
         transform.position = position;
     }
@@ -230,6 +345,74 @@ public class Enemy : MonoBehaviour
             (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing);
         hitPose.Sample(held ? 0f : Time.deltaTime);
     }
+    static readonly float[] SteerAngles = { 35f, 65f, 95f, 125f };
+
+    // 柱や壁の後ろで直線移動が塞がれたとき、左右へ回り込んでプレイヤーへ到達する障害物回避ステアリング
+    Vector3 ComputeSteerDirection(Vector3 directDir)
+    {
+        Vector3 probeOrigin = transform.position + Vector3.up * .75f;
+        float probeRadius = Mathf.Clamp(Radius * .70f, .28f, .52f);
+        float lookAhead = Mathf.Clamp(Radius + 1.6f, 1.9f, 3.4f);
+
+        float directClear = ArenaGeometry.ClearDistance(probeOrigin, directDir, lookAhead, probeRadius);
+        if (Time.time >= forceAvoidUntil && directClear >= lookAhead * .92f)
+            return directDir;
+
+        Vector3 bestDir = directDir;
+        float bestScore = (directClear / lookAhead) * 1.4f;
+        int bestSign = avoidSign;
+        bool committed = Time.time < avoidCommitUntil;
+
+        for (int s = 0; s < 2; s++)
+        {
+            int sign = s == 0 ? avoidSign : -avoidSign;
+            for (int i = 0; i < SteerAngles.Length; i++)
+            {
+                Vector3 cand = Quaternion.Euler(0f, SteerAngles[i] * sign, 0f) * directDir;
+                float clear = ArenaGeometry.ClearDistance(probeOrigin, cand, lookAhead, probeRadius);
+                if (clear < .45f) continue;
+
+                float openness = clear / lookAhead;
+                float forwardness = Vector3.Dot(cand, directDir);
+                float sideBias = (sign == avoidSign) ? (committed ? .42f : .18f) : 0f;
+                // 少し進んだ先からプレイヤーへ通じている方向を優遇し、柱の角を素早く回り込む
+                Vector3 nextProbe = probeOrigin + cand * Mathf.Min(clear * .8f, 1.5f);
+                float cornerBonus = ArenaGeometry.ClearDistance(nextProbe, directDir, 2.2f, probeRadius * .75f) >= 2.0f ? .45f : 0f;
+
+                float score = openness * 1.85f + forwardness * .55f + sideBias + cornerBonus;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestDir = cand;
+                    bestSign = sign;
+                }
+            }
+        }
+
+        if (bestSign != avoidSign && !committed)
+            avoidSign = bestSign;
+        if (bestDir != directDir)
+            avoidCommitUntil = Mathf.Max(avoidCommitUntil, Time.time + .70f);
+        return bestDir;
+    }
+
+    // 移動中なのに一定時間ほとんど前進できない場合は強制的に回避方向を強めてスタックを解消
+    void TrackObstacleStuck()
+    {
+        stuckTimer += Time.deltaTime;
+        if (stuckTimer < .55f) return;
+        stuckTimer = 0f;
+        Vector3 delta = transform.position - lastProgressPos;
+        delta.y = 0f;
+        lastProgressPos = transform.position;
+        if (delta.sqrMagnitude < .28f * .28f)
+        {
+            avoidSign = -avoidSign;
+            avoidCommitUntil = Time.time + 1.05f;
+            forceAvoidUntil = Time.time + .90f;
+        }
+    }
+
     // 敵同士が重なりすぎないように
     Vector3 Separation()
     {
@@ -256,6 +439,7 @@ public class Enemy : MonoBehaviour
         Vector3 impactPosition=transform.position;
         nextAttack = Time.time + attackCooldown + Random.Range(0f, 0.5f);
         AnimHelper.Trigger(anim, "Attack");
+        squash?.Squash(.14f);
         CombatPresentation.Sound(2,transform.position);
         float windup = Mathf.Max(attackWindup, .44f);
         if(showAttackWarning)
@@ -268,6 +452,7 @@ public class Enemy : MonoBehaviour
         ClearWarning();
         if (!IsDead && player != null)
         {
+            squash?.Stretch(.18f, 2f);
             if (attackFx != null)
             {
                 Transform origin = attackFxOrigin != null ? attackFxOrigin : transform;
@@ -323,6 +508,7 @@ public class Enemy : MonoBehaviour
         if (IsDead || IsFrozen || isBoss || airTime > 0f) return;
         airTime = .45f;
         airHeight = height;
+        squash?.Stretch(.28f, 3f);
         Interrupt(airTime);
     }
 
@@ -408,7 +594,11 @@ public class Enemy : MonoBehaviour
             WardRemaining--;
             wardBroken = WardRemaining == 0;
             if (wardBroken)
+            {
+                BreakEyeCutIn.Trigger(element, isBossBreak: false);
+                CustomCombatVfx.SpawnShatterShards(transform.position, ElementUtil.GetColor(element), 16, 5.2f);
                 HUD.ShowTacticalGuide("結界を破壊！ そのまま斬り伏せろ！", "WARD SHATTERED! Press the attack!", 2.4f);
+            }
             else
                 HUD.ShowTacticalGuide(
                     $"結界を1層破壊！（残り{WardRemaining}） もう一度属性反応を当てよう！",
@@ -449,11 +639,16 @@ public class Enemy : MonoBehaviour
             hitPose?.Contact(away, force, isBoss, WardRemaining > 0);
         }
 
-        // knockbackは「飛ぶ距離(m)」として扱い、初速に変換
-        float dist = knockback.magnitude * bossResist;
+        // knockbackは「後退距離(m)」として扱い、指数減衰（k=10.5）で正確にその距離を滑る初速へ変換
+        Vector3 knockDir = flat.sqrMagnitude > .0001f ? flat.normalized :
+            (player != null ? Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up).normalized : -transform.forward);
+        float dist = (knockback.magnitude > .01f ? knockback.magnitude : (damage > 0f ? .38f : 0f)) * bossResist;
         if (Time.time < frozenUntil) dist = 0f;   // 凍結中は吹っ飛ばない
         flashUntil = Time.time + 0.06f;
         if (element.HasValue) LastAppliedElement = element.Value;
+
+        if (damage > 0f && !IsFrozen)
+            squash?.Squash(dist >= 1.4f || damage >= 50f ? (isBoss ? .18f : .30f) : (isBoss ? .10f : .19f), 4f);
 
         switch (element)
         {
@@ -471,13 +666,14 @@ public class Enemy : MonoBehaviour
                 StatusCutIn.ShowStatus("SHOCK", "感電スタン！", "SHOCKED!", "雷撃で敵の行動を中断！", "Staggered by a lightning jolt!", Element.Lightning, 1);
                 break;
             case Element.Wind:
-                dist *= 1.8f;
-                windUntil=Time.time+Mathf.Max(isBoss?.1f:.25f,Mathf.Sqrt(2f*25f*dist)/25f);
+                dist *= 1.65f;
+                windUntil=Time.time+Mathf.Max(isBoss?.1f:.25f, dist * .14f);
                 if (!isBoss) Interrupt(.25f);
                 StatusCutIn.ShowStatus("WIND", "烈風吹き飛ばし！", "GALE BLOW!", "強風が敵陣を巻き上げる！", "Swept away by fierce winds!", Element.Wind, 1);
                 break;
         }
-        if (dist > 0.01f) knockVel = knockback.normalized * Mathf.Sqrt(2f * 25f * dist);
+        if (dist > 0.01f && knockDir.sqrMagnitude > .001f)
+            knockVel = knockDir * (dist * 10.5f);
 
         ApplyDamage(damage);
         return true;
@@ -524,6 +720,8 @@ public class Enemy : MonoBehaviour
     {
         if (IsDead) return;
         IsDead = true;
+        ClearTremble();
+        if (squash != null) { squash.ResetImmediate(); squash.enabled = false; }
         hitPose?.Clear();
         CancelAttack();
         All.Remove(this);
@@ -532,9 +730,15 @@ public class Enemy : MonoBehaviour
         CoinDrop.Spawn(transform.position - Vector3.up * airOffset, player);
         if (player != null && deathEffects++ < 10)
         {
-            var burst = Fx.Play(player.enemyDeathFx, transform.position + Vector3.up * transform.localScale.y,
-                Quaternion.identity, player.fxScale * transform.localScale.x);
-            EnemyCutInVisibility.Track(burst);
+            // 元のゴースト撃破エフェクトを優先し、過大な fxScale=3 で視界を塞がないよう適正サイズで滑らかにフェードアウト
+            GameObject deathVfx = customDeathFx != null ? customDeathFx : player.enemyDeathFx;
+            if (deathVfx != null)
+            {
+                float deathScale = Mathf.Clamp(player.fxScale * .42f * transform.localScale.x, .75f, 1.35f);
+                var burst = Fx.Play(deathVfx, transform.position + Vector3.up * (.75f * transform.localScale.y),
+                    Quaternion.identity, deathScale, 1.35f);
+                EnemyCutInVisibility.Track(burst);
+            }
         }
         if (GameManager.Instance != null) GameManager.Instance.OnEnemyKilled(this);
         StartCoroutine(DeathRoutine());

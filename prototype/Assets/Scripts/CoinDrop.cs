@@ -77,7 +77,14 @@ public sealed class CoinDrop : MonoBehaviour
             float progress = age / HopDuration;
             float height = 4f * HopHeight * progress * (1f - progress);
             transform.position = origin + Vector3.up * height;
-            transform.localScale = Vector3.one * Mathf.SmoothStep(0f, 1f, age / 0.08f);
+
+            // EaseOutBack 出現＋飛び出し時の縦伸び＆着地時の横つぶれ（Squash & Stretch）
+            float pop = Ease.OutBack(Mathf.Clamp01(age / 0.14f), 1.9f);
+            float stretch = Mathf.Lerp(0.32f, -0.22f, Ease.InOutSine(progress));
+            float sy = Mathf.Max(.45f, 1f + stretch);
+            float sxz = 1f / Mathf.Sqrt(sy);
+            transform.localScale = new Vector3(sxz * pop, sy * pop, sxz * pop);
+
             transform.Rotate(Vector3.up, 720f * Time.deltaTime, Space.World);
             return;
         }
@@ -93,10 +100,16 @@ public sealed class CoinDrop : MonoBehaviour
             absorbDuration = Mathf.Clamp(Vector3.Distance(origin, target) / 22f, 0.22f, 0.38f);
 
         float flight = Mathf.Clamp01((age - HopDuration) / absorbDuration);
-        transform.position = Vector3.Lerp(origin, target, flight * flight)
-            + Vector3.up * (Mathf.Sin(flight * Mathf.PI) * 0.28f);
-        transform.Rotate(Vector3.up, 1080f * Time.deltaTime, Space.World);
-        transform.localScale = Vector3.one * (1f - Mathf.SmoothStep(0f, 1f, (flight - 0.5f) * 2f));
+        // EaseInCubic でプレイヤーへ吸い込まれる加速感を演出
+        float pull = Ease.InCubic(flight);
+        transform.position = Vector3.Lerp(origin, target, pull)
+            + Vector3.up * (Mathf.Sin(flight * Mathf.PI) * 0.32f);
+        transform.Rotate(Vector3.up, Mathf.Lerp(900f, 1500f, pull) * Time.deltaTime, Space.World);
+
+        float shrink = 1f - Ease.InQuad(Mathf.Clamp01((flight - 0.55f) / 0.45f));
+        float pullStretch = 1f + pull * 0.26f;
+        float pullThin = 1f / Mathf.Sqrt(pullStretch);
+        transform.localScale = new Vector3(pullThin * shrink, pullStretch * shrink, pullThin * shrink);
         if (flight >= 1f)
         {
             GameManager.Instance?.AddCoins(1);
