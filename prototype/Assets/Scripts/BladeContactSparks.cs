@@ -85,17 +85,18 @@ public sealed class BladeContactSparks : MonoBehaviour
         direction = direction.sqrMagnitude > .001f ? direction.normalized : Vector3.forward;
         Vector3 side = Vector3.Cross(Vector3.up, direction);
         Color tint = element.HasValue ? ElementUtil.GetColor(element.Value) : Amber;
+        Color hotCore = Color.Lerp(tint, Color.white, .62f);
         float phase = Mathf.Repeat(++sequence * .618034f, 1f);
-        int count = accent ? 11 : 5;
+        int count = accent ? 13 : 6;
         for (int i = 0; i < count; i++)
         {
             float fan = Mathf.Repeat(phase + i * .618034f, 1f);
             float rise = Mathf.Repeat(phase + i * .414214f, 1f);
             Vector3 heading = (direction * .72f + side * (fan * 2f - 1f) + Vector3.up * (rise * 1.22f - .12f)).normalized;
             var chip = new ParticleSystem.EmitParams {
-                position = point, velocity = heading * ((accent ? 8f : 6f) + fan * 6f) * scale,
-                startSize = (.12f + rise * .10f) * scale, startLifetime = .13f + rise * .14f,
-                startColor = i % 3 == 0 ? tint : Color.Lerp(Amber, Color.white, .15f + rise * .49f)
+                position = point, velocity = heading * ((accent ? 8.5f : 6.2f) + fan * 6.2f) * scale,
+                startSize = (.12f + rise * .10f) * scale, startLifetime = .14f + rise * .15f,
+                startColor = i % 2 == 0 ? tint : Color.Lerp(tint, hotCore, .35f + rise * .55f)
             };
             sparks.Emit(chip, 1);
         }

@@ -17,11 +17,22 @@ public sealed class BattleVfxAudioCatalog : ScriptableObject
 
     [Header("属性別VFX（0:炎 1:氷 2:雷 3:風）")]
     public GameObject[] elementSlash = new GameObject[4];
+    public GameObject[] elementSwordWave = new GameObject[4];
+    public GameObject[] elementSwordSpin = new GameObject[4];
+    public GameObject[] elementSwordHitCrit = new GameObject[4];
     public GameObject[] elementNova = new GameObject[4];
     public GameObject[] elementShiftWhirlwind = new GameObject[4];
     public GameObject[] elementReactionBurst = new GameObject[4];
     public GameObject[] elementHitMagic = new GameObject[4];
     public GameObject[] elementPillar = new GameObject[4];
+    public GameObject[] elementMagicCircle = new GameObject[4];
+
+    [Header("Tripo 3D立体VFXメッシュ（URPフレネル発光Prefab）")]
+    public GameObject tripoFirePillar;
+    public GameObject tripoIceSpire;
+    public GameObject tripoThunderLance;
+    public GameObject tripoWindCyclone;
+    public GameObject tripoArcaneSigil;
 
     [Header("結界・環境・汎用VFX")]
     public GameObject wardShieldLoop;
@@ -59,6 +70,9 @@ public sealed class BattleVfxAudioCatalog : ScriptableObject
     public GameObject cfxrWindRunicAura;
     public GameObject cfxrWindTrails;
     public GameObject cfxrWindLeavesShield;
+    public GameObject cfxrSwordThinSpiralPlain;
+    public GameObject cfxrSparksRain;
+    public GameObject cfxrFallingStars;
 
     [Header("AAA複合レイヤー：100BestEffectPack (URP厳選)")]
     public GameObject bestFireBurst;
