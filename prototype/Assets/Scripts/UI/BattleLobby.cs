@@ -1,71 +1,99 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
+using DgEase = DG.Tweening.Ease;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// 出撃準備画面：左に戦場サムネイルと敵特徴、中央に魔剣を構えた主人公と背景余白、右に2属性紋章ビルドと反応予習、右下に出撃
+// ラウンド2ブラッシュアップ版：オリジナル・モダンコンソール風ロビー＆シームレス編成画面
+// ・ModeSelect：継ぎ目のない全面グラデーション、3モード別背景、フォーカス強調、PS操作フッター
+// ・Preparation：文字はみ出し＆記号化け完全解消、重複戻るボタン撤去、高コントラスト視認性、PSバッジ統一
 public sealed class BattleLobby : MonoBehaviour
 {
-    static readonly Color SlateDark = new Color(.045f, .070f, .115f, .86f);
-    static readonly Color SlateSoft = new Color(.065f, .100f, .155f, .78f);
-    static readonly Color SlateQuiet = new Color(.075f, .110f, .165f, .72f);
-    static readonly Color Gold = new Color(.90f, .76f, .44f, 1f);
-    static readonly Color GoldBright = new Color(.98f, .88f, .56f, 1f);
-    static readonly Color GoldDim = new Color(.66f, .56f, .34f, .55f);
-    static readonly Color Celadon = new Color(.46f, .92f, .80f, 1f);
-    static readonly Color Ivory = new Color(.96f, .95f, .90f, 1f);
-    static readonly Color Silver = new Color(.78f, .84f, .88f, 1f);
-    static readonly Color Muted = new Color(.58f, .67f, .73f, 1f);
-    static readonly Color Obsidian = new Color(.04f, .06f, .10f, 1f);
+    public enum LobbyPhase { ModeSelect, Preparation }
+
+    static readonly Color GlassDark = new Color(.042f, .058f, .092f, .90f);
+    static readonly Color GlassPanel = new Color(.048f, .068f, .110f, .90f);
+    static readonly Color GlassCard = new Color(.065f, .092f, .145f, .90f);
+    static readonly Color GlassHover = new Color(.105f, .150f, .220f, .96f);
+    static readonly Color Hairline = new Color(1f, 1f, 1f, .16f);
+    static readonly Color HairlineBright = new Color(1f, 1f, 1f, .46f);
+    static readonly Color Cyan = new Color(.14f, .88f, .82f, 1f);
+    static readonly Color Gold = new Color(.96f, .80f, .42f, 1f);
+    static readonly Color Crimson = new Color(.96f, .36f, .38f, 1f);
+    static readonly Color White = new Color(.98f, .99f, 1f, 1f);
+    static readonly Color Silver = new Color(.82f, .88f, .93f, 1f);
+    static readonly Color LabelBright = new Color(.72f, .80f, .88f, 1f);
+    static readonly Color Ink = new Color(.035f, .050f, .078f, 1f);
+    static readonly Color PsCircle = new Color(1f, .46f, .42f, 1f);
+    static readonly Color PsCross = new Color(.44f, .74f, 1f, 1f);
 
     readonly List<Action> refreshCallbacks = new List<Action>();
 
-    // 操作ボタン群
+    CanvasGroup lobbyGroup;
+    RectTransform designRoot;
+
+    // 共通トップバー＆モード画面用左下戻る
+    ElementCrestGraphic topProfileCrest;
+    GameObject bottomLeftTitleBtn;
+
+    // Phase 1：モード選択（TUTORIAL / BATTLE / ENDLESS）
+    RectTransform modeSelectRoot;
+    CanvasGroup modeSelectGroup;
+    readonly RectTransform[] modeCards = new RectTransform[3];
+    readonly SlantedPanelGraphic[] modeRims = new SlantedPanelGraphic[3];
+    readonly Color[] modeAccents = { Cyan, Gold, Crimson };
+    readonly GameObject[] modeFocusPips = new GameObject[3];
+    readonly Button[] modeButtons = new Button[3];
+    Button modeForgeButton;
+    SlantedPanelGraphic modeForgeRim;
+    int focusedModeIdx = 1; // 0:TUTORIAL, 1:BATTLE, 2:ENDLESS, 3:BLADE FORGE
+    GameObject modeForgeReadyTag;
+
+    // Phase 2：シームレス編成・ステータス画面
+    RectTransform prepRoot;
+    CanvasGroup prepGroup;
     readonly Button[] stageButtons = new Button[2];
-    readonly Image[] stagePhotos = new Image[2];
-    readonly ElementCrestGraphic[] stageBorders = new ElementCrestGraphic[2];
-    readonly GameObject[] stageSelectedMarkers = new GameObject[2];
-
-    readonly Button[] modeButtons = new Button[2];
-    readonly ElementCrestGraphic[] modeBorders = new ElementCrestGraphic[2];
-
+    readonly SlantedPanelGraphic[] stageBgs = new SlantedPanelGraphic[2];
+    readonly SlantedPanelGraphic[] stageRims = new SlantedPanelGraphic[2];
     readonly Button[] socketButtons = new Button[2];
-    readonly ElementCrestGraphic[] socketFrames = new ElementCrestGraphic[2];
+    readonly SlantedPanelGraphic[] socketFrames = new SlantedPanelGraphic[2];
     readonly ElementCrestGraphic[] socketCrests = new ElementCrestGraphic[2];
     readonly BattleRingGraphic[] socketRings = new BattleRingGraphic[2];
-    readonly Image[] socketActiveBadges = new Image[2];
+    readonly Image[] socketBadges = new Image[2];
+    readonly Button[] elemButtons = new Button[4];
+    readonly SlantedPanelGraphic[] elemBorders = new SlantedPanelGraphic[4];
+    readonly SlantedPanelGraphic[] elemFaces = new SlantedPanelGraphic[4];
+    readonly GameObject[] reactionRows = new GameObject[2];
+    readonly ElementCrestGraphic[] reactFromIcons = new ElementCrestGraphic[2];
+    readonly ElementCrestGraphic[] reactToIcons = new ElementCrestGraphic[2];
+    readonly Image[] reactAccents = new Image[2];
+    GameObject focusBonusRow;
+    ElementCrestGraphic focusCrest;
+    Button prepBackButton, prepRecButton, prepForgeButton, deployButton;
+    GameObject prepForgeUpBadge;
 
-    readonly Button[] elementButtons = new Button[4];
-    readonly ElementCrestGraphic[] elementBorders = new ElementCrestGraphic[4];
-    readonly ElementCrestGraphic[] elementIcons = new ElementCrestGraphic[4];
+    // 選択中項目を一目で視認できる発光フォーカス枠＋▶カーソル
+    RectTransform prepFocusCursor;
+    SlantedPanelGraphic prepFocusFrame;
+    RectTransform prepFocusArrow;
+    RectTransform modeFocusArrow;
+    Button[][] prepGrid;
+    int prepRow = 5; // 初期フォーカスは最下段 DEPLOY
+    int prepCol = 0;
+    float navRepeatAt;
+    float inputReadyAt;
 
-    Button recommendedButton;
-    ElementCrestGraphic recommendedBorder;
-    ElementCrestGraphic recStageIcon1, recStageIcon2;
-
-    Button backButton;
-    Button forgeButton;
-    Button deployButton;
-    RectTransform deploySeal;
     BladeForgeShop forgeShop;
     public bool ShopOpen => forgeShop != null && forgeShop.IsOpen;
+    public LobbyPhase CurrentPhase { get; private set; } = LobbyPhase.ModeSelect;
 
-    // 反応プレビュー群
-    readonly GameObject[] reactionCards = new GameObject[4];
-    readonly ElementCrestGraphic[] reactionFromIcons = new ElementCrestGraphic[4];
-    readonly ElementCrestGraphic[] reactionToIcons = new ElementCrestGraphic[4];
-    readonly Image[] reactionAccents = new Image[4];
-    GameObject focusBonusCard;
-    ElementCrestGraphic focusBonusCrest;
-    ElementCrestGraphic focusBonusBorder;
-
-    CanvasGroup lobbyGroup;
-    BattleStage stage;
-    BattleMode mode;
-    Element first, second;
+    BattleStage stage = BattleStage.Meadow;
+    BattleMode mode = BattleMode.Standard;
+    Element first = Element.Fire;
+    Element second = Element.Wind;
     int activeSlot;
     SceneFlowUI flow;
     Font latinFont;
@@ -76,550 +104,856 @@ public sealed class BattleLobby : MonoBehaviour
         latinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         lobbyGroup = gameObject.AddComponent<CanvasGroup>();
 
-        // 中央の主人公と空・遺構を開放したまま、左右の端のみ柔らかいグラデーションで文字視認性を確保
-        EdgeVignette("Left Vignette", -520f, 560f, true, new Color(.02f, .035f, .07f, .76f));
-        EdgeVignette("Right Vignette", 495f, 610f, false, new Color(.02f, .035f, .07f, .80f));
+        designRoot = Rect(transform, "Design Root 1920x1080", 0f, 0f, 1920f, 1080f);
+        SyncDesignScale();
 
-        BuildLeftBattlefieldColumn();
-        BuildCenterCaption();
-        BuildRightLoadoutColumn();
-        BuildBottomActionRow();
+        BuildTopHeaderBar();
+        BuildBottomLeftBackGhost();
+        BuildModeSelectPhase();
+        BuildPreparationPhase();
 
         gameObject.SetActive(false);
     }
 
-    void BuildLeftBattlefieldColumn()
+    void OnRectTransformDimensionsChange() => SyncDesignScale();
+
+    void SyncDesignScale()
     {
-        // 左上部：出撃準備タイトルと金線
-        Pip(transform, "Header Pip", -750f, 404f, 12f, Gold);
-        DisplayLabel(transform, "Lobby Heading", -502f, 404f, 468f, 42f, 32, Ivory,
-            () => L("出撃準備", "BATTLE PREPARATION"));
-        Box(transform, "Header Gold Rule", -546f, 376f, 416f, 2f, GoldDim);
-
-        BodyLabel(transform, "Stage Section Heading", -514f, 350f, 480f, 26f, 17, Gold,
-            () => L("戦場を選択", "SELECT BATTLEFIELD"));
-
-        // 2つの戦場サムネイルカード（草原遺構 / 雷嵐の城塞）
-        Sprite meadowSprite = LoadStageSprite("UI/StageThumb_Meadow");
-        Sprite stormSprite = LoadStageSprite("UI/StageThumb_Storm");
-
-        for (int i = 0; i < 2; i++)
-        {
-            BattleStage option = (BattleStage)i;
-            float cy = 258f - i * 150f; // +258 と +108
-            stageButtons[i] = BuildStageCard(option, -514f, cy, 484f, 136f, i == 0 ? meadowSprite : stormSprite, i);
-        }
-
-        // 選択中戦場の詳細コールアウト（均一な箱で囲まず、左の金柱ラインと薄いシェードで構成）
-        var infoRoot = Rect(transform, "Selected Stage Callout", -514f, -88f, 484f, 206f);
-        ChamferFill(infoRoot, "Info Shade", 0f, 0f, 484f, 206f, 10f, new Color(.04f, .065f, .11f, .70f));
-        Box(infoRoot, "Info Left Gold Spine", -239f, 24f, 3f, 138f, Gold);
-        Box(infoRoot, "Info Top Hairline", 0f, 102f, 484f, 1.5f, GoldDim);
-
-        DisplayLabel(infoRoot, "Selected Stage Name", -104f, 74f, 244f, 32f, 22, GoldBright,
-            () => "▸ " + StageName(stage));
-
-        // 推奨属性アイコン表示
-        BodyLabel(infoRoot, "Rec Tag", 64f, 74f, 88f, 28f, 15, Celadon,
-            () => L("推奨属性", "REC."), TextAnchor.MiddleRight);
-        recStageIcon1 = CrestIcon(infoRoot, "Rec Icon 1", 128f, 74f, 22f, Element.Fire);
-        BodyLabel(infoRoot, "Rec Dot", 148f, 74f, 18f, 24f, 16, Gold, () => "×", TextAnchor.MiddleCenter);
-        recStageIcon2 = CrestIcon(infoRoot, "Rec Icon 2", 168f, 74f, 22f, Element.Wind);
-        BodyLabel(infoRoot, "Rec Text", 208f, 74f, 58f, 28f, 15, Ivory,
-            () => ElementShortName(BattleLoadout.RecommendedPrimary(stage)) + "·" + ElementShortName(BattleLoadout.RecommendedSecondary(stage)),
-            TextAnchor.MiddleLeft);
-
-        // 敵の特徴（装備を選ぶ理由）
-        BodyLabel(infoRoot, "Enemy Traits", 6f, 14f, 452f, 74f, 17, Ivory, StageDetails);
-
-        // 副操作（Tier 2）：推奨属性を装備ボタン
-        recommendedButton = BuildChamferButton(
-            infoRoot, "Equip Recommended", 0f, -68f, 454f, 46f, 10f,
-            new Color(.08f, .21f, .24f, .92f), new Color(.14f, .34f, .37f, .98f),
-            Celadon, 1.8f, out recommendedBorder,
-            ApplyRecommended);
-        recommendedButton.GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Equip;
-        DisplayLabel(recommendedButton.transform, "Rec Button Label", 0f, 0f, 424f, 40f, 19, Ivory,
-            () =>
-            {
-                Element r1 = BattleLoadout.RecommendedPrimary(stage);
-                Element r2 = BattleLoadout.RecommendedSecondary(stage);
-                bool matched = first == r1 && second == r2;
-                string pair = ElementName(r1) + " · " + ElementName(r2);
-                return matched
-                    ? L($"✓ 推奨属性を装備中（{pair}）", $"✓ Recommended Equipped ({pair})")
-                    : L($"✦ 推奨属性を装備（{pair}）", $"✦ Equip Recommended ({pair})");
-            }, TextAnchor.MiddleCenter);
-
-        // 出撃モード切替（通常戦 4波＋ボス / ∞ エンドレス 周囲360°無限スポーン）
-        BodyLabel(transform, "Mode Section Heading", -514f, -214f, 480f, 24f, 16, Gold,
-            () => L("出撃モード", "BATTLE MODE"));
-        for (int m = 0; m < 2; m++)
-        {
-            BattleMode option = (BattleMode)m;
-            float mx = m == 0 ? -638f : -390f;
-            modeButtons[m] = BuildChamferButton(
-                transform, "Mode " + option, mx, -258f, 236f, 52f, 10f,
-                SlateSoft, new Color(.14f, .22f, .32f, .95f),
-                GoldDim, 1.8f, out modeBorders[m],
-                () => { mode = option; Refresh(); });
-            modeButtons[m].GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Tab;
-            DisplayLabel(modeButtons[m].transform, "Mode Label", 0f, 7f, 214f, 26f, 18, Ivory,
-                () => option == BattleMode.Endless
-                    ? L("∞ エンドレス", "∞ ENDLESS")
-                    : L("通常戦", "STANDARD"),
-                TextAnchor.MiddleCenter);
-            BodyLabel(modeButtons[m].transform, "Mode Sub", 0f, -15f, 214f, 20f, 12, Silver,
-                () => option == BattleMode.Endless
-                    ? L("周囲360°から無限出現", "360° Infinite Ambush")
-                    : L("全4波＋ボス討伐", "4 Waves + Boss"),
-                TextAnchor.MiddleCenter);
-        }
+        if (designRoot == null) return;
+        var parentRt = transform as RectTransform;
+        if (parentRt == null) return;
+        Rect r = parentRt.rect;
+        if (r.width > 1f && r.height > 1f)
+            designRoot.localScale = Vector3.one * Mathf.Min(r.width / 1920f, r.height / 1080f);
     }
 
-    Button BuildStageCard(BattleStage option, float x, float y, float w, float h, Sprite photo, int index)
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 1. 共通トップバー（安全余白 44px）
+    // ─────────────────────────────────────────────────────────────────────────────
+    void BuildTopHeaderBar()
     {
-        var root = Rect(transform, "Stage Card " + option, x, y, w, h);
-        var hit = ChamferFill(root, "Card Base", 0f, 0f, w, h, 12f, SlateDark);
-        hit.raycastTarget = true;
+        var brandPill = Rect(designRoot, "TopLeft Brand", -710f, 474f, 412f, 52f);
+        Slant(brandPill, "Bg", 0f, 0f, 412f, 52f, 0f, -14f, GlassDark).raycastTarget = false;
+        Slant(brandPill, "Rim", 0f, 0f, 412f, 52f, 0f, -14f, Hairline, true, 1.2f).raycastTarget = false;
+        Box(brandPill, "Accent", -204f, 0f, 4f, 52f, Cyan);
 
-        // 実景観サムネイル
-        var maskGo = new GameObject("Photo Mask", typeof(RectTransform), typeof(RectMask2D));
-        var maskRect = maskGo.GetComponent<RectTransform>();
-        maskRect.SetParent(root, false);
-        maskRect.sizeDelta = new Vector2(w - 8f, h - 8f);
+        topProfileCrest = CrestIcon(brandPill, "Brand Crest", -174f, 0f, 26f, Element.Fire);
+        var title = SharpText(brandPill, "Brand Title", -44f, 0f, 210f, 34f, 21, White,
+            () => "ELEMENT SHIFT", TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+        AddShadow(title.gameObject);
 
-        var photoImg = new GameObject("Thumbnail", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-        photoImg.rectTransform.SetParent(maskRect, false);
-        photoImg.rectTransform.sizeDelta = new Vector2(w - 8f, h - 8f);
-        photoImg.raycastTarget = false;
-        if (photo != null)
+        Box(brandPill, "Sep", 72f, 0f, 1.5f, 22f, HairlineBright);
+        SharpText(brandPill, "Lv Tag", 136f, 0f, 112f, 26f, 15, Cyan,
+            () => $"RANK LV.{1 + TotalUpgradeLevels()}", TextAnchor.MiddleCenter, FontStyle.Bold);
+
+        // 右上ステータス帯
+        var resBar = Rect(designRoot, "TopRight Status", 614f, 474f, 604f, 52f);
+        Slant(resBar, "Bg", 0f, 0f, 604f, 52f, -14f, 0f, GlassDark).raycastTarget = false;
+        Slant(resBar, "Rim", 0f, 0f, 604f, 52f, -14f, 0f, Hairline, true, 1.2f).raycastTarget = false;
+
+        var coinIcon = Rect(resBar, "Coin Icon", -254f, 0f, 22f, 22f).gameObject.AddComponent<ElementCrestGraphic>();
+        coinIcon.shape = ElementCrestGraphic.ShapeKind.CoinEmblem;
+        coinIcon.color = Gold;
+        coinIcon.raycastTarget = false;
+        SharpText(resBar, "Coin Val", -176f, 0f, 118f, 30f, 22, White,
+            () => PermanentUpgrades.BankCoins.ToString("N0"), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+
+        Box(resBar, "Sep1", -104f, 0f, 1.2f, 22f, Hairline);
+
+        // 明度を引き上げた PWR ラベル
+        SharpText(resBar, "Pwr Label", -68f, 0f, 54f, 22f, 13, LabelBright, () => "PWR", TextAnchor.MiddleRight, FontStyle.Bold);
+        SharpText(resBar, "Pwr Val", 14f, 0f, 98f, 30f, 22, Gold,
+            () => PermanentUpgrades.PowerRating().ToString("N0"), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+
+        Box(resBar, "Sep2", 78f, 0f, 1.2f, 22f, Hairline);
+
+        BuildHeaderIconButton(resBar, "Lang Btn", 122f, 62f, () => UiLanguage.English ? "EN" : "JP", () => flow.ToggleLanguage());
+        BuildHeaderIconButton(resBar, "Help Btn", 190f, 54f, () => "?", () => flow.ToggleHelp());
+        BuildHeaderIconButton(resBar, "Set Btn", 256f, 64f, () => "≡", () => flow.OpenSettings());
+    }
+
+    void BuildHeaderIconButton(Transform parent, string name, float x, float w, Func<string> glyph, Action onClick)
+    {
+        var rt = Rect(parent, name, x, 0f, w, 38f);
+        var bg = Slant(rt, "Bg", 0f, 0f, w, 38f, -8f, -8f, new Color(1f, 1f, 1f, .08f));
+        bg.raycastTarget = true;
+        SharpText(rt, "Glyph", 0f, 0f, w - 8f, 30f, 17, White, glyph, TextAnchor.MiddleCenter, FontStyle.Bold);
+        var btn = rt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = bg;
+        btn.transition = Selectable.Transition.None;
+        var motion = rt.gameObject.AddComponent<MenuButtonMotion>();
+        motion.targetGraphic = bg;
+        motion.normal = new Color(1f, 1f, 1f, .08f);
+        motion.highlighted = new Color(.14f, .88f, .82f, .38f);
+        motion.hoverScale = 1.04f;
+        motion.clickSound = UiSfx.Kind.Tab;
+        btn.onClick.AddListener(() => onClick?.Invoke());
+    }
+
+    void BuildBottomLeftBackGhost()
+    {
+        // ModeSelect画面のみ表示（編成画面での二重表示を完全に解消）
+        var rt = Rect(designRoot, "Back Title Ghost", -822f, -474f, 192f, 44f);
+        bottomLeftTitleBtn = rt.gameObject;
+        var bg = Slant(rt, "Bg", 0f, 0f, 192f, 44f, 0f, -12f, new Color(.05f, .075f, .12f, .86f));
+        bg.raycastTarget = true;
+        Slant(rt, "Rim", 0f, 0f, 192f, 44f, 0f, -12f, new Color(1f, 1f, 1f, .24f), true, 1.3f).raycastTarget = false;
+
+        BuildMiniPsBadge(rt, -64f, 0f, 24f, "○", PsCircle);
+        BodyLabel(rt, "Label", 14f, 0f, 128f, 32f, 15, White,
+            () => L("タイトルへ戻る", "TITLE"), TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+
+        var btn = rt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = bg;
+        btn.transition = Selectable.Transition.None;
+        var motion = rt.gameObject.AddComponent<MenuButtonMotion>();
+        motion.targetGraphic = bg;
+        motion.normal = new Color(.05f, .075f, .12f, .86f);
+        motion.highlighted = GlassHover;
+        motion.clickSound = UiSfx.Kind.Back;
+        btn.onClick.AddListener(() => flow.CloseLobby());
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 2. Phase 1：モード選択（01 TUTORIAL / 02 BATTLE / 03 ENDLESS）
+    // ─────────────────────────────────────────────────────────────────────────────
+    void BuildModeSelectPhase()
+    {
+        modeSelectRoot = Rect(designRoot, "Phase ModeSelect", 488f, -14f, 780f, 800f);
+        modeSelectGroup = modeSelectRoot.gameObject.AddComponent<CanvasGroup>();
+
+        // 視認性の高いダークバック付きセクションヘッダー
+        var hdrPill = Rect(modeSelectRoot, "Section Pill", -196f, 356f, 348f, 34f);
+        Slant(hdrPill, "HdrBg", 0f, 0f, 348f, 34f, 0f, -12f, new Color(.04f, .06f, .10f, .78f)).raycastTarget = false;
+        Box(hdrPill, "HdrSpine", -172f, 0f, 4f, 34f, Cyan);
+        var hdr = SharpText(hdrPill, "Section Heading", 8f, 0f, 316f, 28f, 15, White,
+            () => "SELECT OPERATION MODE", TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+        AddShadow(hdr.gameObject);
+
+        Sprite meadowThumb = LoadStageSprite("UI/StageThumb_Meadow");
+        Sprite stormThumb = LoadStageSprite("UI/StageThumb_Storm");
+
+        // 順番厳守：01 TUTORIAL → 02 BATTLE → 03 ENDLESS（3枚すべて異なる背景ビジュアル）
+        modeCards[0] = BuildModeCard(0, 224f, "01", "TUTORIAL",
+            () => L("基本攻撃・属性反応・回避・必殺技をステップ形式で習得", "Master combos, reactions, dodging & ULT step-by-step"),
+            () => L("5 STEPS ▶", "5 STEPS ▶"), Cyan, null, StartTutorialImmediately);
+
+        modeCards[1] = BuildModeCard(1, 48f, "02", "BATTLE",
+            () => L("戦場と2属性を選んで出撃 — 全4ウェーブ＋ボス討伐", "Choose arena & 2-element loadout — 4 Waves + Boss"),
+            () => L("編成へ進む ▶", "LOADOUT ▶"), Gold, meadowThumb, () => EnterPreparation(BattleMode.Standard));
+
+        modeCards[2] = BuildModeCard(2, -128f, "03", "ENDLESS",
+            () => L("周囲360°から無限湧きする敵を斬り抜けるサバイバル挑戦", "360° infinite ambush survival — push your limit"),
+            () => L("編成へ進む ▶", "LOADOUT ▶"), Crimson, stormThumb, () => EnterPreparation(BattleMode.Endless));
+
+        // 3カード下：BLADE FORGE バー
+        var forgeRt = Rect(modeSelectRoot, "Mode Forge Bar", 0f, -286f, 740f, 76f);
+        var forgeBg = Slant(forgeRt, "Bg", 0f, 0f, 740f, 76f, 14f, 0f, GlassPanel);
+        forgeBg.raycastTarget = true;
+        modeForgeRim = Slant(forgeRt, "Rim", 0f, 0f, 740f, 76f, 14f, 0f, Hairline, true, 1.4f);
+        modeForgeRim.raycastTarget = false;
+        Box(forgeRt, "Left Bar", -360f, 0f, 4f, 52f, Gold);
+
+        var fIcon = Rect(forgeRt, "Forge Coin", -324f, 0f, 26f, 26f).gameObject.AddComponent<ElementCrestGraphic>();
+        fIcon.shape = ElementCrestGraphic.ShapeKind.CoinEmblem;
+        fIcon.color = Gold;
+        fIcon.raycastTarget = false;
+
+        SharpText(forgeRt, "Forge Title", -124f, 12f, 340f, 28f, 21, White,
+            () => L("BLADE FORGE  /  魔剣強化", "BLADE FORGE"), TextAnchor.MiddleLeft, FontStyle.Bold);
+        BodyLabel(forgeRt, "Forge Sub", -104f, -15f, 380f, 22f, 14, Silver,
+            () => L($"コインで基礎能力・攻撃力を恒久強化（合計 Lv.{TotalUpgradeLevels()}）",
+                    $"Permanently upgrade stats with coins (Total Lv.{TotalUpgradeLevels()})"), TextAnchor.MiddleLeft);
+
+        var readyRt = Rect(forgeRt, "Forge Ready Pill", 224f, 0f, 162f, 34f);
+        Slant(readyRt, "Pill Bg", 0f, 0f, 162f, 34f, -8f, -8f, Cyan).raycastTarget = false;
+        SharpText(readyRt, "Pill Text", 0f, 0f, 148f, 26f, 14, Ink,
+            () => L("✦ 強化可能", "✦ UPGRADE READY"), TextAnchor.MiddleCenter, FontStyle.Bold);
+        modeForgeReadyTag = readyRt.gameObject;
+
+        SharpText(forgeRt, "Forge Arrow", 336f, 0f, 30f, 32f, 22, Gold, () => "→", TextAnchor.MiddleCenter, FontStyle.Bold);
+
+        var fBtn = forgeRt.gameObject.AddComponent<Button>();
+        fBtn.targetGraphic = forgeBg;
+        fBtn.transition = Selectable.Transition.None;
+        var fMotion = forgeRt.gameObject.AddComponent<MenuButtonMotion>();
+        fMotion.targetGraphic = forgeBg;
+        fMotion.normal = GlassPanel;
+        fMotion.highlighted = GlassHover;
+        fMotion.hoverScale = 1.015f;
+        fMotion.clickSound = UiSfx.Kind.Open;
+        fBtn.onClick.AddListener(OpenForgeShop);
+        modeForgeButton = fBtn;
+        var fTrig = forgeRt.gameObject.AddComponent<EventTrigger>();
+        AddHover(fTrig, () => SetFocusedMode(3, selectUi: true), null);
+
+        // Unity自動ナビゲーションを無効化し、BattleLobby側の十字ボタン2D制御へ一本化（二重移動防止）
+        for (int i = 0; i < 3; i++) SetNavNone(modeButtons[i]);
+        SetNavNone(modeForgeButton);
+
+        // ModeSelect用の発光 ▶ カーソル（選択中カードの左端に寄り添う）
+        modeFocusArrow = Rect(modeSelectRoot, "Mode Focus Arrow", -398f, 48f, 34f, 34f);
+        var mArrowTxt = SharpText(modeFocusArrow, "Glyph", 0f, 0f, 34f, 34f, 26, Gold, () => "▶", TextAnchor.MiddleCenter, FontStyle.Bold);
+        AddShadow(mArrowTxt.gameObject);
+
+        // 右下PS操作ガイドフッター（PS5基準：十字キー選択 / × 決定 / ○ 戻る）
+        var footer = Rect(modeSelectRoot, "PS Control Footer", 126f, -366f, 488f, 34f);
+        Slant(footer, "Bg", 0f, 0f, 488f, 34f, -10f, 0f, new Color(.04f, .06f, .10f, .84f)).raycastTarget = false;
+        Slant(footer, "Rim", 0f, 0f, 488f, 34f, -10f, 0f, Hairline, true, 1f).raycastTarget = false;
+        BodyLabel(footer, "Hint", 4f, 0f, 464f, 24f, 13, Silver,
+            () => L("十字キー ↑↓：選択     ×：決定     ○：タイトルへ戻る", "D-PAD ↑↓: SELECT     ×: CONFIRM     ○: TITLE"),
+            TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+    }
+
+    RectTransform BuildModeCard(int idx, float cy, string indexNum, string engTitle, Func<string> subtitle,
+        Func<string> pillText, Color accent, Sprite thumb, Action onClick)
+    {
+        const float w = 740f;
+        const float h = 156f;
+        var root = Rect(modeSelectRoot, "Mode Card " + engTitle, 0f, cy, w, h);
+
+        var maskGo = new GameObject("Card Mask", typeof(RectTransform), typeof(SlantedPanelGraphic), typeof(Mask));
+        var maskRt = maskGo.GetComponent<RectTransform>();
+        maskRt.SetParent(root, false);
+        maskRt.sizeDelta = new Vector2(w, h);
+        var maskGfx = maskGo.GetComponent<SlantedPanelGraphic>();
+        maskGfx.leftSkew = 18f;
+        maskGfx.rightSkew = 0f;
+        maskGfx.color = GlassPanel;
+        maskGfx.raycastTarget = true;
+        maskGo.GetComponent<Mask>().showMaskGraphic = true;
+
+        if (thumb != null)
         {
-            photoImg.sprite = photo;
-            photoImg.preserveAspect = false;
+            // カード全面にサムネイルを敷き、水平グラデーションで継ぎ目ゼロに溶け込ませる
+            var photo = new GameObject("Thumb", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            photo.rectTransform.SetParent(maskRt, false);
+            photo.rectTransform.anchoredPosition = new Vector2(40f, 0f);
+            photo.rectTransform.sizeDelta = new Vector2(w + 80f, h + 30f);
+            photo.sprite = thumb;
+            photo.color = new Color(1f, 1f, 1f, .42f);
+            photo.raycastTarget = false;
         }
         else
         {
-            photoImg.color = option == BattleStage.Storm
-                ? new Color(.16f, .18f, .38f, 1f) : new Color(.22f, .44f, .38f, 1f);
+            // 01 TUTORIAL 専用：戦場写真と被らない幾何学トレーニンググリッド背景
+            var gridBg = Slant(maskRt, "Training Wash", 0f, 0f, w, h, 0f, 0f, new Color(.04f, .09f, .14f, .96f));
+            gridBg.useHorizontalGradient = true;
+            gridBg.rightColor = new Color(.06f, .34f, .36f, .78f);
+            gridBg.raycastTarget = false;
+
+            for (int g = 0; g < 6; g++)
+            {
+                var stripe = Slant(maskRt, "Grid " + g, 120f + g * 54f, 0f, 16f, h, 28f, 28f, new Color(.22f, .95f, .88f, .10f));
+                stripe.raycastTarget = false;
+            }
+            var trCrest = Rect(maskRt, "Training Crest", 240f, 0f, 120f, 120f).gameObject.AddComponent<ElementCrestGraphic>();
+            trCrest.shape = ElementCrestGraphic.ShapeKind.SwordSlashIcon;
+            trCrest.color = new Color(.22f, .95f, .88f, .14f);
+            trCrest.raycastTarget = false;
         }
-        stagePhotos[index] = photoImg;
 
-        // サムネイル下部の文字読みやすさ用シェード
-        Box(maskRect, "Bottom Shade", 0f, -38f, w - 8f, 54f, new Color(.02f, .04f, .08f, .78f));
-        Box(maskRect, "Top Tag Pill", -178f, 44f, 102f, 26f, new Color(.03f, .05f, .09f, .82f));
-        BodyLabel(maskRect, "Difficulty Tag", -178f, 44f, 94f, 24f, 14,
-            option == BattleStage.Storm ? new Color(1f, .76f, .42f) : Celadon,
-            () => option == BattleStage.Storm ? L("上級戦場", "HARD") : L("標準戦場", "STANDARD"),
-            TextAnchor.MiddleCenter);
+        // 左端完全濃色 → 右端シームレス透過の滑らかグラデーション（縦の継ぎ目ゼロ！）
+        var fade = Slant(maskRt, "Glass Fade", 0f, 0f, w, h, 0f, 0f, new Color(.042f, .058f, .096f, .98f));
+        fade.useHorizontalGradient = true;
+        fade.rightColor = new Color(accent.r * .22f, accent.g * .22f, accent.b * .22f, .44f);
+        fade.raycastTarget = false;
 
-        DisplayLabel(maskRect, "Stage Title", -58f, -38f, 326f, 36f, 24, Ivory, () => StageName(option));
+        // 左端アクセントエッジ
+        var leftBar = Slant(maskRt, "Accent Edge", -w * .5f + 13f, 0f, 24f, h, 18f, 18f, accent);
+        leftBar.raycastTarget = false;
 
-        // 右下に推奨2属性の小紋章
-        Element recA = BattleLoadout.RecommendedPrimary(option);
-        Element recB = BattleLoadout.RecommendedSecondary(option);
-        Box(maskRect, "Mini Rec Backing", 174f, -38f, 98f, 30f, new Color(.03f, .05f, .09f, .80f));
-        CrestIcon(maskRect, "Mini Rec 1", 150f, -38f, 19f, recA).color = ElementUtil.GetColor(recA);
-        BodyLabel(maskRect, "Mini Cross", 174f, -38f, 16f, 22f, 13, Silver, () => "·", TextAnchor.MiddleCenter);
-        CrestIcon(maskRect, "Mini Rec 2", 198f, -38f, 19f, recB).color = ElementUtil.GetColor(recB);
+        // 外枠リム（フォーカス時に太く明るく点灯）
+        var rim = Slant(root, "Rim", 0f, 0f, w, h, 18f, 0f, Hairline, true, 1.5f);
+        rim.raycastTarget = false;
+        modeRims[idx] = rim;
 
-        var border = ChamferOutline(root, "Border", 0f, 0f, w, h, 12f, 2.4f, Gold);
-        stageBorders[index] = border;
+        // 番号タグとシャープなサンセリフ斜体タイトル（干渉ゼロの明確な縦余白 10px）
+        var numTag = Rect(root, "Num Pill", -298f, 44f, 52f, 22f);
+        Slant(numTag, "NumBg", 0f, 0f, 52f, 22f, -6f, -6f, new Color(accent.r, accent.g, accent.b, .22f)).raycastTarget = false;
+        SharpText(numTag, "NumTxt", 0f, 0f, 46f, 20f, 13, accent, () => indexNum, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
 
-        var marker = Rect(root, "Selected Spire", -w * .5f + 5f, 0f, 10f, 54f).gameObject;
-        Pip(marker.transform, "Diamond", 0f, 0f, 14f, GoldBright);
-        stageSelectedMarkers[index] = marker;
+        // 選択中アクティブドット（番号タグの右）
+        var pip = Rect(root, "Focus Pip", -232f, 44f, 64f, 20f);
+        SharpText(pip, "PipTxt", 0f, 0f, 64f, 20f, 11, accent, () => "● ACTIVE", TextAnchor.MiddleLeft, FontStyle.Bold);
+        modeFocusPips[idx] = pip.gameObject;
 
-        var focus = BuildFocusBrackets(root, w + 8f, h + 8f);
-        var button = root.gameObject.AddComponent<Button>();
-        button.targetGraphic = hit;
-        button.transition = Selectable.Transition.None;
-        var motion = root.gameObject.AddComponent<MenuButtonMotion>();
-        motion.targetGraphic = hit;
-        motion.normal = SlateDark;
-        motion.highlighted = new Color(.10f, .16f, .24f, .95f);
-        motion.focusFrame = focus;
-        motion.hoverScale = 1.018f;
-        motion.clickSound = UiSfx.Kind.Tab;
-        button.onClick.AddListener(() =>
+        var titleTxt = SharpText(root, "Title", -104f, 2f, 456f, 48f, 38, White, () => engTitle, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+        AddShadow(titleTxt.gameObject);
+
+        BodyLabel(root, "Subtitle", -82f, -44f, 504f, 26f, 15, Silver, subtitle, TextAnchor.MiddleLeft);
+
+        // 視認性を強化した右側アクションピル（高さ 40px、文字 15px Bold）
+        var pill = Rect(root, "Action Pill", 252f, 0f, 162f, 40f);
+        Slant(pill, "PillBg", 0f, 0f, 162f, 40f, -9f, -9f, new Color(.04f, .062f, .105f, .88f)).raycastTarget = false;
+        Slant(pill, "PillRim", 0f, 0f, 162f, 40f, -9f, -9f, accent, true, 1.6f).raycastTarget = false;
+        SharpText(pill, "PillTxt", 0f, 0f, 148f, 28f, 15, White, pillText, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+        var btn = root.gameObject.AddComponent<Button>();
+        btn.targetGraphic = maskGfx;
+        btn.transition = Selectable.Transition.None;
+        btn.onClick.AddListener(() =>
         {
-            stage = option;
+            if (Time.unscaledTime < inputReadyAt) return;
+            UiSfx.Play(UiSfx.Kind.Confirm);
+            onClick?.Invoke();
+        });
+        modeButtons[idx] = btn;
+
+        var trig = root.gameObject.AddComponent<EventTrigger>();
+        AddHover(trig, () => SetFocusedMode(idx, selectUi: true), null);
+        var onSel = new EventTrigger.Entry { eventID = EventTriggerType.Select };
+        onSel.callback.AddListener(_ => SetFocusedMode(idx, selectUi: false));
+        trig.triggers.Add(onSel);
+
+        return root;
+    }
+
+    void SetFocusedMode(int idx, bool selectUi = true)
+    {
+        focusedModeIdx = Mathf.Clamp(idx, 0, 3);
+        Button targetBtn = focusedModeIdx < 3 ? modeButtons[focusedModeIdx] : modeForgeButton;
+        if (selectUi && targetBtn != null && EventSystem.current != null &&
+            EventSystem.current.currentSelectedGameObject != targetBtn.gameObject)
+        {
+            targetBtn.Select();
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            bool active = i == focusedModeIdx;
+            if (modeCards[i] != null)
+                modeCards[i].DOAnchorPosX(active ? -18f : 0f, .18f).SetEase(DgEase.OutCubic).SetUpdate(true);
+            if (modeRims[i] != null)
+            {
+                modeRims[i].color = active ? modeAccents[i] : Hairline;
+                modeRims[i].stroke = active ? 2.8f : 1.4f;
+                modeRims[i].SetVerticesDirty();
+            }
+            if (modeFocusPips[i] != null)
+                modeFocusPips[i].SetActive(active);
+        }
+        if (modeForgeRim != null)
+        {
+            bool forgeActive = focusedModeIdx == 3;
+            modeForgeRim.color = forgeActive ? Gold : Hairline;
+            modeForgeRim.stroke = forgeActive ? 2.8f : 1.4f;
+            modeForgeRim.SetVerticesDirty();
+            if (modeForgeButton != null)
+                ((RectTransform)modeForgeButton.transform).DOAnchorPosX(forgeActive ? -14f : 0f, .18f).SetEase(DgEase.OutCubic).SetUpdate(true);
+        }
+        if (modeFocusArrow != null)
+        {
+            float targetY = focusedModeIdx < 3 && modeCards[focusedModeIdx] != null
+                ? modeCards[focusedModeIdx].anchoredPosition.y : -286f;
+            modeFocusArrow.DOKill();
+            modeFocusArrow.DOAnchorPosY(targetY, .16f).SetEase(DgEase.OutCubic).SetUpdate(true);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 3. Phase 2：シームレス編成・ステータス画面
+    // ─────────────────────────────────────────────────────────────────────────────
+    void BuildPreparationPhase()
+    {
+        prepRoot = Rect(designRoot, "Phase Preparation", 454f, -20f, 844f, 832f);
+        prepGroup = prepRoot.gameObject.AddComponent<CanvasGroup>();
+
+        // 繊細なシアン／白ハイライト枠付きオブシディアンガラス
+        Slant(prepRoot, "Prep Glass", 0f, 0f, 844f, 832f, 20f, 0f, new Color(.044f, .062f, .102f, .90f)).raycastTarget = false;
+        Slant(prepRoot, "Prep Rim", 0f, 0f, 844f, 832f, 20f, 0f, new Color(.35f, .90f, .86f, .36f), true, 1.5f).raycastTarget = false;
+
+        // ── A. ヘッダー（モード名 ＋ 唯一の「× モード選択」戻りボタン）
+        SharpText(prepRoot, "Prep Mode Tag", -178f, 380f, 410f, 36f, 26, White,
+            () => mode == BattleMode.Endless ? "ENDLESS  //  LOADOUT" : "BATTLE  //  LOADOUT",
+            TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+
+        var backModeRt = Rect(prepRoot, "Back Mode Btn", 296f, 380f, 180f, 38f);
+        var backModeBg = Slant(backModeRt, "Bg", 0f, 0f, 180f, 38f, -8f, -8f, new Color(1f, 1f, 1f, .09f));
+        backModeBg.raycastTarget = true;
+        Slant(backModeRt, "Rim", 0f, 0f, 180f, 38f, -8f, -8f, HairlineBright, true, 1.3f).raycastTarget = false;
+        BuildMiniPsBadge(backModeRt, -60f, 0f, 22f, "○", PsCircle);
+        BodyLabel(backModeRt, "Label", 14f, 0f, 120f, 26f, 14, White, () => L("モード選択", "MODES"), TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        prepBackButton = backModeRt.gameObject.AddComponent<Button>();
+        prepBackButton.targetGraphic = backModeBg;
+        prepBackButton.transition = Selectable.Transition.None;
+        prepBackButton.onClick.AddListener(ReturnToModeSelect);
+
+        Box(prepRoot, "Hdr Rule", 6f, 352f, 768f, 1.2f, Hairline);
+
+        // ── B. 戦場選択（2カード横並び・全面グラデーションで文字読みやすさ100%）
+        SharpText(prepRoot, "Stage Hdr", -216f, 330f, 340f, 22f, 13, Cyan,
+            () => L("01  ARENA  /  戦場選択", "01  ARENA SELECT"), TextAnchor.MiddleLeft, FontStyle.Bold);
+
+        Sprite meadowThumb = LoadStageSprite("UI/StageThumb_Meadow");
+        Sprite stormThumb = LoadStageSprite("UI/StageThumb_Storm");
+        BuildStageChip(0, -186f, 268f, 372f, 92f, "MEADOW SANCTUARY", L("草原の聖域 / 標準戦場", "Standard Arena"), meadowThumb);
+        BuildStageChip(1, 198f, 268f, 372f, 92f, "STORM CITADEL", L("雷嵐の城塞 / 上級戦場", "Hard Arena"), stormThumb);
+
+        // ── C. 2属性ビルド（ソケット2枠 + 4属性パレット + 推奨 + 反応プレビュー）
+        SharpText(prepRoot, "Build Hdr", -216f, 198f, 340f, 22f, 13, Cyan,
+            () => L("02  ELEMENTS  /  2属性編成（L1・R1）", "02  ELEMENTAL LOADOUT (L1 / R1)"), TextAnchor.MiddleLeft, FontStyle.Bold);
+
+        var recRt = Rect(prepRoot, "Auto Rec Btn", 282f, 198f, 204f, 30f);
+        var recBg = Slant(recRt, "Bg", 0f, 0f, 204f, 30f, -8f, -8f, new Color(.08f, .24f, .26f, .94f));
+        recBg.raycastTarget = true;
+        Slant(recRt, "Rim", 0f, 0f, 204f, 30f, -8f, -8f, Cyan, true, 1.3f).raycastTarget = false;
+        SharpText(recRt, "Txt", 0f, 0f, 190f, 22f, 12, White,
+            () => L("✦ 推奨属性を自動装備", "✦ AUTO RECOMMENDED"), TextAnchor.MiddleCenter, FontStyle.Bold);
+        prepRecButton = recRt.gameObject.AddComponent<Button>();
+        prepRecButton.targetGraphic = recBg;
+        prepRecButton.transition = Selectable.Transition.None;
+        prepRecButton.onClick.AddListener(ApplyRecommended);
+
+        BuildPrepSocket(0, -186f, 126f, 372f, 96f);
+        BuildPrepSocket(1, 198f, 126f, 372f, 96f);
+
+        // 4属性パレット（2段クリーンレイアウト：はみ出し＆記号化け完全解消！）
+        for (int i = 0; i < 4; i++)
+        {
+            float ex = -278f + i * 189f;
+            BuildPrepElementGem((Element)i, i, ex, 34f, 178f, 66f);
+        }
+
+        // 属性反応プレビュー（2行）
+        for (int r = 0; r < 2; r++)
+            BuildPrepReactionRow(r, 6f, -38f - r * 54f, 758f, 48f);
+
+        // 同属性特化ボーナス行
+        var foc = Rect(prepRoot, "Focus Bonus Row", 6f, -64f, 758f, 84f);
+        focusBonusRow = foc.gameObject;
+        Slant(foc, "Bg", 0f, 0f, 758f, 84f, -10f, -10f, new Color(.06f, .16f, .20f, .92f)).raycastTarget = false;
+        Slant(foc, "Rim", 0f, 0f, 758f, 84f, -10f, -10f, Gold, true, 1.5f).raycastTarget = false;
+        focusCrest = CrestIcon(foc, "Crest", -326f, 0f, 40f, Element.Fire);
+        int bonusPct = Mathf.RoundToInt((BattleLoadout.FocusedReactionMultiplier - 1f) * 100f);
+        SharpText(foc, "Title", -96f, 14f, 390f, 26f, 19, Gold,
+            () => L("単属性特化ボーナス発動中", "SINGLE-ELEMENT FOCUS ACTIVE"), TextAnchor.MiddleLeft, FontStyle.Bold);
+        BodyLabel(foc, "Desc", -66f, -16f, 450f, 24f, 15, Cyan,
+            () => L($"同属性の2枠装備により属性反応の直接追加ダメージ＋{bonusPct}%", $"Duplicate element grants +{bonusPct}% direct reaction damage"), TextAnchor.MiddleLeft);
+
+        // ── D. キャラクターステータス＆クイック強化行
+        Box(prepRoot, "Stat Rule", 6f, -132f, 768f, 1.2f, Hairline);
+        SharpText(prepRoot, "Stat Hdr", -216f, -154f, 340f, 22f, 13, Cyan,
+            () => L("03  STATUS  /  現在ステータス", "03  CHARACTER STATUS"), TextAnchor.MiddleLeft, FontStyle.Bold);
+
+        string[] statLabels = { "MAX HP", "ATK", "REACTION", "ULT GAIN", "SPEED" };
+        Func<string>[] statValues =
+        {
+            () => Mathf.RoundToInt(PermanentUpgrades.BaseMaxHp + PermanentUpgrades.BonusMaxHp).ToString(),
+            () => $"×{PermanentUpgrades.AttackMultiplier:F2}",
+            () => $"×{PermanentUpgrades.ReactionMultiplier:F2}",
+            () => $"×{PermanentUpgrades.GaugeMultiplier:F2}",
+            () => $"×{PermanentUpgrades.SpeedMultiplier:F2}",
+        };
+        for (int i = 0; i < 5; i++)
+        {
+            int capIdx = i;
+            float sx = -302f + i * 116f;
+            var box = Rect(prepRoot, "Stat " + statLabels[capIdx], sx, -214f, 108f, 76f);
+            Slant(box, "Bg", 0f, 0f, 108f, 76f, -6f, -6f, new Color(.04f, .06f, .10f, .88f)).raycastTarget = false;
+            Slant(box, "Rim", 0f, 0f, 108f, 76f, -6f, -6f, Hairline, true, 1f).raycastTarget = false;
+            SharpText(box, "Lbl", 0f, 20f, 96f, 18f, 11, LabelBright, () => statLabels[capIdx], TextAnchor.MiddleCenter, FontStyle.Bold);
+            SharpText(box, "Val", 0f, -10f, 98f, 32f, 22, White, () => statValues[capIdx](), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+        }
+
+        // 右隣：魔剣強化ボタン（枠内にスッキリ収めた UP! タグ付き・浮遊丸点なし）
+        var qForge = Rect(prepRoot, "Prep Forge Btn", 294f, -214f, 186f, 76f);
+        var qForgeBg = Slant(qForge, "Bg", 0f, 0f, 186f, 76f, -8f, -8f, new Color(.12f, .14f, .20f, .94f));
+        qForgeBg.raycastTarget = true;
+        Slant(qForge, "Rim", 0f, 0f, 186f, 76f, -8f, -8f, Gold, true, 1.5f).raycastTarget = false;
+        SharpText(qForge, "Main", 0f, 12f, 166f, 26f, 16, Gold, () => L("✦ 魔剣強化", "✦ FORGE +"), TextAnchor.MiddleCenter, FontStyle.Bold);
+        BodyLabel(qForge, "Sub", 0f, -16f, 166f, 22f, 13, Silver,
+            () => L($"コイン {PermanentUpgrades.BankCoins:N0}", $"Coins {PermanentUpgrades.BankCoins:N0}"), TextAnchor.MiddleCenter);
+
+        var upTag = Rect(qForge, "Up Tag", 56f, 26f, 44f, 18f);
+        Slant(upTag, "UpBg", 0f, 0f, 44f, 18f, -4f, -4f, Cyan).raycastTarget = false;
+        SharpText(upTag, "UpTxt", 0f, 0f, 40f, 16f, 10, Ink, () => "UP!", TextAnchor.MiddleCenter, FontStyle.Bold);
+        prepForgeUpBadge = upTag.gameObject;
+
+        prepForgeButton = qForge.gameObject.AddComponent<Button>();
+        prepForgeButton.targetGraphic = qForgeBg;
+        prepForgeButton.transition = Selectable.Transition.None;
+        var qMotion = qForge.gameObject.AddComponent<MenuButtonMotion>();
+        qMotion.targetGraphic = qForgeBg;
+        qMotion.normal = new Color(.12f, .14f, .20f, .94f);
+        qMotion.highlighted = new Color(.22f, .20f, .14f, .98f);
+        qMotion.clickSound = UiSfx.Kind.Open;
+        prepForgeButton.onClick.AddListener(OpenForgeShop);
+
+        // ── E. 出撃プライマリCTAボタン（PS5基準：× 決定バッジ＋高コントラストネイビーサブ表記）
+        var depRt = Rect(prepRoot, "Prep Deploy Button", 6f, -338f, 760f, 84f);
+        var depBg = Slant(depRt, "Bg", 0f, 0f, 760f, 84f, -16f, -16f, Cyan);
+        depBg.useHorizontalGradient = true;
+        depBg.rightColor = Gold;
+        depBg.raycastTarget = true;
+        UiShine.Attach(depRt, new Color(1f, 1f, 1f, .40f), 3.0f);
+
+        BuildMiniPsBadge(depRt, -318f, 0f, 34f, "×", PsCross);
+        SharpText(depRt, "Deploy Main", -64f, 10f, 440f, 38f, 31, Ink,
+            () => L("DEPLOY  /  出撃する", "DEPLOY TO BATTLE"), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+        BodyLabel(depRt, "Deploy Sub", -64f, -22f, 480f, 22f, 14, new Color(.05f, .09f, .14f, .98f),
+            () => $"{StageTitle(stage)}   /   {(mode == BattleMode.Endless ? "ENDLESS" : "STANDARD")}   /   {ElementShort(first)} × {ElementShort(second)}",
+            TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        SharpText(depRt, "Deploy Arrow", 324f, 0f, 44f, 42f, 28, Ink, () => "▶", TextAnchor.MiddleCenter, FontStyle.Bold);
+
+        deployButton = depRt.gameObject.AddComponent<Button>();
+        deployButton.targetGraphic = depBg;
+        deployButton.transition = Selectable.Transition.None;
+        var dMotion = depRt.gameObject.AddComponent<MenuButtonMotion>();
+        dMotion.targetGraphic = depBg;
+        dMotion.normal = Cyan;
+        dMotion.highlighted = Color.Lerp(Cyan, Color.white, .22f);
+        dMotion.hoverScale = 1.018f;
+        dMotion.clickSound = UiSfx.Kind.Confirm;
+        deployButton.onClick.AddListener(() =>
+        {
+            if (Time.unscaledTime < inputReadyAt) return;
+            flow.Deploy(stage, first, second, mode);
+        });
+
+        WirePrepNavigation();
+        BuildPrepFocusCursor();
+        prepRoot.gameObject.SetActive(false);
+    }
+
+    void BuildPrepFocusCursor()
+    {
+        // Loadout上の選択中項目を一目で視認できる発光フォーカス枠＋左端▶カーソル
+        prepFocusCursor = Rect(prepRoot, "Prep Focus Cursor", 6f, -338f, 772f, 96f);
+        prepFocusFrame = Slant(prepFocusCursor, "Frame", 0f, 0f, 772f, 96f, -14f, -14f, White, true, 3.8f);
+        prepFocusFrame.raycastTarget = false;
+
+        // 内側の淡いハイライト発光
+        var glow = Slant(prepFocusCursor, "Inner Glow", 0f, 0f, 764f, 88f, -14f, -14f, new Color(.22f, .96f, .92f, .10f));
+        glow.raycastTarget = false;
+
+        prepFocusArrow = Rect(prepFocusCursor, "Arrow", -404f, 0f, 30f, 30f);
+        var arrTxt = SharpText(prepFocusArrow, "Glyph", 0f, 0f, 30f, 30f, 24, Gold, () => "▶", TextAnchor.MiddleCenter, FontStyle.Bold);
+        AddShadow(arrTxt.gameObject);
+    }
+
+    void WirePrepNavigation()
+    {
+        // 2D十字キーグリッド（上から下へ自然な6行構成）
+        prepGrid = new[]
+        {
+            new[] { prepBackButton },
+            new[] { stageButtons[0], stageButtons[1] },
+            new[] { socketButtons[0], socketButtons[1], prepRecButton },
+            new[] { elemButtons[0], elemButtons[1], elemButtons[2], elemButtons[3] },
+            new[] { prepForgeButton },
+            new[] { deployButton },
+        };
+
+        for (int r = 0; r < prepGrid.Length; r++)
+        {
+            for (int c = 0; c < prepGrid[r].Length; c++)
+            {
+                var btn = prepGrid[r][c];
+                if (btn == null) continue;
+                SetNavNone(btn);
+                int row = r, col = c;
+                var trig = btn.gameObject.GetComponent<EventTrigger>() ?? btn.gameObject.AddComponent<EventTrigger>();
+                AddHover(trig, () => SetPrepFocus(row, col, playSfx: false), null);
+            }
+        }
+    }
+
+    void SetPrepFocus(int row, int col, bool playSfx = false, bool snap = false)
+    {
+        if (prepGrid == null || prepGrid.Length == 0) return;
+        prepRow = Mathf.Clamp(row, 0, prepGrid.Length - 1);
+        prepCol = Mathf.Clamp(col, 0, prepGrid[prepRow].Length - 1);
+
+        var btn = prepGrid[prepRow][prepCol];
+        if (btn == null) return;
+        if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != btn.gameObject)
+            btn.Select();
+        if (playSfx) UiSfx.Play(UiSfx.Kind.Move);
+
+        // スロット行へ移動したら編集中スロットも直感的に連動させない（×で決定する明快操作を維持）
+        if (prepFocusCursor != null)
+        {
+            var targetRt = (RectTransform)btn.transform;
+            Vector2 pos = targetRt.anchoredPosition;
+            Vector2 size = targetRt.sizeDelta + new Vector2(14f, 14f);
+            prepFocusCursor.SetAsLastSibling();
+            if (snap)
+            {
+                prepFocusCursor.DOKill();
+                prepFocusCursor.anchoredPosition = pos;
+                prepFocusCursor.sizeDelta = size;
+            }
+            else
+            {
+                prepFocusCursor.DOKill();
+                prepFocusCursor.DOAnchorPos(pos, .13f).SetEase(DgEase.OutCubic).SetUpdate(true);
+                prepFocusCursor.DOSizeDelta(size, .13f).SetEase(DgEase.OutCubic).SetUpdate(true);
+            }
+            if (prepFocusFrame != null)
+            {
+                prepFocusFrame.rectTransform.sizeDelta = size;
+                prepFocusFrame.SetVerticesDirty();
+            }
+            var innerGlow = prepFocusCursor.Find("Inner Glow") as RectTransform;
+            if (innerGlow != null) innerGlow.sizeDelta = size - new Vector2(8f, 8f);
+            if (prepFocusArrow != null)
+                prepFocusArrow.anchoredPosition = new Vector2(-size.x * .5f - 18f, 0f);
+        }
+    }
+
+    static void SetNavNone(Selectable s)
+    {
+        if (s == null) return;
+        s.navigation = new Navigation { mode = Navigation.Mode.None };
+    }
+
+    void BuildStageChip(int idx, float x, float y, float w, float h, string eng, string sub, Sprite thumb)
+    {
+        BattleStage opt = (BattleStage)idx;
+        var rt = Rect(prepRoot, "Stage " + opt, x, y, w, h);
+
+        var maskGo = new GameObject("Mask", typeof(RectTransform), typeof(SlantedPanelGraphic), typeof(Mask));
+        var maskRt = maskGo.GetComponent<RectTransform>();
+        maskRt.SetParent(rt, false);
+        maskRt.sizeDelta = new Vector2(w, h);
+        var bg = maskGo.GetComponent<SlantedPanelGraphic>();
+        bg.leftSkew = -10f; bg.rightSkew = -10f; bg.color = GlassCard; bg.raycastTarget = true;
+        maskGo.GetComponent<Mask>().showMaskGraphic = true;
+        stageBgs[idx] = bg;
+
+        if (thumb != null)
+        {
+            var photo = new GameObject("Photo", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            photo.rectTransform.SetParent(maskRt, false);
+            photo.rectTransform.anchoredPosition = new Vector2(46f, 0f);
+            photo.rectTransform.sizeDelta = new Vector2(w + 24f, h + 16f);
+            photo.sprite = thumb;
+            photo.color = new Color(1f, 1f, 1f, .46f);
+            photo.raycastTarget = false;
+        }
+
+        // 左96%濃色→右32%のシームレスグラデーションで文字コントラストを100%確保
+        var shade = Slant(maskRt, "Shade", 0f, 0f, w, h, 0f, 0f, new Color(.04f, .06f, .10f, .96f));
+        shade.useHorizontalGradient = true;
+        shade.rightColor = new Color(.04f, .06f, .10f, .28f);
+        shade.raycastTarget = false;
+
+        var rim = Slant(rt, "Rim", 0f, 0f, w, h, -10f, -10f, Hairline, true, 1.6f);
+        rim.raycastTarget = false;
+        stageRims[idx] = rim;
+
+        var tMain = SharpText(rt, "Title", -44f, 14f, 256f, 26f, 16, White, () => eng, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+        AddShadow(tMain.gameObject);
+        BodyLabel(rt, "Sub", -44f, -14f, 256f, 22f, 13, Silver, () => sub, TextAnchor.MiddleLeft);
+
+        var btn = rt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = bg;
+        btn.transition = Selectable.Transition.None;
+        stageButtons[idx] = btn;
+        btn.onClick.AddListener(() =>
+        {
+            stage = opt;
+            UiSfx.Play(UiSfx.Kind.Tab);
             TitleShowcaseStage.Instance?.SetStageAtmosphere(stage);
             Refresh();
         });
-        return button;
     }
 
-    void BuildCenterCaption()
+    void BuildPrepSocket(int slotIndex, float x, float y, float w, float h)
     {
-        // 中央はキャラクターの全身シルエットと背景の空・遺構を遮らない余白として開放する
-    }
+        var rt = Rect(prepRoot, "Prep Socket " + slotIndex, x, y, w, h);
+        var bg = Slant(rt, "Bg", 0f, 0f, w, h, -10f, -10f, GlassCard);
+        bg.raycastTarget = true;
 
-    void BuildRightLoadoutColumn()
-    {
-        Pip(transform, "Build Pip", 224f, 404f, 12f, Gold);
-        DisplayLabel(transform, "Build Heading", 498f, 404f, 520f, 38f, 26, Ivory,
-            () => L("魔剣の紋章ビルド", "BLADE CREST LOADOUT"));
-        BodyLabel(transform, "Build Subtitle", 488f, 372f, 544f, 24f, 15, Silver,
-            () => L("装着枠を選び、4属性から魔剣に宿す（同属性の2枠装備も可）",
-                    "Choose a crest socket, then imbue from 4 elements (duplicates allowed)"));
-
-        // 二つの紋章ソケットを繋ぐ魔剣の金装飾ブリッジ
-        Box(transform, "Sword Spine Bridge", 488f, 298f, 120f, 3f, Gold);
-        Pip(transform, "Bridge Gem", 488f, 298f, 14f, GoldBright);
-
-        for (int s = 0; s < 2; s++)
-        {
-            int slotIndex = s;
-            float sx = s == 0 ? 344f : 632f;
-            socketButtons[s] = BuildWeaponSocket(slotIndex, sx, 298f, 252f, 112f);
-        }
-
-        // 4属性パレット（炎・氷・雷・風：それぞれ固有の色とシンボル形状）
-        for (int i = 0; i < 4; i++)
-        {
-            Element elem = (Element)i;
-            float ex = 279f + i * 139.3f; // 279, 418.3, 557.6, 697
-            elementButtons[i] = BuildElementGemButton(elem, i, ex, 180f, 128f, 84f);
-        }
-
-        // 反応プレビュー見出し（左右のラベル矩形が重ならないよう余白を確保）
-        Box(transform, "Reaction Top Rule", 488f, 122f, 544f, 1.5f, GoldDim);
-        DisplayLabel(transform, "Reaction Heading", 340f, 102f, 248f, 28f, 20, GoldBright,
-            () => L("発動できる属性反応", "ELEMENTAL REACTIONS"));
-        BodyLabel(transform, "Reaction Rule Hint", 622f, 102f, 276f, 26f, 14, Celadon,
-            () => L("4秒以内に2撃・当てる順で変化", "2 hits within 4s · Order matters"),
-            TextAnchor.MiddleRight);
-
-        // 4枚の反応プレビューカード（異属性時は上2枚が順撃/逆撃、下2枚が同属性連撃）
-        float[] cardY = { 46f, -34f, -114f, -184f };
-        float[] cardH = { 72f, 72f, 62f, 62f };
-        for (int i = 0; i < 4; i++)
-            BuildReactionCard(i, 488f, cardY[i], 544f, cardH[i]);
-
-        // 同属性2枠装備時の「反応の直接追加ダメージ＋35%」特化カード
-        BuildFocusBonusCard(488f, -60f, 544f, 106f);
-    }
-
-    Button BuildWeaponSocket(int slotIndex, float x, float y, float w, float h)
-    {
-        var root = Rect(transform, "Crest Socket " + (slotIndex + 1), x, y, w, h);
-        var face = ChamferFill(root, "Socket Face", 0f, 0f, w, h, 14f, SlateDark);
-        face.raycastTarget = true;
-
-        // 左側：二重紋章メダリオンと属性シンボル
-        var outerSeal = new GameObject("Medallion Seal", typeof(RectTransform), typeof(ElementCrestGraphic)).GetComponent<ElementCrestGraphic>();
-        outerSeal.rectTransform.SetParent(root, false);
-        outerSeal.rectTransform.anchoredPosition = new Vector2(-72f, -2f);
-        outerSeal.rectTransform.sizeDelta = new Vector2(82f, 82f);
-        outerSeal.shape = ElementCrestGraphic.ShapeKind.MedallionSeal;
-        outerSeal.stroke = 1.6f;
-        outerSeal.color = GoldDim;
-        outerSeal.raycastTarget = false;
-
-        var ring = new GameObject("Socket Ring", typeof(RectTransform), typeof(BattleRingGraphic)).GetComponent<BattleRingGraphic>();
-        ring.rectTransform.SetParent(root, false);
-        ring.rectTransform.anchoredPosition = new Vector2(-72f, -2f);
-        ring.rectTransform.sizeDelta = new Vector2(68f, 68f);
-        ring.thickness = .09f;
-        ring.raycastTarget = false;
+        var ring = Rect(rt, "Ring", -124f, 0f, 62f, 62f).gameObject.AddComponent<BattleRingGraphic>();
+        ring.thickness = .09f; ring.raycastTarget = false;
         socketRings[slotIndex] = ring;
+        socketCrests[slotIndex] = CrestIcon(rt, "Crest", -124f, 0f, 36f, Element.Fire);
 
-        socketCrests[slotIndex] = CrestIcon(root, "Equipped Crest", -72f, -2f, 42f, Element.Fire);
-
-        // 右側：選択中バッジ＋属性名＋キー表記
-        var badge = Box(root, "Active Slot Pill", 38f, 31f, 134f, 24f, Gold);
-        socketActiveBadges[slotIndex] = badge;
-        BodyLabel(root, "Slot State Label", 38f, 31f, 128f, 22f, 14, Obsidian,
-            () => activeSlot == slotIndex
-                ? L("▼ 変更中の枠", "▼ EDITING")
-                : (slotIndex == 0 ? L("第1紋章枠", "CREST 1") : L("第2紋章枠", "CREST 2")),
-            TextAnchor.MiddleCenter);
-
-        // バッジ非選択時の文字色を切り替えられるよう参照更新
-        var stateText = root.Find("Slot State Label").GetComponent<Text>();
-        refreshCallbacks.Add(() => stateText.color = activeSlot == slotIndex ? Obsidian : Silver);
-
-        DisplayLabel(root, "Equipped Element Name", 40f, -2f, 136f, 34f, 25, Ivory,
-            () => ElementName(slotIndex == 0 ? first : second));
-        BodyLabel(root, "Combat Key Label", 40f, -33f, 136f, 22f, 14, Muted,
-            () => slotIndex == 0 ? L("属性切替：L1（Q）", "Switch: L1 (Q)") : L("属性切替：R1（E）", "Switch: R1 (E)"));
-
-        socketFrames[slotIndex] = ChamferOutline(root, "Socket Outline", 0f, 0f, w, h, 14f, 2.6f, Gold);
-        var focus = BuildFocusBrackets(root, w + 8f, h + 8f);
-
-        var button = root.gameObject.AddComponent<Button>();
-        button.targetGraphic = face;
-        button.transition = Selectable.Transition.None;
-        var motion = root.gameObject.AddComponent<MenuButtonMotion>();
-        motion.targetGraphic = face;
-        motion.normal = SlateDark;
-        motion.highlighted = new Color(.11f, .17f, .26f, .96f);
-        motion.focusFrame = focus;
-        motion.clickSound = UiSfx.Kind.Tab;
-        motion.onSelected = () =>
-        {
-            if (activeSlot != slotIndex)
+        // 常に SLOT 1 [L1] / SLOT 2 [R1] を明示し、編集中は「● 編集中」を併記
+        socketBadges[slotIndex] = Box(rt, "Badge", 14f, 24f, 184f, 22f, Cyan);
+        var st = BodyLabel(rt, "Slot State", 14f, 24f, 178f, 20f, 12, Ink,
+            () =>
             {
-                activeSlot = slotIndex;
-                Refresh();
-            }
-        };
-        button.onClick.AddListener(() =>
-        {
-            activeSlot = slotIndex;
-            Refresh();
-            // キーボード・パッド決定時はそのまま属性パレットへフォーカスを送ると素早く組める
-            Element current = slotIndex == 0 ? first : second;
-            if (Pointer.current == null || !Pointer.current.press.wasReleasedThisFrame)
-                elementButtons[(int)current].Select();
-        });
-        return button;
+                string id = slotIndex == 0 ? "SLOT 1 [L1]" : "SLOT 2 [R1]";
+                return activeSlot == slotIndex ? id + L("  ● 編集中", "  ● EDIT") : id;
+            }, TextAnchor.MiddleCenter);
+        st.fontStyle = FontStyle.Bold;
+        refreshCallbacks.Add(() => st.color = activeSlot == slotIndex ? Ink : Silver);
+
+        // 記号化けのないクリーン表記（日本語大＋英字サブ）
+        BodyLabel(rt, "ElemJa", -14f, -12f, 96f, 34f, 26, White,
+            () => ElementJa(slotIndex == 0 ? first : second), TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        SharpText(rt, "ElemEn", 84f, -12f, 118f, 24f, 14, LabelBright,
+            () => ElementEn(slotIndex == 0 ? first : second), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+
+        var rim = Slant(rt, "Rim", 0f, 0f, w, h, -10f, -10f, Cyan, true, 2f);
+        rim.raycastTarget = false;
+        socketFrames[slotIndex] = rim;
+
+        var btn = rt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = bg;
+        btn.transition = Selectable.Transition.None;
+        socketButtons[slotIndex] = btn;
+        btn.onClick.AddListener(() => { activeSlot = slotIndex; UiSfx.Play(UiSfx.Kind.Tab); Refresh(); });
     }
 
-    Button BuildElementGemButton(Element element, int index, float x, float y, float w, float h)
+    void BuildPrepElementGem(Element elem, int idx, float x, float y, float w, float h)
     {
-        var root = Rect(transform, "Element Option " + element, x, y, w, h);
-        var face = ChamferFill(root, "Gem Face", 0f, 0f, w, h, 10f, SlateSoft);
+        var rt = Rect(prepRoot, "Gem " + elem, x, y, w, h);
+        Color c = ElementUtil.GetColor(elem);
+        var face = Slant(rt, "Face", 0f, 0f, w, h, -8f, -8f, new Color(.05f, .075f, .12f, .90f));
         face.raycastTarget = true;
+        elemFaces[idx] = face;
 
-        Color elemColor = ElementUtil.GetColor(element);
-        elementIcons[index] = CrestIcon(root, "Symbol", -34f, 8f, 34f, element);
-        elementIcons[index].color = elemColor;
+        var rim = Slant(rt, "Rim", 0f, 0f, w, h, -8f, -8f, c, true, 1.8f);
+        rim.raycastTarget = false;
+        elemBorders[idx] = rim;
 
-        DisplayLabel(root, "Name", 18f, 8f, 74f, 34f, 21, Ivory, () => ElementShortName(element), TextAnchor.MiddleCenter);
-
-        var statusText = BodyLabel(root, "Equipped Badge", 0f, -25f, w - 12f, 22f, 13, Silver,
+        CrestIcon(rt, "Icon", -54f, 0f, 32f, elem).color = c;
+        // 2段クリーンレイアウト：上段に日本語属性名（or 英語）、下段に英字＆装備スロット表記（枠内余裕あり！）
+        BodyLabel(rt, "Name", 18f, 11f, 102f, 26f, 19, White,
+            () => UiLanguage.English ? ElementEn(elem) : ElementJa(elem), TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        SharpText(rt, "Sub", 18f, -14f, 106f, 18f, 11, LabelBright,
             () =>
             {
-                bool in1 = first == element;
-                bool in2 = second == element;
-                if (in1 && in2) return L("★ 第1・第2 装備中", "★ SLOT 1 & 2");
-                if (in1) return L("● 第1枠に装備", "● IN SLOT 1");
-                if (in2) return L("● 第2枠に装備", "● IN SLOT 2");
-                return L("装着する", "IMBUE");
-            }, TextAnchor.MiddleCenter);
-        refreshCallbacks.Add(() =>
-        {
-            bool equipped = first == element || second == element;
-            statusText.color = equipped ? Color.Lerp(elemColor, Color.white, .35f) : Muted;
-        });
+                bool s1 = first == elem, s2 = second == elem;
+                if (s1 && s2) return "★ L1 & R1";
+                if (s1) return "● SLOT 1 (L1)";
+                if (s2) return "● SLOT 2 (R1)";
+                return ElementEn(elem);
+            }, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-        elementBorders[index] = ChamferOutline(root, "Gem Outline", 0f, 0f, w, h, 10f, 2.2f, elemColor);
-        var focus = BuildFocusBrackets(root, w + 8f, h + 8f);
-
-        var button = root.gameObject.AddComponent<Button>();
-        button.targetGraphic = face;
-        button.transition = Selectable.Transition.None;
-        var motion = root.gameObject.AddComponent<MenuButtonMotion>();
-        motion.targetGraphic = face;
-        motion.normal = SlateSoft;
-        motion.highlighted = Color.Lerp(SlateSoft, elemColor, .28f);
-        motion.focusFrame = focus;
-        motion.clickSound = UiSfx.Kind.Equip;
-        button.onClick.AddListener(() => EquipElementInActiveSlot(element));
-        return button;
+        var btn = rt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = face;
+        btn.transition = Selectable.Transition.None;
+        elemButtons[idx] = btn;
+        btn.onClick.AddListener(() => EquipElementInActiveSlot(elem));
     }
 
-    void BuildReactionCard(int index, float x, float y, float w, float h)
+    void BuildPrepReactionRow(int idx, float x, float y, float w, float h)
     {
-        bool crossOrder = index < 2;
-        var root = Rect(transform, "Reaction Card " + index, x, y, w, h);
-        reactionCards[index] = root.gameObject;
+        var rt = Rect(prepRoot, "React Row " + idx, x, y, w, h);
+        reactionRows[idx] = rt.gameObject;
+        Slant(rt, "Bg", 0f, 0f, w, h, -8f, -8f, new Color(.04f, .062f, .105f, .88f)).raycastTarget = false;
+        reactAccents[idx] = Box(rt, "Bar", -w * .5f + 10f, 0f, 4f, h - 10f, Gold);
 
-        ChamferFill(root, "Card Backing", 0f, 0f, w, h, 8f,
-            crossOrder ? new Color(.055f, .090f, .145f, .88f) : new Color(.045f, .072f, .118f, .76f));
-        ChamferOutline(root, "Card Rim", 0f, 0f, w, h, 8f, 1.3f,
-            crossOrder ? new Color(.88f, .75f, .44f, .45f) : new Color(.45f, .56f, .64f, .28f));
+        SharpText(rt, "Ord", -326f, 0f, 56f, 22f, 12, Gold,
+            () => idx == 0 ? "1 → 2" : "2 → 1", TextAnchor.MiddleCenter, FontStyle.Bold);
+        reactFromIcons[idx] = CrestIcon(rt, "From", -278f, 0f, 22f, Element.Fire);
+        SharpText(rt, "Arr", -250f, 0f, 20f, 22f, 15, Gold, () => "→", TextAnchor.MiddleCenter, FontStyle.Bold);
+        reactToIcons[idx] = CrestIcon(rt, "To", -222f, 0f, 22f, Element.Wind);
 
-        reactionAccents[index] = Box(root, "Order Accent Bar", -w * .5f + 3f, 0f, 4f, h - 12f, Gold);
-
-        float topY = crossOrder ? 15f : 13f;
-        float botY = crossOrder ? -17f : -14f;
-
-        // 攻撃順タグ（1→2 / 2→1 / 同属性）
-        Box(root, "Order Tag Bg", -222f, topY, 68f, 22f, new Color(.09f, .14f, .22f, .95f));
-        BodyLabel(root, "Order Tag", -222f, topY, 64f, 20f, 13, crossOrder ? GoldBright : Muted,
-            () =>
-            {
-                if (first == second) return L("連撃", "CHAIN");
-                if (index == 0) return L("順 1→2", "1 → 2");
-                if (index == 1) return L("逆 2→1", "2 → 1");
-                return index == 2 ? L("同 1→1", "1 → 1") : L("同 2→2", "2 → 2");
-            }, TextAnchor.MiddleCenter);
-
-        // [アイコン] 属性 → [アイコン] 属性   反応名
-        reactionFromIcons[index] = CrestIcon(root, "From Icon", -166f, topY, crossOrder ? 22f : 19f, Element.Fire);
-        BodyLabel(root, "From Name", -132f, topY, 46f, 26f, crossOrder ? 17 : 15, Ivory,
-            () => { ReactionPair(index, out var from, out _); return ElementShortName(from); }, TextAnchor.MiddleLeft);
-
-        var arrow = new GameObject("Arrow", typeof(RectTransform), typeof(ElementCrestGraphic)).GetComponent<ElementCrestGraphic>();
-        arrow.rectTransform.SetParent(root, false);
-        arrow.rectTransform.anchoredPosition = new Vector2(-94f, topY);
-        arrow.rectTransform.sizeDelta = new Vector2(22f, 13f);
-        arrow.shape = ElementCrestGraphic.ShapeKind.ArrowRight;
-        arrow.color = GoldBright;
-        arrow.raycastTarget = false;
-
-        reactionToIcons[index] = CrestIcon(root, "To Icon", -66f, topY, crossOrder ? 22f : 19f, Element.Wind);
-        BodyLabel(root, "To Name", -32f, topY, 46f, 26f, crossOrder ? 17 : 15, Ivory,
-            () => { ReactionPair(index, out _, out var to); return ElementShortName(to); }, TextAnchor.MiddleLeft);
-
-        DisplayLabel(root, "Reaction Title", 136f, topY, 256f, 30f, crossOrder ? 22 : 19,
-            crossOrder ? GoldBright : Ivory,
-            () => { ReactionPair(index, out var from, out var to); return ElementReactions.Name(from, to); });
-
-        BodyLabel(root, "Reaction Description", 6f, botY, w - 34f, 28f, crossOrder ? 16 : 15, Silver,
-            () => { ReactionPair(index, out var from, out var to); return ElementReactions.Description(from, to); });
+        BodyLabel(rt, "Title", -104f, 0f, 178f, 26f, 18, Gold,
+            () => { ReactionPair(idx, out var f, out var t); return ElementReactions.Name(f, t); }, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        BodyLabel(rt, "Desc", 174f, 0f, 368f, 24f, 14, Silver,
+            () => { ReactionPair(idx, out var f, out var t); return ElementReactions.Description(f, t); }, TextAnchor.MiddleLeft);
     }
 
-    void BuildFocusBonusCard(float x, float y, float w, float h)
-    {
-        var root = Rect(transform, "Focused Build Bonus", x, y, w, h);
-        focusBonusCard = root.gameObject;
-
-        ChamferFill(root, "Focus Bg", 0f, 0f, w, h, 12f, new Color(.07f, .14f, .19f, .92f));
-        focusBonusBorder = ChamferOutline(root, "Focus Rim", 0f, 0f, w, h, 12f, 2.2f, GoldBright);
-
-        var ring = new GameObject("Focus Ring", typeof(RectTransform), typeof(BattleRingGraphic)).GetComponent<BattleRingGraphic>();
-        ring.rectTransform.SetParent(root, false);
-        ring.rectTransform.anchoredPosition = new Vector2(-212f, 0f);
-        ring.rectTransform.sizeDelta = new Vector2(68f, 68f);
-        ring.thickness = .08f;
-        ring.color = GoldDim;
-        ring.raycastTarget = false;
-
-        focusBonusCrest = CrestIcon(root, "Focus Crest", -212f, 0f, 44f, Element.Fire);
-
-        int bonusPct = Mathf.RoundToInt((BattleLoadout.FocusedReactionMultiplier - 1f) * 100f);
-        DisplayLabel(root, "Focus Heading", 32f, 20f, 412f, 32f, 22, GoldBright,
-            () => L("単属性特化ボーナス", "SINGLE-ELEMENT FOCUS"));
-        DisplayLabel(root, "Focus Multiplier", 32f, -16f, 412f, 34f, 21, Celadon,
-            () => L($"反応の直接追加ダメージ＋{bonusPct}%", $"Reaction Direct Bonus Damage +{bonusPct}%"));
-    }
-
-    void BuildBottomActionRow()
-    {
-        // 補助操作（Tier 3）：左下「戻る」
-        ElementCrestGraphic unusedBackBorder;
-        backButton = BuildChamferButton(
-            transform, "Back To Title", -660f, -384f, 192f, 52f, 10f,
-            SlateQuiet, new Color(.13f, .19f, .27f, .92f),
-            new Color(.55f, .64f, .70f, .55f), 1.4f, out unusedBackBorder,
-            () => flow.CloseLobby());
-        backButton.GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Back;
-        BodyLabel(backButton.transform, "Back Label", 0f, 0f, 172f, 42f, 18, Silver,
-            () => L("← 戻る", "← Back"), TextAnchor.MiddleCenter);
-
-        // 恒久強化ショップ：「✦ 魔剣強化」＋ 所持コインバッジ（左下余白に整然と配置）
-        ElementCrestGraphic unusedForgeBorder;
-        forgeButton = BuildChamferButton(
-            transform, "Open Blade Forge", -406f, -384f, 286f, 52f, 10f,
-            new Color(.11f, .15f, .22f, .92f), new Color(.22f, .24f, .18f, .98f),
-            Gold, 1.8f, out unusedForgeBorder,
-            OpenForgeShop);
-        forgeButton.GetComponent<MenuButtonMotion>().clickSound = UiSfx.Kind.Tab;
-        var forgeCoinIcon = Rect(forgeButton.transform, "Forge Coin Icon", 62f, 0f, 20f, 20f).gameObject.AddComponent<ElementCrestGraphic>();
-        forgeCoinIcon.shape = ElementCrestGraphic.ShapeKind.CoinEmblem;
-        forgeCoinIcon.color = GoldBright;
-        forgeCoinIcon.raycastTarget = false;
-        DisplayLabel(forgeButton.transform, "Forge Label", -48f, 0f, 168f, 38f, 18, Ivory,
-            () => L("✦ 魔剣強化", "✦ BLADE FORGE"), TextAnchor.MiddleLeft);
-        DisplayLabel(forgeButton.transform, "Forge Coins", 104f, 0f, 64f, 34f, 17, GoldBright,
-            () => PermanentUpgrades.BankCoins.ToString("N0"), TextAnchor.MiddleRight);
-
-        // 購入可能な恒久強化があるときは右上に「強化可!」バッジを表示
-        var forgeBadge = Rect(forgeButton.transform, "Forge Ready Badge", 112f, 24f, 84f, 22f);
-        ChamferFill(forgeBadge, "Badge Bg", 0f, 0f, 84f, 22f, 5f, Celadon);
-        DisplayLabel(forgeBadge, "Badge Label", 0f, 0f, 78f, 20f, 12, Obsidian,
-            () => L("強化可!", "READY!"), TextAnchor.MiddleCenter);
-        refreshCallbacks.Add(() => forgeBadge.gameObject.SetActive(PermanentUpgrades.HasAnyAffordable()));
-
-        // 主操作（Tier 1）：右下「出撃」大型黄金紋章ボタン
-        ElementCrestGraphic deployOuter;
-        deployButton = BuildChamferButton(
-            transform, "Deploy Sortie", 576f, -376f, 368f, 84f, 16f,
-            Gold, GoldBright,
-            new Color(1f, .96f, .78f, .95f), 2.6f, out deployOuter,
-            () => flow.Deploy(stage, first, second, mode));
-        UiShine.Attach((RectTransform)deployButton.transform, new Color(1f, .99f, .88f, .44f), 3.4f);
-
-        // 出撃ボタン内側の二重飾り枠と回転太陽紋章
-        ChamferOutline(deployButton.transform, "Inner Filigree", 0f, 0f, 354f, 70f, 12f, 1.3f, new Color(.22f, .15f, .04f, .45f));
-        var seal = new GameObject("Sortie Seal", typeof(RectTransform), typeof(ElementCrestGraphic)).GetComponent<ElementCrestGraphic>();
-        seal.rectTransform.SetParent(deployButton.transform, false);
-        seal.rectTransform.anchoredPosition = new Vector2(-132f, 0f);
-        seal.rectTransform.sizeDelta = new Vector2(46f, 46f);
-        seal.shape = ElementCrestGraphic.ShapeKind.MedallionSeal;
-        seal.stroke = 2f;
-        seal.color = Obsidian;
-        seal.raycastTarget = false;
-        deploySeal = seal.rectTransform;
-
-        DisplayLabel(deployButton.transform, "Deploy Main Label", 6f, 8f, 224f, 44f, 34, Obsidian,
-            () => L("出 撃", "DEPLOY"), TextAnchor.MiddleCenter);
-        BodyLabel(deployButton.transform, "Deploy Sub Label", 6f, -22f, 256f, 22f, 14, new Color(.14f, .10f, .04f, .88f),
-            () => StageName(stage) + (mode == BattleMode.Endless ? L(" · ∞エンドレス", " · ∞Endless") : "") + " · " + ElementShortName(first) + "×" + ElementShortName(second),
-            TextAnchor.MiddleCenter);
-        DisplayLabel(deployButton.transform, "Deploy Chevron", 148f, 0f, 32f, 40f, 24, Obsidian,
-            () => "▶", TextAnchor.MiddleCenter);
-    }
-
+    // ─────────────────────────────────────────────────────────────────────────────
+    // 4. 開閉・シームレス画面遷移
+    // ─────────────────────────────────────────────────────────────────────────────
     public void Open()
     {
         stage = BattleLoadout.SelectedStage;
-        mode = BattleLoadout.SelectedMode;
+        mode = BattleLoadout.SelectedMode == BattleMode.Tutorial ? BattleMode.Standard : BattleLoadout.SelectedMode;
         first = BattleLoadout.Primary;
         second = BattleLoadout.Secondary;
         activeSlot = 0;
 
         gameObject.SetActive(true);
+        SyncDesignScale();
         if (lobbyGroup != null)
         {
             lobbyGroup.interactable = true;
             lobbyGroup.blocksRaycasts = true;
+            lobbyGroup.DOKill();
+            lobbyGroup.alpha = 0f;
+            lobbyGroup.DOFade(1f, .22f).SetEase(DgEase.OutCubic).SetUpdate(true);
         }
+
+        CurrentPhase = LobbyPhase.ModeSelect;
+        modeSelectRoot.gameObject.SetActive(true);
+        modeSelectGroup.alpha = 1f;
+        modeSelectRoot.anchoredPosition = new Vector2(488f, -14f);
+        prepRoot.gameObject.SetActive(false);
+        if (bottomLeftTitleBtn != null) bottomLeftTitleBtn.SetActive(true);
+
         TitleShowcaseStage.Instance?.SetLobbyMode(true, stage);
+        TitleShowcaseStage.Instance?.SetPrepMode(false);
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, false);
         Refresh();
-        UiSfx.Suppress(.32f);
-        stageButtons[(int)stage].Select();
-        PlayLobbyStaggerIn();
-        StartCoroutine(FadeInLobby());
-    }
+        inputReadyAt = Time.unscaledTime + .20f;
+        SetFocusedMode(1, selectUi: true); // デフォルトは 02 BATTLE にフォーカス＆EventSystem選択
+        UiSfx.Suppress(.28f);
 
-    void PlayLobbyStaggerIn()
-    {
-        var items = new List<RectTransform>();
-        foreach (var child in UiMotion.Children(transform, true))
+        for (int i = 0; i < 3; i++)
         {
-            if (child.name.IndexOf("Vignette", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            items.Add(child);
+            if (modeCards[i] == null) continue;
+            modeCards[i].DOKill();
+            float targetX = i == focusedModeIdx ? -18f : 0f;
+            modeCards[i].anchoredPosition = new Vector2(96f, modeCards[i].anchoredPosition.y);
+            modeCards[i].DOAnchorPosX(targetX, .28f).SetDelay(.04f + i * .055f).SetEase(DgEase.OutCubic).SetUpdate(true);
         }
-        UiMotion.StaggerIn(items, .02f, .022f, r => UiMotion.SideOffset(r, 56f), .32f, true);
     }
 
-    void AnimateReactionRefresh()
+    void StartTutorialImmediately()
     {
-        var list = new List<RectTransform>();
-        for (int i = 0; i < reactionCards.Length; i++)
-            if (reactionCards[i] != null && reactionCards[i].activeSelf)
-                list.Add((RectTransform)reactionCards[i].transform);
-        if (focusBonusCard != null && focusBonusCard.activeSelf)
-            list.Add((RectTransform)focusBonusCard.transform);
-        UiMotion.StaggerIn(list, 0f, .03f, _ => new Vector2(28f, 0f), .22f, false);
+        flow.Deploy(BattleStage.Meadow, Element.Fire, Element.Wind, BattleMode.Tutorial);
     }
 
-    IEnumerator FadeInLobby()
+    public void EnterPreparation(BattleMode chosenMode)
     {
-        if (lobbyGroup == null) yield break;
-        lobbyGroup.alpha = 0f;
-        for (float t = 0f; t < .18f; t += Time.unscaledDeltaTime)
-        {
-            lobbyGroup.alpha = Mathf.Clamp01(t / .18f);
-            yield return null;
-        }
-        lobbyGroup.alpha = 1f;
+        mode = chosenMode;
+        CurrentPhase = LobbyPhase.Preparation;
+        inputReadyAt = Time.unscaledTime + .20f;
+        if (bottomLeftTitleBtn != null) bottomLeftTitleBtn.SetActive(false);
+        TitleShowcaseStage.Instance?.SetPrepMode(true);
+        TitleShowcaseStage.Instance?.SetStageAtmosphere(stage);
+        Refresh();
+
+        modeSelectGroup.DOKill();
+        modeSelectRoot.DOKill();
+        modeSelectGroup.DOFade(0f, .18f).SetUpdate(true);
+        modeSelectRoot.DOAnchorPosX(568f, .18f).SetEase(DgEase.InCubic).SetUpdate(true)
+            .OnComplete(() => { if (CurrentPhase == LobbyPhase.Preparation) modeSelectRoot.gameObject.SetActive(false); });
+
+        prepRoot.gameObject.SetActive(true);
+        prepGroup.DOKill();
+        prepRoot.DOKill();
+        prepGroup.alpha = 0f;
+        prepRoot.anchoredPosition = new Vector2(548f, -20f);
+        prepGroup.DOFade(1f, .24f).SetDelay(.06f).SetEase(DgEase.OutCubic).SetUpdate(true);
+        prepRoot.DOAnchorPosX(454f, .26f).SetDelay(.06f).SetEase(DgEase.OutCubic).SetUpdate(true);
+
+        // 初期フォーカスは 01 ARENA（またはすぐ出撃したい場合は下へ）— 直感的に操作できるよう最下段 DEPLOY へ発光カーソルをスナップ
+        SetPrepFocus(5, 0, playSfx: false, snap: true);
+    }
+
+    public void ReturnToModeSelect()
+    {
+        if (CurrentPhase == LobbyPhase.ModeSelect) return;
+        CurrentPhase = LobbyPhase.ModeSelect;
+        inputReadyAt = Time.unscaledTime + .18f;
+        UiSfx.Play(UiSfx.Kind.Back);
+        if (bottomLeftTitleBtn != null) bottomLeftTitleBtn.SetActive(true);
+        TitleShowcaseStage.Instance?.SetPrepMode(false);
+        Refresh();
+
+        prepGroup.DOKill();
+        prepRoot.DOKill();
+        prepGroup.DOFade(0f, .16f).SetUpdate(true);
+        prepRoot.DOAnchorPosX(540f, .16f).SetEase(DgEase.InCubic).SetUpdate(true)
+            .OnComplete(() => { if (CurrentPhase == LobbyPhase.ModeSelect) prepRoot.gameObject.SetActive(false); });
+
+        modeSelectRoot.gameObject.SetActive(true);
+        modeSelectGroup.DOKill();
+        modeSelectRoot.DOKill();
+        modeSelectGroup.alpha = 0f;
+        modeSelectRoot.anchoredPosition = new Vector2(560f, -14f);
+        modeSelectGroup.DOFade(1f, .22f).SetDelay(.05f).SetEase(DgEase.OutCubic).SetUpdate(true);
+        modeSelectRoot.DOAnchorPosX(488f, .24f).SetDelay(.05f).SetEase(DgEase.OutCubic).SetUpdate(true);
+        SetFocusedMode(focusedModeIdx, selectUi: true);
     }
 
     void OpenForgeShop()
@@ -630,59 +964,166 @@ public sealed class BattleLobby : MonoBehaviour
             forgeShop = BladeForgeShop.Create(transform, () =>
             {
                 Refresh();
-                if (forgeButton != null) forgeButton.Select();
+                if (CurrentPhase == LobbyPhase.Preparation && deployButton != null) deployButton.Select();
             });
         }
         forgeShop.Open();
-    }
-
-    void Update()
-    {
-        if (SettingsMenu.IsOpen || ShopOpen) return;
-
-        if (deploySeal != null)
-            deploySeal.localEulerAngles = new Vector3(0f, 0f, -Time.unscaledTime * 14f);
-
-        // キーボード Q/E または ゲームパッド L1/R1 でも装着する第1枠・第2枠を即座に切り替え可能にする
-        var kb = Keyboard.current;
-        var pad = Gamepad.current;
-        bool slot1Shortcut = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
-        bool slot2Shortcut = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
-        if (slot1Shortcut && activeSlot != 0)
-        {
-            activeSlot = 0;
-            UiSfx.Play(UiSfx.Kind.Tab);
-            socketButtons[0].GetComponent<MenuButtonMotion>()?.Pop(1f);
-            Refresh();
-        }
-        else if (slot2Shortcut && activeSlot != 1)
-        {
-            activeSlot = 1;
-            UiSfx.Play(UiSfx.Kind.Tab);
-            socketButtons[1].GetComponent<MenuButtonMotion>()?.Pop(1f);
-            Refresh();
-        }
     }
 
     void EquipElementInActiveSlot(Element element)
     {
         if (activeSlot == 0) first = element;
         else second = element;
+        UiSfx.Play(UiSfx.Kind.Equip);
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, true, element);
-        socketButtons[activeSlot].GetComponent<MenuButtonMotion>()?.Pop(1.2f);
         Refresh();
-        AnimateReactionRefresh();
     }
 
     void ApplyRecommended()
     {
         first = BattleLoadout.RecommendedPrimary(stage);
         second = BattleLoadout.RecommendedSecondary(stage);
+        UiSfx.Play(UiSfx.Kind.Equip);
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, true, first);
-        socketButtons[0].GetComponent<MenuButtonMotion>()?.Pop(1.1f);
-        socketButtons[1].GetComponent<MenuButtonMotion>()?.Pop(1.1f);
         Refresh();
-        AnimateReactionRefresh();
+    }
+
+    void Update()
+    {
+        if (SettingsMenu.IsOpen || ShopOpen) return;
+
+        // 選択中フォーカス枠＆▶カーソルのパルス視認演出
+        float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 7.5f);
+        if (modeFocusArrow != null && CurrentPhase == LobbyPhase.ModeSelect)
+            modeFocusArrow.anchoredPosition = new Vector2(-396f + Mathf.Sin(Time.unscaledTime * 8f) * 5f, modeFocusArrow.anchoredPosition.y);
+        if (prepFocusFrame != null && CurrentPhase == LobbyPhase.Preparation)
+        {
+            prepFocusFrame.color = Color.Lerp(Cyan, White, pulse * .75f);
+            prepFocusFrame.SetVerticesDirty();
+            if (prepFocusArrow != null)
+            {
+                float baseX = -prepFocusCursor.sizeDelta.x * .5f - 18f;
+                prepFocusArrow.anchoredPosition = new Vector2(baseX + Mathf.Sin(Time.unscaledTime * 8f) * 5f, 0f);
+            }
+        }
+
+        if (Time.unscaledTime < inputReadyAt) return;
+        var kb = Keyboard.current;
+        var pad = Gamepad.current;
+
+        // 十字ボタン（D-Pad）／左スティック／キーボード矢印・WASD を統一読み取り（単発即応＋長押しリピート）
+        ReadDirectionalInput(kb, pad, out int dx, out int dy);
+
+        // PS5 / InputSystemUIInputModule 標準統一：
+        // 十字キー ↑↓←→ ＝ 選択移動 / ×（buttonSouth）＝ 決定 / ○（buttonEast）＝ 戻る
+        if (CurrentPhase == LobbyPhase.ModeSelect)
+        {
+            if (dy != 0)
+            {
+                UiSfx.Play(UiSfx.Kind.Move);
+                SetFocusedMode((focusedModeIdx - dy + 4) % 4, selectUi: true);
+            }
+
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
+            {
+                if ((pad != null && pad.buttonSouth.wasPressedThisFrame) || (kb != null && kb.enterKey.wasPressedThisFrame))
+                {
+                    SetFocusedMode(focusedModeIdx, selectUi: true);
+                    Button b = focusedModeIdx < 3 ? modeButtons[focusedModeIdx] : modeForgeButton;
+                    b?.onClick.Invoke();
+                    return;
+                }
+            }
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
+            {
+                flow.CloseLobby();
+            }
+            return;
+        }
+
+        if (CurrentPhase == LobbyPhase.Preparation)
+        {
+            if (dy != 0)
+            {
+                int nextRow = (prepRow - dy + prepGrid.Length) % prepGrid.Length;
+                // 列比率を保った自然な上下移動（例：4属性の右側→戦場右やスロット右へ自然に着地）
+                float ratio = prepGrid[prepRow].Length > 1 ? prepCol / (float)(prepGrid[prepRow].Length - 1) : 0f;
+                int nextCol = prepGrid[nextRow].Length > 1
+                    ? Mathf.RoundToInt(ratio * (prepGrid[nextRow].Length - 1)) : 0;
+                SetPrepFocus(nextRow, nextCol, playSfx: true);
+            }
+            else if (dx != 0)
+            {
+                int rowLen = prepGrid[prepRow].Length;
+                if (rowLen > 1)
+                    SetPrepFocus(prepRow, (prepCol + dx + rowLen) % rowLen, playSfx: true);
+            }
+
+            // 未選択時でも × / Enter で現在のフォーカス項目を確実に決定
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
+            {
+                if ((pad != null && pad.buttonSouth.wasPressedThisFrame) || (kb != null && kb.enterKey.wasPressedThisFrame))
+                {
+                    SetPrepFocus(prepRow, prepCol, playSfx: false);
+                    prepGrid[prepRow][prepCol]?.onClick.Invoke();
+                    return;
+                }
+            }
+
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))
+            {
+                ReturnToModeSelect();
+                return;
+            }
+            bool s1 = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
+            bool s2 = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
+            if (s1 && activeSlot != 0) { activeSlot = 0; UiSfx.Play(UiSfx.Kind.Tab); Refresh(); }
+            else if (s2 && activeSlot != 1) { activeSlot = 1; UiSfx.Play(UiSfx.Kind.Tab); Refresh(); }
+        }
+    }
+
+    void ReadDirectionalInput(Keyboard kb, Gamepad pad, out int dx, out int dy)
+    {
+        dx = 0; dy = 0;
+        // 1. 押した瞬間（十字ボタン・矢印キー・WASD）はクールダウン無視で即座に反応
+        if (pad != null)
+        {
+            if (pad.dpad.up.wasPressedThisFrame) dy = 1;
+            else if (pad.dpad.down.wasPressedThisFrame) dy = -1;
+            if (pad.dpad.right.wasPressedThisFrame) dx = 1;
+            else if (pad.dpad.left.wasPressedThisFrame) dx = -1;
+        }
+        if (kb != null)
+        {
+            if (dy == 0)
+            {
+                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) dy = 1;
+                else if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) dy = -1;
+            }
+            if (dx == 0)
+            {
+                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) dx = 1;
+                else if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) dx = -1;
+            }
+        }
+        if (dx != 0 || dy != 0)
+        {
+            navRepeatAt = Time.unscaledTime + .28f;
+            return;
+        }
+
+        // 2. 長押しリピート（十字ボタン長押し / 左スティック倒し続け）
+        if (Time.unscaledTime < navRepeatAt) return;
+        if (pad != null)
+        {
+            Vector2 dpad = pad.dpad.ReadValue();
+            Vector2 stick = pad.leftStick.ReadValue();
+            Vector2 v = dpad.sqrMagnitude > .25f ? dpad : stick;
+            if (Mathf.Abs(v.y) >= Mathf.Abs(v.x) && Mathf.Abs(v.y) > .55f) dy = v.y > 0f ? 1 : -1;
+            else if (Mathf.Abs(v.x) > .55f) dx = v.x > 0f ? 1 : -1;
+        }
+        if (dx != 0 || dy != 0)
+            navRepeatAt = Time.unscaledTime + .17f;
     }
 
     void OnEnable() => UiLanguage.Changed += Refresh;
@@ -690,358 +1131,238 @@ public sealed class BattleLobby : MonoBehaviour
 
     void Refresh()
     {
-        // 戦場カードの選択状態更新
+        if (topProfileCrest != null) topProfileCrest.SetElement(first, ElementUtil.GetColor(first));
+
+        bool affordable = PermanentUpgrades.HasAnyAffordable();
+        if (modeForgeReadyTag != null) modeForgeReadyTag.SetActive(affordable);
+        if (prepForgeUpBadge != null) prepForgeUpBadge.SetActive(affordable);
+
         for (int i = 0; i < 2; i++)
         {
-            bool selected = i == (int)stage;
-            stageBorders[i].color = selected ? GoldBright : new Color(.45f, .54f, .62f, .38f);
-            stageBorders[i].stroke = selected ? 2.8f : 1.4f;
-            stageBorders[i].SetVerticesDirty();
-            stageSelectedMarkers[i].SetActive(selected);
-            if (stagePhotos[i] != null && stagePhotos[i].sprite != null)
-                stagePhotos[i].color = selected ? Color.white : new Color(.64f, .68f, .74f, 1f);
+            bool sel = i == (int)stage;
+            if (stageBgs[i] != null) stageBgs[i].color = sel ? new Color(.08f, .16f, .24f, .96f) : GlassCard;
+            if (stageRims[i] != null)
+            {
+                stageRims[i].color = sel ? Cyan : Hairline;
+                stageRims[i].stroke = sel ? 2.4f : 1.2f;
+                stageRims[i].SetVerticesDirty();
+            }
         }
 
-        // 出撃モード（通常戦 / エンドレス）の選択状態更新
-        for (int m = 0; m < 2; m++)
-        {
-            bool selected = m == (int)mode;
-            Color accent = m == 1 ? Celadon : GoldBright;
-            var motion = modeButtons[m].GetComponent<MenuButtonMotion>();
-            motion.normal = selected ? Color.Lerp(SlateSoft, accent, .26f) : SlateSoft;
-            motion.highlighted = Color.Lerp(motion.normal, Color.white, .20f);
-            modeBorders[m].color = selected ? accent : new Color(.45f, .54f, .62f, .38f);
-            modeBorders[m].stroke = selected ? 2.6f : 1.3f;
-            modeBorders[m].SetVerticesDirty();
-        }
-
-        // 推奨属性アイコン更新
-        Element r1 = BattleLoadout.RecommendedPrimary(stage);
-        Element r2 = BattleLoadout.RecommendedSecondary(stage);
-        recStageIcon1.SetElement(r1, ElementUtil.GetColor(r1));
-        recStageIcon2.SetElement(r2, ElementUtil.GetColor(r2));
-        bool recMatched = first == r1 && second == r2;
-        if (recommendedBorder != null)
-        {
-            recommendedBorder.color = recMatched ? GoldBright : Celadon;
-            recommendedBorder.SetVerticesDirty();
-        }
-
-        // 2つの武器紋章ソケット更新（選択中の枠＝金枠＋バッジ、装備属性＝紋章色）
         for (int s = 0; s < 2; s++)
         {
             Element eq = s == 0 ? first : second;
-            Color eqCol = ElementUtil.GetColor(eq);
-            bool editing = activeSlot == s;
-
-            socketCrests[s].SetElement(eq, eqCol);
-            socketRings[s].color = editing ? Color.Lerp(eqCol, GoldBright, .35f) : new Color(eqCol.r, eqCol.g, eqCol.b, .72f);
-            socketRings[s].SetVerticesDirty();
-
-            socketFrames[s].color = editing ? GoldBright : new Color(eqCol.r, eqCol.g, eqCol.b, .48f);
-            socketFrames[s].stroke = editing ? 2.8f : 1.5f;
-            socketFrames[s].SetVerticesDirty();
-
-            socketActiveBadges[s].color = editing ? GoldBright : new Color(.12f, .18f, .26f, .92f);
+            Color col = ElementUtil.GetColor(eq);
+            bool edit = activeSlot == s;
+            if (socketCrests[s] != null) socketCrests[s].SetElement(eq, col);
+            if (socketRings[s] != null) { socketRings[s].color = edit ? Cyan : new Color(col.r, col.g, col.b, .72f); socketRings[s].SetVerticesDirty(); }
+            if (socketFrames[s] != null) { socketFrames[s].color = edit ? Cyan : new Color(col.r, col.g, col.b, .42f); socketFrames[s].stroke = edit ? 2.4f : 1.3f; socketFrames[s].SetVerticesDirty(); }
+            if (socketBadges[s] != null) socketBadges[s].color = edit ? Cyan : new Color(.12f, .17f, .25f, .92f);
         }
 
-        // 4属性パレット更新（選択中枠に装備中＝鮮やかな属性枠、もう片方に装備中＝控えめな属性枠）
-        Element activeEquipped = activeSlot == 0 ? first : second;
+        Element activeEq = activeSlot == 0 ? first : second;
         for (int i = 0; i < 4; i++)
         {
             Element el = (Element)i;
             Color col = ElementUtil.GetColor(el);
-            bool inActive = activeEquipped == el;
+            bool inActive = activeEq == el;
             bool inOther = (activeSlot == 0 ? second : first) == el;
-
-            var motion = elementButtons[i].GetComponent<MenuButtonMotion>();
-            motion.normal = inActive ? Color.Lerp(SlateSoft, col, .30f) :
-                            inOther ? Color.Lerp(SlateSoft, col, .14f) : SlateSoft;
-            motion.highlighted = Color.Lerp(motion.normal, Color.white, .22f);
-
-            elementBorders[i].color = inActive ? Color.Lerp(col, Color.white, .25f) :
-                                      inOther ? new Color(col.r, col.g, col.b, .65f) :
-                                      new Color(.42f, .52f, .60f, .35f);
-            elementBorders[i].stroke = inActive ? 2.6f : (inOther ? 1.8f : 1.2f);
-            elementBorders[i].SetVerticesDirty();
-        }
-
-        // 反応プレビュー更新
-        bool sameElement = first == second;
-        for (int i = 0; i < 4; i++)
-        {
-            bool visible = i == 0 || !sameElement;
-            reactionCards[i].SetActive(visible);
-            if (visible)
+            if (elemFaces[i] != null)
+                elemFaces[i].color = inActive ? Color.Lerp(GlassCard, col, .30f) : inOther ? Color.Lerp(GlassCard, col, .14f) : new Color(.05f, .075f, .12f, .88f);
+            if (elemBorders[i] != null)
             {
-                ReactionPair(i, out var from, out var to);
-                Color cFrom = ElementUtil.GetColor(from);
-                Color cTo = ElementUtil.GetColor(to);
-                reactionFromIcons[i].SetElement(from, cFrom);
-                reactionToIcons[i].SetElement(to, cTo);
-                reactionAccents[i].color = Color.Lerp(cFrom, cTo, .5f);
+                elemBorders[i].color = inActive ? Color.Lerp(col, White, .32f) : inOther ? new Color(col.r, col.g, col.b, .65f) : Hairline;
+                elemBorders[i].stroke = inActive ? 2.5f : (inOther ? 1.6f : 1.1f);
+                elemBorders[i].SetVerticesDirty();
             }
         }
-        focusBonusCard.SetActive(sameElement);
-        if (sameElement)
-        {
-            Color fc = ElementUtil.GetColor(first);
-            focusBonusCrest.SetElement(first, fc);
-            focusBonusBorder.color = Color.Lerp(fc, GoldBright, .45f);
-            focusBonusBorder.SetVerticesDirty();
-        }
 
-        // キーボード・ゲームパッドの明示的ナビゲーションを最新状態に合わせて更新
-        WireExplicitNavigation();
+        bool same = first == second;
+        for (int r = 0; r < 2; r++)
+        {
+            if (reactionRows[r] != null) reactionRows[r].SetActive(!same);
+            if (!same)
+            {
+                ReactionPair(r, out var f, out var t);
+                Color cf = ElementUtil.GetColor(f), ct = ElementUtil.GetColor(t);
+                if (reactFromIcons[r] != null) reactFromIcons[r].SetElement(f, cf);
+                if (reactToIcons[r] != null) reactToIcons[r].SetElement(t, ct);
+                if (reactAccents[r] != null) reactAccents[r].color = Color.Lerp(cf, ct, .5f);
+            }
+        }
+        if (focusBonusRow != null) focusBonusRow.SetActive(same);
+        if (same && focusCrest != null) focusCrest.SetElement(first, ElementUtil.GetColor(first));
 
         foreach (var cb in refreshCallbacks) cb();
     }
 
-    void WireExplicitNavigation()
+    // ─────────────────────────────────────────────────────────────────────────────
+    // ヘルパー
+    // ─────────────────────────────────────────────────────────────────────────────
+    int TotalUpgradeLevels()
     {
-        Element activeEq = activeSlot == 0 ? first : second;
-        Button currentStageBtn = stageButtons[(int)stage];
-        Button currentSocketBtn = socketButtons[activeSlot];
-        Button activeElemBtn = elementButtons[(int)activeEq];
-
-        SetNav(stageButtons[0], up: backButton, down: stageButtons[1], left: null, right: socketButtons[0]);
-        SetNav(stageButtons[1], up: stageButtons[0], down: recommendedButton, left: null, right: socketButtons[0]);
-        SetNav(recommendedButton, up: stageButtons[1], down: modeButtons[(int)mode], left: null, right: elementButtons[0]);
-        SetNav(modeButtons[0], up: recommendedButton, down: backButton, left: null, right: modeButtons[1]);
-        SetNav(modeButtons[1], up: recommendedButton, down: forgeButton, left: modeButtons[0], right: elementButtons[0]);
-        SetNav(backButton, up: modeButtons[0], down: stageButtons[0], left: deployButton, right: forgeButton);
-        SetNav(forgeButton, up: modeButtons[1], down: stageButtons[0], left: backButton, right: deployButton);
-
-        SetNav(socketButtons[0], up: deployButton, down: elementButtons[(int)first], left: currentStageBtn, right: socketButtons[1]);
-        SetNav(socketButtons[1], up: deployButton, down: elementButtons[(int)second], left: socketButtons[0], right: null);
-
-        for (int i = 0; i < 4; i++)
-        {
-            Button left = i == 0 ? recommendedButton : elementButtons[i - 1];
-            Button right = i < 3 ? elementButtons[i + 1] : null;
-            SetNav(elementButtons[i], up: currentSocketBtn, down: deployButton, left: left, right: right);
-        }
-
-        SetNav(deployButton, up: activeElemBtn, down: socketButtons[0], left: forgeButton, right: null);
+        int total = 0;
+        for (int i = 0; i < 5; i++) total += PermanentUpgrades.GetLevel((PermanentUpgrades.Stat)i);
+        return total;
     }
 
-    static void SetNav(Selectable target, Selectable up, Selectable down, Selectable left, Selectable right)
+    void ReactionPair(int idx, out Element from, out Element to)
     {
-        if (target == null) return;
-        target.navigation = new Navigation
-        {
-            mode = Navigation.Mode.Explicit,
-            selectOnUp = up,
-            selectOnDown = down,
-            selectOnLeft = left,
-            selectOnRight = right
-        };
+        if (idx == 0) { from = first; to = second; }
+        else { from = second; to = first; }
     }
 
-    static string L(string japanese, string english) => UiLanguage.Pick(japanese, english);
-
-    static string StageName(BattleStage option) => option == BattleStage.Storm
-        ? L("雷嵐の城塞", "Storm Court")
-        : L("草原遺構", "Meadow Ruins");
-
-    static string ElementName(Element element) => UiLanguage.Translate(ElementUtil.GetLabel(element));
-
-    static string ElementShortName(Element element)
-    {
-        if (!UiLanguage.English) return ElementName(element);
-        switch (element)
-        {
-            case Element.Fire: return "Fire";
-            case Element.Ice: return "Ice";
-            case Element.Lightning: return "Thunder";
-            default: return "Wind";
-        }
-    }
-
-    void ReactionPair(int index, out Element from, out Element to)
-    {
-        switch (index)
-        {
-            case 0: from = first; to = second; break;
-            case 1: from = second; to = first; break;
-            case 2: from = first; to = first; break;
-            default: from = second; to = second; break;
-        }
-    }
-
-    string StageDetails()
-    {
-        if (mode == BattleMode.Endless)
-            return L("∞ エンドレス：プレイヤーの周囲360°から敵が途切れず出現。\n撃破を重ねるほど結界兵や乱入ボスが増え、限界に挑める。",
-                     "∞ ENDLESS: Enemies ambush continuously from 360° around you.\nHigher phases unleash warded elites and invading bosses.");
-        return stage == BattleStage.Storm
-            ? L("左右の通路から高速兵が挟撃。\n後半は結界を2回破る強敵が出現。氷牢と霜伝いが有効。",
-                "Fast troops flank both narrow lanes.\nLate waves spawn elites whose wards require 2 reactions to break.")
-            : L("Wave 1は通常兵で連撃と属性反応を体験。\nWave 2から出現する結界兵を強攻撃2回の反応で砕こう。",
-                "Wave 1 features unwarded foes to master combos & reactions.\nFrom Wave 2, shatter warded enemies with 2 Strong hits.");
-    }
+    static string L(string ja, string en) => UiLanguage.Pick(ja, en);
+    static string StageTitle(BattleStage s) => s == BattleStage.Storm ? L("雷嵐の城塞", "STORM CITADEL") : L("草原の聖域", "MEADOW SANCTUARY");
+    static string ElementJa(Element e) => e switch { Element.Fire => "炎", Element.Ice => "氷", Element.Lightning => "雷", _ => "風" };
+    static string ElementEn(Element e) => e switch { Element.Fire => "FIRE", Element.Ice => "ICE", Element.Lightning => "THUNDER", _ => "WIND" };
+    static string ElementShort(Element e) => UiLanguage.English ? ElementEn(e) : ElementJa(e);
 
     static Sprite LoadStageSprite(string resourcePath)
     {
-        Sprite s = Resources.Load<Sprite>(resourcePath);
-        if (s != null) return s;
-        Texture2D tex = Resources.Load<Texture2D>(resourcePath);
-        if (tex != null)
-            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100f);
-        return null;
+        var tex = Resources.Load<Texture2D>(resourcePath);
+        if (tex == null) return null;
+        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, .5f), 100f);
     }
 
-    // UI生成ヘルパー群
     static RectTransform Rect(Transform parent, string name, float x, float y, float w, float h)
     {
-        var r = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        r.SetParent(parent, false);
-        r.sizeDelta = new Vector2(w, h);
-        r.anchoredPosition = new Vector2(x, y);
-        return r;
+        var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchoredPosition = new Vector2(x, y);
+        rt.sizeDelta = new Vector2(w, h);
+        return rt;
     }
 
-    static Image Box(Transform parent, string name, float x, float y, float w, float h, Color tint)
+    static Image Box(Transform parent, string name, float x, float y, float w, float h, Color c)
     {
-        var img = Rect(parent, name, x, y, w, h).gameObject.AddComponent<Image>();
-        img.color = tint;
+        var img = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        img.rectTransform.SetParent(parent, false);
+        img.rectTransform.anchoredPosition = new Vector2(x, y);
+        img.rectTransform.sizeDelta = new Vector2(w, h);
+        img.color = c;
         img.raycastTarget = false;
         return img;
     }
 
-    void EdgeVignette(string name, float x, float width, bool fadeLeftToRight, Color tint)
+    static SlantedPanelGraphic Slant(Transform parent, string name, float x, float y, float w, float h, float lSkew, float rSkew, Color c, bool outline = false, float stroke = 1.6f)
     {
-        var g = Rect(transform, name, x, 0f, width, 960f).gameObject.AddComponent<ElementCrestGraphic>();
-        g.shape = fadeLeftToRight
-            ? ElementCrestGraphic.ShapeKind.HorizontalGradientLeft
-            : ElementCrestGraphic.ShapeKind.HorizontalGradientRight;
-        g.color = tint;
-        g.raycastTarget = false;
-    }
-
-    static ElementCrestGraphic ChamferFill(Transform parent, string name, float x, float y, float w, float h, float cut, Color tint)
-    {
-        var g = Rect(parent, name, x, y, w, h).gameObject.AddComponent<ElementCrestGraphic>();
-        g.shape = ElementCrestGraphic.ShapeKind.ChamferBox;
-        g.cut = cut;
-        g.color = tint;
-        g.raycastTarget = false;
-        return g;
-    }
-
-    static ElementCrestGraphic ChamferOutline(Transform parent, string name, float x, float y, float w, float h, float cut, float stroke, Color tint)
-    {
-        var g = Rect(parent, name, x, y, w, h).gameObject.AddComponent<ElementCrestGraphic>();
-        g.shape = ElementCrestGraphic.ShapeKind.ChamferOutline;
-        g.cut = cut;
-        g.stroke = stroke;
-        g.color = tint;
-        g.raycastTarget = false;
-        return g;
-    }
-
-    static ElementCrestGraphic Pip(Transform parent, string name, float x, float y, float size, Color tint)
-    {
-        var g = Rect(parent, name, x, y, size, size).gameObject.AddComponent<ElementCrestGraphic>();
-        g.shape = ElementCrestGraphic.ShapeKind.DiamondPip;
-        g.color = tint;
-        g.raycastTarget = false;
+        var g = new GameObject(name, typeof(RectTransform), typeof(SlantedPanelGraphic)).GetComponent<SlantedPanelGraphic>();
+        g.rectTransform.SetParent(parent, false);
+        g.rectTransform.anchoredPosition = new Vector2(x, y);
+        g.rectTransform.sizeDelta = new Vector2(w, h);
+        g.leftSkew = lSkew; g.rightSkew = rSkew;
+        g.color = c; g.outlineOnly = outline; g.stroke = stroke;
         return g;
     }
 
     static ElementCrestGraphic CrestIcon(Transform parent, string name, float x, float y, float size, Element element)
     {
-        var g = Rect(parent, name, x, y, size, size).gameObject.AddComponent<ElementCrestGraphic>();
+        var g = new GameObject(name, typeof(RectTransform), typeof(ElementCrestGraphic)).GetComponent<ElementCrestGraphic>();
+        g.rectTransform.SetParent(parent, false);
+        g.rectTransform.anchoredPosition = new Vector2(x, y);
+        g.rectTransform.sizeDelta = new Vector2(size, size);
         g.SetElement(element, ElementUtil.GetColor(element));
         g.raycastTarget = false;
         return g;
     }
 
-    Button BuildChamferButton(Transform parent, string name, float x, float y, float w, float h, float cut,
-        Color normal, Color highlighted, Color borderTint, float stroke, out ElementCrestGraphic border, Action onClick)
+    void BuildMiniPsBadge(Transform parent, float x, float y, float size, string glyph, Color rimColor)
     {
-        var root = Rect(parent, name, x, y, w, h);
-        var face = ChamferFill(root, "Face", 0f, 0f, w, h, cut, normal);
-        face.raycastTarget = true;
-        border = ChamferOutline(root, "Border", 0f, 0f, w, h, cut, stroke, borderTint);
-        var focus = BuildFocusBrackets(root, w + 8f, h + 8f);
-
-        var button = root.gameObject.AddComponent<Button>();
-        button.targetGraphic = face;
-        button.transition = Selectable.Transition.None;
-        var motion = root.gameObject.AddComponent<MenuButtonMotion>();
-        motion.targetGraphic = face;
-        motion.normal = normal;
-        motion.highlighted = highlighted;
-        motion.focusFrame = focus;
-        button.onClick.AddListener(() => onClick());
-        return button;
+        var rt = Rect(parent, "PS " + glyph, x, y, size, size);
+        var disc = rt.gameObject.AddComponent<BattleRingGraphic>();
+        disc.thickness = 1f; disc.color = new Color(.04f, .06f, .10f, .96f); disc.raycastTarget = false;
+        var rim = Rect(rt, "Rim", 0f, 0f, size + 2f, size + 2f).gameObject.AddComponent<BattleRingGraphic>();
+        rim.thickness = .14f; rim.color = rimColor; rim.raycastTarget = false;
+        var txt = new GameObject("Glyph", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        txt.rectTransform.SetParent(rt, false);
+        txt.rectTransform.sizeDelta = new Vector2(size, size);
+        txt.font = UiLanguage.JapaneseFont ?? latinFont;
+        txt.fontSize = Mathf.RoundToInt(size * .58f);
+        txt.color = White;
+        txt.alignment = TextAnchor.MiddleCenter;
+        txt.text = glyph;
+        txt.raycastTarget = false;
     }
 
-    // 入力フォーカス（ホバー・キーボード・パッド選択時）を明確に識別させる白い四隅レティクル枠
-    static GameObject BuildFocusBrackets(Transform parent, float w, float h)
+    // シャープなサンセリフ系（英字・数値・見出し統一用）
+    Text SharpText(Transform parent, string name, float x, float y, float w, float h, int size, Color col,
+        Func<string> value, TextAnchor align, FontStyle style)
     {
-        var root = Rect(parent, "Focus Reticle", 0f, 0f, w, h);
-        Color focusCol = new Color(1f, .99f, .92f, .95f);
-        const float len = 15f;
-        const float th = 2.4f;
-        float hx = w * .5f;
-        float hy = h * .5f;
-
-        for (int sx = -1; sx <= 1; sx += 2)
+        var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchoredPosition = new Vector2(x, y);
+        rt.sizeDelta = new Vector2(w, h);
+        var t = go.GetComponent<Text>();
+        t.font = latinFont;
+        t.fontSize = size;
+        t.fontStyle = style;
+        t.color = col;
+        t.alignment = align;
+        t.raycastTarget = false;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        refreshCallbacks.Add(() =>
         {
-            for (int sy = -1; sy <= 1; sy += 2)
-            {
-                Box(root, "Corner H", sx * (hx - len * .5f), sy * hy, len, th, focusCol);
-                Box(root, "Corner V", sx * hx, sy * (hy - len * .5f), th, len, focusCol);
-            }
+            string s = value();
+            t.font = HasNonAscii(s) ? (UiLanguage.JapaneseFont ?? latinFont) : latinFont;
+            t.text = s;
+        });
+        return t;
+    }
+
+    Text BodyLabel(Transform parent, string name, float x, float y, float w, float h, int size, Color col,
+        Func<string> value, TextAnchor align = TextAnchor.MiddleLeft)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchoredPosition = new Vector2(x, y);
+        rt.sizeDelta = new Vector2(w, h);
+        var t = go.GetComponent<Text>();
+        t.font = UiLanguage.JapaneseFont ?? latinFont;
+        t.fontSize = size;
+        t.color = col;
+        t.alignment = align;
+        t.raycastTarget = false;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        refreshCallbacks.Add(() =>
+        {
+            t.font = UiLanguage.English ? latinFont : (UiLanguage.JapaneseFont ?? latinFont);
+            t.text = value();
+        });
+        return t;
+    }
+
+    static bool HasNonAscii(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        for (int i = 0; i < s.Length; i++) if (s[i] > 127) return true;
+        return false;
+    }
+
+    static void AddShadow(GameObject go)
+    {
+        var sh = go.AddComponent<Shadow>();
+        sh.effectDistance = new Vector2(1.8f, -1.8f);
+        sh.effectColor = new Color(0f, 0f, 0f, .75f);
+    }
+
+    static void AddHover(EventTrigger trigger, Action onEnter, Action onExit)
+    {
+        if (onEnter != null)
+        {
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(_ => onEnter.Invoke());
+            trigger.triggers.Add(enter);
         }
-        root.gameObject.SetActive(false);
-        return root.gameObject;
-    }
-
-    Text DisplayLabel(Transform parent, string name, float x, float y, float w, float h, int size, Color tint,
-        Func<string> value, TextAnchor alignment = TextAnchor.MiddleLeft)
-    {
-        var text = Rect(parent, name, x, y, w, h).gameObject.AddComponent<Text>();
-        text.alignment = alignment;
-        text.color = tint;
-        text.fontSize = size;
-        text.resizeTextForBestFit = true;
-        text.resizeTextMinSize = Mathf.Min(14, size);
-        text.resizeTextMaxSize = size;
-        text.raycastTarget = false;
-        var shadow = text.gameObject.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0f, 0f, 0f, .72f);
-        shadow.effectDistance = new Vector2(1.2f, -1.2f);
-        refreshCallbacks.Add(() =>
+        if (onExit != null)
         {
-            text.font = UiLanguage.DisplayFont;
-            text.text = value();
-        });
-        return text;
-    }
-
-    Text BodyLabel(Transform parent, string name, float x, float y, float w, float h, int size, Color tint,
-        Func<string> value, TextAnchor alignment = TextAnchor.MiddleLeft)
-    {
-        var text = Rect(parent, name, x, y, w, h).gameObject.AddComponent<Text>();
-        text.alignment = alignment;
-        text.color = tint;
-        text.fontSize = size;
-        text.resizeTextForBestFit = true;
-        text.resizeTextMinSize = Mathf.Min(13, size);
-        text.resizeTextMaxSize = size;
-        text.lineSpacing = 1.12f;
-        text.raycastTarget = false;
-        var shadow = text.gameObject.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0f, 0f, 0f, .78f);
-        shadow.effectDistance = new Vector2(1f, -1f);
-        refreshCallbacks.Add(() =>
-        {
-            text.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-            text.text = value();
-        });
-        return text;
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => onExit.Invoke());
+            trigger.triggers.Add(exit);
+        }
     }
 }

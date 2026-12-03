@@ -15,16 +15,16 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     public Vector3 titleCamEuler = new Vector3(3.2f, -3.5f, 0f);
     public float titleFov = 33f;
 
-    public Vector3 lobbyCamPos = new Vector3(.62f, 1.32f, -5.85f);
-    public Vector3 lobbyCamEuler = new Vector3(3.5f, 1.2f, 0f);
+    public Vector3 lobbyCamPos = new Vector3(.18f, 1.18f, -5.55f);
+    public Vector3 lobbyCamEuler = new Vector3(3.0f, 0f, 0f);
     public float lobbyFov = 34f;
 
     [Header("Hero & Lighting")]
     public Transform heroRoot;
     public Vector3 titleHeroPos = new Vector3(.92f, .02f, -2.55f);
     public float titleHeroYaw = 202f;
-    public Vector3 lobbyHeroPos = new Vector3(.64f, .02f, -2.65f);
-    public float lobbyHeroYaw = 192f;
+    public Vector3 lobbyHeroPos = new Vector3(-.42f, .02f, -2.65f);
+    public float lobbyHeroYaw = 166f;
 
     public Light sunLight;
     public Light fillLight;
@@ -44,11 +44,13 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     public List<Transform> swayingFoliage = new List<Transform>();
 
     bool inLobby;
+    bool inPrepZoom;
     BattleStage activeStage = BattleStage.Meadow;
     Element primaryElement = Element.Fire;
     Element secondaryElement = Element.Wind;
 
     float lobbyBlend;
+    float prepBlend;
     float stormBlend;
     float flashTimer;
     float swordRecoil;
@@ -82,6 +84,12 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        // 左に主人公・右にモード/編成UIを収め、剣先が左上ヘッダーへ被らない絶妙なカメラ構図
+        lobbyCamPos = new Vector3(.18f, 1.16f, -6.08f);
+        lobbyCamEuler = new Vector3(3.2f, 0f, 0f);
+        lobbyFov = 35f;
+        lobbyHeroPos = new Vector3(-.50f, -.04f, -2.55f);
+        lobbyHeroYaw = 166f;
     }
 
     void Start()
@@ -213,7 +221,13 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     public void SetLobbyMode(bool lobbyOpen, BattleStage stage)
     {
         inLobby = lobbyOpen;
+        if (!lobbyOpen) inPrepZoom = false;
         activeStage = stage;
+    }
+
+    public void SetPrepMode(bool prepOpen)
+    {
+        inPrepZoom = prepOpen;
     }
 
     public void SetStageAtmosphere(BattleStage stage)
@@ -294,6 +308,9 @@ public sealed class TitleShowcaseStage : MonoBehaviour
         float targetLobby = inLobby ? 1f : 0f;
         lobbyBlend = Mathf.Lerp(lobbyBlend, targetLobby, 1f - Mathf.Exp(-7.5f * dt));
 
+        float targetPrep = (inLobby && inPrepZoom) ? 1f : 0f;
+        prepBlend = Mathf.Lerp(prepBlend, targetPrep, 1f - Mathf.Exp(-6.5f * dt));
+
         float targetStorm = (inLobby && activeStage == BattleStage.Storm) ? 1f : 0f;
         stormBlend = Mathf.Lerp(stormBlend, targetStorm, 1f - Mathf.Exp(-4.8f * dt));
 
@@ -338,17 +355,21 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     {
         if (stageCamera != null)
         {
-            Vector3 breath = new Vector3(Mathf.Sin(t * .55f) * .018f, Mathf.Cos(t * .42f) * .012f, 0f);
-            Vector3 targetPos = Vector3.Lerp(titleCamPos, lobbyCamPos, lobbyBlend) + breath;
+            Vector3 breath = new Vector3(Mathf.Sin(t * .55f) * .016f, Mathf.Cos(t * .42f) * .010f, 0f);
+            Vector3 prepCamPos = lobbyCamPos + new Vector3(-.08f, .06f, .42f);
+            Vector3 baseLobbyCam = Vector3.Lerp(lobbyCamPos, prepCamPos, prepBlend);
+            Vector3 targetPos = Vector3.Lerp(titleCamPos, baseLobbyCam, lobbyBlend) + breath;
             Quaternion targetRot = Quaternion.Slerp(Quaternion.Euler(titleCamEuler), Quaternion.Euler(lobbyCamEuler), lobbyBlend);
             stageCamera.transform.SetPositionAndRotation(targetPos, targetRot);
-            stageCamera.fieldOfView = Mathf.Lerp(titleFov, lobbyFov, lobbyBlend);
+            stageCamera.fieldOfView = Mathf.Lerp(titleFov, Mathf.Lerp(lobbyFov, lobbyFov - 2.5f, prepBlend), lobbyBlend);
         }
 
         if (heroRoot != null)
         {
-            Vector3 pos = Vector3.Lerp(titleHeroPos, lobbyHeroPos, lobbyBlend);
-            float yaw = Mathf.LerpAngle(titleHeroYaw, lobbyHeroYaw, lobbyBlend);
+            Vector3 prepHeroPos = lobbyHeroPos + new Vector3(-.14f, 0f, .04f);
+            Vector3 baseLobbyHero = Vector3.Lerp(lobbyHeroPos, prepHeroPos, prepBlend);
+            Vector3 pos = Vector3.Lerp(titleHeroPos, baseLobbyHero, lobbyBlend);
+            float yaw = Mathf.LerpAngle(titleHeroYaw, Mathf.LerpAngle(lobbyHeroYaw, lobbyHeroYaw - 8f, prepBlend), lobbyBlend);
             heroRoot.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
         }
     }
@@ -430,9 +451,9 @@ public sealed class TitleShowcaseStage : MonoBehaviour
         if (swordRoot != null && rightHand != null)
         {
             Vector3 bladeDir = (
-                heroRoot.right * (.54f + recoilKick * .05f) +
-                heroRoot.up * (.80f + breathe * .012f + recoilKick * .06f) +
-                heroRoot.forward * .24f
+                heroRoot.right * (.58f + recoilKick * .05f) +
+                heroRoot.up * (.64f + breathe * .012f + recoilKick * .05f) +
+                heroRoot.forward * .28f
             ).normalized;
             Vector3 flatNormal = Vector3.Cross(bladeDir, heroRoot.right).normalized;
             if (flatNormal.sqrMagnitude < .01f) flatNormal = heroRoot.forward;

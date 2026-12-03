@@ -7,9 +7,10 @@ using UnityEngine;
 // 氷の必殺技: 凍結(動けず攻撃不可・ノックバックなし)
 public class Enemy : MonoBehaviour
 {
-    public enum AttackStyle { Melee, GroundSlam }
+    public enum AttackStyle { Melee, GroundSlam, WolfLunge }
     public AttackStyle attackStyle;
     [Min(.5f)] public float slamRadius=3.6f;
+    [Min(1f)] public float lungeDistance = 3.4f;
     public bool showAttackWarning=true;
     public static readonly List<Enemy> All = new List<Enemy>();
     public static Enemy Boss;
@@ -74,6 +75,8 @@ public class Enemy : MonoBehaviour
     public bool IsWinded => Time.time < windUntil;
     public bool IsBroken => Time.time < breakUntil;
     public bool HitFlash => Time.time < flashUntil;
+    public bool IsLungeWindup { get; private set; }
+    public bool IsLungeDashing { get; private set; }
     public Element LastAppliedElement { get; private set; }
     public float BreakRemaining { get; private set; } = 100f;
     public void DamageBreak(float amount)
@@ -137,6 +140,8 @@ public class Enemy : MonoBehaviour
     {
         if (attack != null) StopCoroutine(attack);
         attack = null;
+        IsLungeWindup = false;
+        IsLungeDashing = false;
         ClearWarning();
     }
 
@@ -436,6 +441,12 @@ public class Enemy : MonoBehaviour
 
     IEnumerator AttackRoutine()
     {
+        if (attackStyle == AttackStyle.WolfLunge)
+        {
+            yield return WolfLungeRoutine();
+            yield break;
+        }
+
         Vector3 impactPosition=transform.position;
         nextAttack = Time.time + attackCooldown + Random.Range(0f, 0.5f);
         AnimHelper.Trigger(anim, "Attack");
@@ -474,6 +485,108 @@ public class Enemy : MonoBehaviour
                 ArenaGeometry.ClearPath(transform.position, player.transform.position)) player.TakeDamage(attackDamage);
         }
         yield return new WaitForSeconds(attackRecovery);   // モーションの残りが終わるまで動かない
+        attack = null;
+    }
+
+    // オオカミ専用の飛びかかり噛みつき攻撃（低く身構える予兆 → 高速跳躍突進 → 牙の斬撃ヒット）
+    IEnumerator WolfLungeRoutine()
+    {
+        nextAttack = Time.time + attackCooldown + Random.Range(0f, 0.35f);
+        IsLungeWindup = true;
+        AnimHelper.Trigger(anim, "Attack");
+        squash?.Squash(.22f);
+        CombatPresentation.Sound(2, transform.position);
+
+        float windup = Mathf.Max(attackWindup, .44f);
+        Vector3 lungeDir = transform.forward;
+        if (player != null)
+        {
+            Vector3 toP = Vector3.ProjectOnPlane(player.transform.position - transform.position, Vector3.up);
+            if (toP.sqrMagnitude > .01f)
+            {
+                lungeDir = toP.normalized;
+                transform.rotation = Quaternion.LookRotation(lungeDir);
+            }
+        }
+
+        if (showAttackWarning)
+        {
+            Vector3 warnCenter = transform.position + lungeDir * (lungeDistance * .55f);
+            activeWarning = CombatPulse.Create(warnCenter, new Color(1f, .22f, .24f), 1.65f, windup, true, enemyEffect: true);
+            activeGlint = CombatPulse.AttackGlint(transform.position + Vector3.up * 1.15f, windup);
+        }
+
+        // 予兆中は低く身を屈めながらターゲット方向へ微追尾
+        for (float t = 0f; t < windup; t += Time.deltaTime)
+        {
+            if (IsDead || IsFrozen) { CancelAttack(); yield break; }
+            if (player != null && t < windup * .65f)
+            {
+                Vector3 toP = Vector3.ProjectOnPlane(player.transform.position - transform.position, Vector3.up);
+                if (toP.sqrMagnitude > .01f)
+                {
+                    lungeDir = Vector3.Slerp(lungeDir, toP.normalized, Time.deltaTime * 8f).normalized;
+                    transform.rotation = Quaternion.LookRotation(lungeDir);
+                }
+            }
+            yield return null;
+        }
+
+        ClearWarning();
+        IsLungeWindup = false;
+        if (IsDead || IsFrozen) { attack = null; yield break; }
+
+        // 高速跳躍突進フェーズ（壁・柱を貫通しないようClearDistanceで安全移動）
+        IsLungeDashing = true;
+        squash?.Stretch(.24f, 2.2f);
+        CombatPresentation.Sound(0, transform.position);
+        const float dashDuration = .20f;
+        float dashSpeed = lungeDistance / dashDuration;
+        bool hitPlayer = false;
+        float baseY = transform.position.y;
+
+        for (float t = 0f; t < dashDuration; t += Time.deltaTime)
+        {
+            if (IsDead || IsFrozen) break;
+            float p = Mathf.Clamp01(t / dashDuration);
+            float stepDist = dashSpeed * Time.deltaTime;
+            Vector3 probeOrigin = transform.position + Vector3.up * .65f;
+            float clear = ArenaGeometry.ClearDistance(probeOrigin, lungeDir, stepDist, Mathf.Min(.42f, Radius));
+            Vector3 nextPos = transform.position + lungeDir * clear;
+            if (ArenaGeometry.SampleMeadowFloor(nextPos, out var floor)) baseY = floor.point.y;
+            float jumpArc = Mathf.Sin(p * Mathf.PI) * .48f;
+            nextPos.y = baseY + jumpArc;
+            transform.position = nextPos;
+
+            // 突進途中の噛みつき当たり判定（1回のみヒット）
+            if (!hitPlayer && player != null && p >= .22f)
+            {
+                Vector3 toPlayer = player.transform.position - transform.position;
+                toPlayer.y = 0f;
+                if (toPlayer.magnitude <= 1.85f && ArenaGeometry.ClearPath(transform.position, player.transform.position))
+                {
+                    hitPlayer = true;
+                    player.TakeDamage(attackDamage);
+                    CombatPulse.Create(transform.position + lungeDir * .8f + Vector3.up * .75f, new Color(1f, .32f, .24f), 1.35f, .22f, enemyEffect: true);
+                    CustomCombatVfx.SpawnShatterShards(transform.position + lungeDir * .7f + Vector3.up * .8f, new Color(1f, .42f, .28f), 10, 5.2f);
+                }
+            }
+            yield return null;
+        }
+
+        // 着地＆牙スラッシュのフィニッシュ表現
+        Vector3 landPos = transform.position;
+        if (ArenaGeometry.SampleMeadowFloor(landPos, out var landFloor)) landPos.y = landFloor.point.y;
+        transform.position = landPos;
+        IsLungeDashing = false;
+        squash?.Squash(.16f);
+
+        if (!hitPlayer && !IsDead)
+        {
+            CombatPulse.Create(transform.position + lungeDir * .9f + Vector3.up * .6f, new Color(1f, .45f, .25f), 1.15f, .20f, enemyEffect: true);
+        }
+
+        yield return new WaitForSeconds(attackRecovery);
         attack = null;
     }
 
@@ -741,6 +854,11 @@ public class Enemy : MonoBehaviour
             }
         }
         if (GameManager.Instance != null) GameManager.Instance.OnEnemyKilled(this);
+        string foeName = isBoss ? "STONE GUARDIAN"
+            : name.Contains("Wolf") ? UiLanguage.Pick("ウルフ", "WOLF")
+            : name.Contains("Slime") ? UiLanguage.Pick("スライム", "SLIME")
+            : UiLanguage.Pick("スケルトン", "SKELETON");
+        HUD.PushFeed(isBoss ? "BOSS K.O." : "ELIMINATED", foeName, isBoss ? new Color(1f, .82f, .24f) : new Color(.14f, .80f, .98f));
         StartCoroutine(DeathRoutine());
     }
 

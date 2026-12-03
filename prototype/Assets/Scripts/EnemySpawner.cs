@@ -10,6 +10,7 @@ public class EnemySpawner : MonoBehaviour
     public Transform player;
     public GameObject enemyPrefab;
     public GameObject slimePrefab;
+    public GameObject wolfPrefab;
     public GameObject bossPrefab;
     public int Wave { get; private set; }
     public bool IsEndless { get; private set; }
@@ -33,11 +34,21 @@ public class EnemySpawner : MonoBehaviour
     {
         if (player == null) return;
         if (slimePrefab == null) slimePrefab = Resources.Load<GameObject>("Slime_Prefab");
+        if (wolfPrefab == null) wolfPrefab = Resources.Load<GameObject>("Wolf_Prefab");
         stormCourt = BattleLoadout.StageForScene(gameObject.scene.name) == BattleStage.Storm;
         IsEndless = BattleLoadout.IsEndless;
         stageOrigin = player.position;
         stageRotation = Quaternion.Euler(0f, player.eulerAngles.y, 0f);
         ordinaryHeight = BodyHeight(player, 1.65f);
+
+        if (BattleLoadout.IsTutorial)
+        {
+            Wave = 1;
+            var gm = GameManager.Instance;
+            if (gm != null && gm.GetComponent<TutorialManager>() == null)
+                gm.gameObject.AddComponent<TutorialManager>();
+            return;
+        }
 
         if (IsEndless)
             StartEndless();
@@ -64,6 +75,8 @@ public class EnemySpawner : MonoBehaviour
         var game = GameManager.Instance;
         if (player == null || game == null || game.State != GameManager.GameState.Playing || SettingsMenu.BlocksGameplay)
             return;
+
+        if (BattleLoadout.IsTutorial) return;
 
         if (IsEndless)
         {
@@ -132,8 +145,14 @@ public class EnemySpawner : MonoBehaviour
             if (i < wardedCount)
                 ward = (EndlessPhase >= 4 && (endlessSpawnCounter % 3 == 0)) ? 2 : 1;
             endlessSpawnCounter++;
-            GameObject prefab = (ward == 0 && slimePrefab != null && (endlessSpawnCounter % 5 == 1 || endlessSpawnCounter % 5 == 3))
-                ? slimePrefab : enemyPrefab;
+            int mod = endlessSpawnCounter % 5;
+            // エンドレスモード限定：高速突進型のウルフを混成投入（通常戦・チュートリアルでは一切出現しない）
+            GameObject prefab = enemyPrefab;
+            if (ward == 0)
+            {
+                if (wolfPrefab != null && (mod == 0 || mod == 4)) prefab = wolfPrefab;
+                else if (slimePrefab != null && (mod == 1 || mod == 3)) prefab = slimePrefab;
+            }
             SpawnAtWorldPosition(prefab, spawnPos, false, ward);
         }
     }
@@ -304,6 +323,37 @@ public class EnemySpawner : MonoBehaviour
             position = FindSafeRingPointAroundPlayer(awayAngle, boss ? 9.0f : 3.5f, boss ? 13.5f : 6.5f, boss ? 1.8f : .85f);
         }
         SpawnAtWorldPosition(prefab, position, boss, wardSegments);
+    }
+
+    // チュートリアル用の安全な単体/小集団スポーン（プレイヤー前方のクリアランス確保位置）
+    public Enemy SpawnTutorialEnemy(Vector3 forwardRightOffset, bool useSlime, float hp = 260f, int wardSegments = 0, float attackCooldownOverride = 2.6f)
+    {
+        if (player == null) return null;
+        if (slimePrefab == null) slimePrefab = Resources.Load<GameObject>("Slime_Prefab");
+        if (wolfPrefab == null) wolfPrefab = Resources.Load<GameObject>("Wolf_Prefab");
+        Vector3 fwd = Vector3.ProjectOnPlane(player.forward, Vector3.up);
+        if (fwd.sqrMagnitude < .01f) fwd = Vector3.forward;
+        fwd.Normalize();
+        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+        Vector3 pos = player.position + fwd * forwardRightOffset.z + right * forwardRightOffset.x;
+        if (TrySampleFloor(pos, out float y)) pos.y = y;
+        else pos.y = player.position.y;
+        if (!HasObstacleClearance(pos, .85f))
+            pos = FindSafeRingPointAroundPlayer(player.eulerAngles.y, 4.2f, 7.0f, .85f);
+
+        GameObject prefab = (useSlime && slimePrefab != null) ? slimePrefab : enemyPrefab;
+        Vector3 facing = Vector3.ProjectOnPlane(player.position - pos, Vector3.up);
+        Quaternion rot = facing.sqrMagnitude > .01f ? Quaternion.LookRotation(facing) : stageRotation;
+        GameObject actor = prefab != null ? Instantiate(prefab, pos, rot) : CreateDefault(pos);
+        if (!actor.TryGetComponent(out Enemy enemy)) enemy = actor.AddComponent<Enemy>();
+        enemy.isBoss = false;
+        float height = BodyHeight(actor.transform, 2f);
+        float targetHeight = enemy.preferredHeight > .1f ? enemy.preferredHeight : ordinaryHeight;
+        actor.transform.localScale *= Mathf.Clamp(targetHeight / height, .35f, 2f);
+        enemy.maxHp = hp;
+        enemy.attackCooldown = attackCooldownOverride;
+        if (wardSegments > 0) enemy.SetWard(wardSegments);
+        return enemy;
     }
 
     void SpawnAtWorldPosition(GameObject prefab, Vector3 position, bool boss, int wardSegments)

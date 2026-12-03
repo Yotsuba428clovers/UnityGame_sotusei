@@ -43,12 +43,20 @@ public class SettingsMenu : MonoBehaviour
     float carouselVisualPos;
     float stickCooldown;
 
-    // タブ式設定画面
+    // タブ式設定画面（十字ボタン ↑↓←→ 完全対応＋発光フォーカスカーソル）
     RectTransform settingsRoot;
     RectTransform tabSlideIndicator;
+    ElementCrestGraphic tabFocusOutline;
+    RectTransform tabFocusArrow;
+    RectTransform rowFocusCursor;
+    ElementCrestGraphic rowFocusOutline;
+    RectTransform rowFocusArrow;
     readonly List<TabEntry> tabs = new List<TabEntry>();
     int activeTab;
+    bool focusOnTabs = true;
+    int activeRowIndex;
     float tabIndicatorY;
+    float settingsNavRepeatAt;
 
     // 動的言語・状態更新コールバック
     readonly List<Action> refreshCallbacks = new List<Action>();
@@ -88,6 +96,16 @@ public class SettingsMenu : MonoBehaviour
         public Action onActivate;
     }
 
+    sealed class SettingRowEntry
+    {
+        public RectTransform cardRect;
+        public ElementCrestGraphic bg;
+        public ElementCrestGraphic rim;
+        public Action<int> onAdjust; // ←(-1) / →(+1)
+        public Func<bool> leftReturnsToTabs;
+        public Action onConfirm;
+    }
+
     sealed class TabEntry
     {
         public Button button;
@@ -97,6 +115,7 @@ public class SettingsMenu : MonoBehaviour
         public UiIconGraphic icon;
         public Text label;
         public Selectable firstControl;
+        public readonly List<SettingRowEntry> rows = new List<SettingRowEntry>();
     }
 
     void Start()
@@ -364,10 +383,14 @@ public class SettingsMenu : MonoBehaviour
         // 左側：カテゴリタブ列
         var rail = Rect("Tab Rail", settingsRoot, new Vector2(-555f, 18f), new Vector2(270f, 600f));
 
-        // スライドするアクティブタブのハイライト背景＋ゴールド軸線
+        // スライドするアクティブタブのハイライト背景＋ゴールド軸線＋フォーカス強調枠＆▶カーソル
         tabSlideIndicator = Rect("Active Tab Slide Bar", rail, new Vector2(0f, 220f), new Vector2(262f, 66f));
         ChamferFill(tabSlideIndicator, "Slide Fill", Vector2.zero, new Vector2(262f, 66f), 8f, new Color(.94f, .92f, .86f, .96f));
         Box("Slide Gold Spine", tabSlideIndicator, new Vector2(-128f, 0f), new Vector2(5f, 52f), Gold);
+        tabFocusOutline = ChamferOutline(tabSlideIndicator, "Tab Focus Rim", Vector2.zero, new Vector2(274f, 76f), 10f, 3.4f, new Color(.16f, .92f, .86f, 1f));
+        tabFocusArrow = Rect("Tab Focus Arrow", tabSlideIndicator, new Vector2(-150f, 0f), new Vector2(28f, 28f));
+        var tArr = AddText("Glyph", tabFocusArrow, Vector2.zero, new Vector2(28f, 28f), 22, Gold, TextAnchor.MiddleCenter, true);
+        tArr.text = "▶";
 
         // 右側：設定項目ページ親
         var contentHost = Rect("Settings Content Host", settingsRoot, new Vector2(160f, 18f), new Vector2(1060f, 600f));
@@ -383,15 +406,17 @@ public class SettingsMenu : MonoBehaviour
         BuildControlsPage(controlsPage, tabs[2]);
         BuildSystemPage(systemPage, tabs[3]);
 
-        // タブ間の上下ナビゲーション
+        // 右列の設定カード用・発光フォーカス枠＋左端▶カーソル
+        rowFocusCursor = Rect("Row Focus Cursor", contentHost, Vector2.zero, new Vector2(1032f, 102f));
+        rowFocusOutline = ChamferOutline(rowFocusCursor, "Row Rim", Vector2.zero, new Vector2(1032f, 102f), 11f, 3.6f, new Color(.16f, .92f, .86f, 1f));
+        rowFocusArrow = Rect("Row Arrow", rowFocusCursor, new Vector2(-534f, 0f), new Vector2(30f, 30f));
+        var rArr = AddText("Glyph", rowFocusArrow, Vector2.zero, new Vector2(30f, 30f), 24, Gold, TextAnchor.MiddleCenter, true);
+        rArr.text = "▶";
+        rowFocusCursor.gameObject.SetActive(false);
+
+        // Unity自動ナビゲーションを無効化し、十字ボタンによる明確な2列フォーカス制御へ統一
         for (int i = 0; i < tabs.Count; i++)
-        {
-            var nav = new Navigation { mode = Navigation.Mode.Explicit };
-            nav.selectOnUp = tabs[(i + tabs.Count - 1) % tabs.Count].button;
-            nav.selectOnDown = tabs[(i + 1) % tabs.Count].button;
-            nav.selectOnRight = tabs[i].firstControl;
-            tabs[i].button.navigation = nav;
-        }
+            tabs[i].button.navigation = new Navigation { mode = Navigation.Mode.None };
 
         SelectTab(0, animate: false);
         settingsRoot.gameObject.SetActive(false);
@@ -417,7 +442,7 @@ public class SettingsMenu : MonoBehaviour
         motion.hoverScale = 1.02f;
         motion.playSounds = false;
         motion.onSelected = () => { if (activeTab != index) SelectTab(index, animate: true); };
-        btn.onClick.AddListener(() => SelectTab(index, animate: true));
+        btn.onClick.AddListener(() => { focusOnTabs = true; SelectTab(index, animate: true); });
 
         var page = Rect("Page " + index, contentHost, Vector2.zero, new Vector2(1060f, 600f));
         var entry = new TabEntry
@@ -440,13 +465,13 @@ public class SettingsMenu : MonoBehaviour
 
     void BuildAudioPage(Transform page, TabEntry tab)
     {
-        var s1 = AddSliderCard(page, 212f, () => L("BGM", "BGM"),
+        var s1 = AddSliderCard(tab, page, 212f, () => L("BGM", "BGM"),
             () => L("タイトル画面・戦闘中の音楽の音量", "Music volume in menus and battle"),
             0f, 1f, GameSettings.Bgm, v => GameSettings.SetFloat("Bgm", v), true);
-        AddSliderCard(page, 102f, () => L("効果音", "SOUND EFFECTS"),
+        AddSliderCard(tab, page, 102f, () => L("効果音", "SOUND EFFECTS"),
             () => L("斬撃・元素反応・UI操作音の音量", "Combat, reactions, and UI sound effects"),
             0f, 1f, GameSettings.Effects, v => GameSettings.SetFloat("Effects", v), true);
-        AddSliderCard(page, -8f, () => L("ボイス", "VOICE"),
+        AddSliderCard(tab, page, -8f, () => L("ボイス", "VOICE"),
             () => L("キャラクターボイスの音量", "Character voice volume"),
             0f, 1f, GameSettings.Voice, v => GameSettings.SetFloat("Voice", v), true);
 
@@ -457,14 +482,14 @@ public class SettingsMenu : MonoBehaviour
 
     void BuildGraphicsPage(Transform page, TabEntry tab)
     {
-        var first = AddPillGroupCard(page, 212f,
+        var first = AddPillGroupCard(tab, page, 212f,
             () => L("画面のモード", "DISPLAY MODE"),
             () => L("フルスクリーンとウィンドウ表示を切り替え", "Switch between fullscreen and windowed"),
             new Func<string>[] { () => L("フルスクリーン", "Fullscreen"), () => L("ウィンドウ", "Windowed") },
             () => fullscreen ? 0 : 1,
             idx => { fullscreen = idx == 0; ApplyDisplay(); });
 
-        AddStepperCard(page, 102f,
+        AddStepperCard(tab, page, 102f,
             () => L("解像度", "RESOLUTION"),
             () => L("表示解像度を選択（左右で切替）", "Select display resolution"),
             () => resolutions[resolutionIndex].x + " × " + resolutions[resolutionIndex].y,
@@ -483,7 +508,7 @@ public class SettingsMenu : MonoBehaviour
             int idx = i;
             qLabels[i] = () => UiLanguage.Translate(QualitySettings.names[idx]);
         }
-        AddPillGroupCard(page, -8f,
+        AddPillGroupCard(tab, page, -8f,
             () => L("画質", "QUALITY"),
             () => L("描画品質のプリセットを選択", "Rendering quality preset"),
             qLabels,
@@ -494,7 +519,7 @@ public class SettingsMenu : MonoBehaviour
                 QualitySettings.SetQualityLevel(idx, true);
             });
 
-        AddPillGroupCard(page, -118f,
+        AddPillGroupCard(tab, page, -118f,
             () => L("カメラ視点", "CAMERA VIEW"),
             () => L("三人称（推奨）と一人称を切り替え", "Switch between third-person and first-person"),
             new Func<string>[] { () => L("三人称", "Third Person"), () => L("一人称", "First Person") },
@@ -513,13 +538,13 @@ public class SettingsMenu : MonoBehaviour
 
     void BuildControlsPage(Transform page, TabEntry tab)
     {
-        var sens = AddSliderCard(page, 212f,
+        var sens = AddSliderCard(tab, page, 212f,
             () => L("カメラ感度", "LOOK SENSITIVITY"),
             () => L("マウス・右スティックでの視点移動速度", "Camera turn speed for mouse and right stick"),
             40f, 300f, GameSettings.Sensitivity,
             v => { GameSettings.SetFloat("Sensitivity", v); if (follow != null) follow.sensitivity = v; }, false);
 
-        AddPillGroupCard(page, 102f,
+        AddPillGroupCard(tab, page, 102f,
             () => L("コントローラー振動", "VIBRATION"),
             () => L("斬撃ヒット・反応・結界破壊時の振動", "Gamepad rumble on hits and reactions"),
             new Func<string>[] { () => L("オン", "ON"), () => L("オフ", "OFF") },
@@ -579,7 +604,7 @@ public class SettingsMenu : MonoBehaviour
 
     void BuildSystemPage(Transform page, TabEntry tab)
     {
-        var lang = AddPillGroupCard(page, 212f,
+        var lang = AddPillGroupCard(tab, page, 212f,
             () => L("表示言語", "LANGUAGE"),
             () => L("すべての画面テキストを即座に切り替え", "Switch all UI text immediately"),
             new Func<string>[] { () => "日本語", () => "English" },
@@ -589,20 +614,20 @@ public class SettingsMenu : MonoBehaviour
         bool inBattle = GameManager.Instance != null;
         if (inBattle)
         {
-            AddActionCard(page, 102f,
+            AddActionCard(tab, page, 102f,
                 () => L("バトルをやり直す", "RESTART BATTLE"),
                 () => L("現在の戦場・装備のまま最初から再挑戦する", "Restart the current stage with the same loadout"),
                 () => L("リトライ", "RESTART"),
                 RestartCurrentBattle);
 
-            AddActionCard(page, -8f,
+            AddActionCard(tab, page, -8f,
                 () => L("タイトル画面へ戻る", "RETURN TO TITLE"),
                 () => L("戦闘を終了してタイトル画面に戻る", "Leave battle and return to title screen"),
                 () => L("タイトルへ", "TITLE"),
                 ReturnToTitleScreen);
         }
 
-        AddActionCard(page, inBattle ? -118f : 102f,
+        AddActionCard(tab, page, inBattle ? -118f : 102f,
             () => L("設定を閉じて戻る", "CLOSE SETTINGS"),
             () => L("変更を保存してゲームに戻る", "Save changes and resume"),
             () => L("閉じる / 戻る", "RESUME"),
@@ -614,11 +639,13 @@ public class SettingsMenu : MonoBehaviour
     // -------------------------------------------------------------------------
     // 設定カードビルダー群（スライダー / ピル選択 / ステッパー / アクション）
     // -------------------------------------------------------------------------
-    RectTransform CreateSettingCard(Transform parent, float y, float height, Func<string> getTitle, Func<string> getSub)
+    RectTransform CreateSettingCard(Transform parent, float y, float height, Func<string> getTitle, Func<string> getSub,
+        out ElementCrestGraphic bg, out ElementCrestGraphic rim)
     {
         var card = Rect("Setting Card", parent, new Vector2(0f, y), new Vector2(1020f, height));
-        ChamferFill(card, "Bg", Vector2.zero, new Vector2(1020f, height), 10f, CardFill);
-        ChamferOutline(card, "Rim", Vector2.zero, new Vector2(1020f, height), 10f, 1.3f, CardBorder);
+        bg = ChamferFill(card, "Bg", Vector2.zero, new Vector2(1020f, height), 10f, CardFill);
+        bg.raycastTarget = true;
+        rim = ChamferOutline(card, "Rim", Vector2.zero, new Vector2(1020f, height), 10f, 1.3f, CardBorder);
 
         var title = AddText("Title", card, new Vector2(-315f, 14f), new Vector2(340f, 32f), 20, Ivory, TextAnchor.MiddleLeft, true);
         var sub = AddText("Sub", card, new Vector2(-315f, -18f), new Vector2(340f, 26f), 13, Muted, TextAnchor.MiddleLeft, false);
@@ -632,14 +659,34 @@ public class SettingsMenu : MonoBehaviour
         return card;
     }
 
-    Slider AddSliderCard(Transform parent, float y, Func<string> getTitle, Func<string> getSub,
+    void RegisterRow(TabEntry tab, RectTransform card, ElementCrestGraphic bg, ElementCrestGraphic rim,
+        Action<int> onAdjust, Func<bool> leftReturnsToTabs, Action onConfirm)
+    {
+        int rowIndex = tab.rows.Count;
+        tab.rows.Add(new SettingRowEntry
+        {
+            cardRect = card,
+            bg = bg,
+            rim = rim,
+            onAdjust = onAdjust,
+            leftReturnsToTabs = leftReturnsToTabs,
+            onConfirm = onConfirm
+        });
+        var trig = card.gameObject.AddComponent<EventTrigger>();
+        var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ => { focusOnTabs = false; activeRowIndex = rowIndex; });
+        trig.triggers.Add(enter);
+    }
+
+    Slider AddSliderCard(TabEntry tab, Transform parent, float y, Func<string> getTitle, Func<string> getSub,
         float min, float max, float initial, Action<float> onChange, bool percentage)
     {
-        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub);
+        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub, out var bg, out var rim);
 
         var sliderRect = Rect("Slider", card, new Vector2(128f, 0f), new Vector2(460f, 38f));
         sliderRect.gameObject.AddComponent<Image>().color = Color.clear;
         var slider = sliderRect.gameObject.AddComponent<Slider>();
+        slider.navigation = new Navigation { mode = Navigation.Mode.None };
         slider.minValue = min;
         slider.maxValue = max;
 
@@ -666,13 +713,23 @@ public class SettingsMenu : MonoBehaviour
             valLbl.text = percentage ? Mathf.RoundToInt(v * 100f) + "%" : Mathf.RoundToInt(v).ToString();
             onChange(v);
         });
+
+        float step = (max - min) * 0.05f;
+        RegisterRow(tab, card, bg, rim,
+            dir =>
+            {
+                slider.value = Mathf.Clamp(slider.value + dir * step, min, max);
+                UiSfx.Play(UiSfx.Kind.Move);
+            },
+            () => false,
+            null);
         return slider;
     }
 
-    Button AddPillGroupCard(Transform parent, float y, Func<string> getTitle, Func<string> getSub,
+    Button AddPillGroupCard(TabEntry tab, Transform parent, float y, Func<string> getTitle, Func<string> getSub,
         Func<string>[] optionLabels, Func<int> getSelected, Action<int> onSelect)
     {
-        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub);
+        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub, out var cardBg, out var cardRim);
         int count = optionLabels.Length;
         float totalW = 550f;
         float gap = 12f;
@@ -691,6 +748,7 @@ public class SettingsMenu : MonoBehaviour
             var lbl = AddText("Pill Label", r, Vector2.zero, new Vector2(pillW - 14f, 34f), 16, Ivory, TextAnchor.MiddleCenter, false);
 
             var btn = r.gameObject.AddComponent<Button>();
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
             btn.targetGraphic = bg;
             btn.transition = Selectable.Transition.None;
             var motion = r.gameObject.AddComponent<MenuButtonMotion>();
@@ -722,13 +780,34 @@ public class SettingsMenu : MonoBehaviour
 
             if (firstBtn == null) firstBtn = btn;
         }
+
+        RegisterRow(tab, card, cardBg, cardRim,
+            dir =>
+            {
+                int cur = Mathf.Clamp(getSelected(), 0, count - 1);
+                int next = Mathf.Clamp(cur + dir, 0, count - 1);
+                if (next != cur)
+                {
+                    onSelect(next);
+                    UiSfx.Play(UiSfx.Kind.Tab);
+                    RefreshAll();
+                }
+            },
+            () => getSelected() <= 0,
+            () =>
+            {
+                int next = (getSelected() + 1) % count;
+                onSelect(next);
+                UiSfx.Play(UiSfx.Kind.Tab);
+                RefreshAll();
+            });
         return firstBtn;
     }
 
-    void AddStepperCard(Transform parent, float y, Func<string> getTitle, Func<string> getSub,
+    void AddStepperCard(TabEntry tab, Transform parent, float y, Func<string> getTitle, Func<string> getSub,
         Func<string> getValue, Action<int> onStep)
     {
-        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub);
+        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub, out var bg, out var rim);
         BuildMiniPillButton(card, "Prev", new Vector2(-56f, 0f), 64f, "◀", () => onStep(-1));
 
         var valBox = Rect("Step Value Box", card, new Vector2(142f, 0f), new Vector2(304f, 44f));
@@ -743,12 +822,17 @@ public class SettingsMenu : MonoBehaviour
             valLbl.font = UiLanguage.DisplayFont;
             valLbl.text = getValue();
         });
+
+        RegisterRow(tab, card, bg, rim,
+            dir => { onStep(dir); UiSfx.Play(UiSfx.Kind.Tab); },
+            () => false,
+            () => { onStep(1); UiSfx.Play(UiSfx.Kind.Tab); });
     }
 
-    void AddActionCard(Transform parent, float y, Func<string> getTitle, Func<string> getSub,
+    void AddActionCard(TabEntry tab, Transform parent, float y, Func<string> getTitle, Func<string> getSub,
         Func<string> getBtnLabel, Action onClick)
     {
-        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub);
+        var card = CreateSettingCard(parent, y, 92f, getTitle, getSub, out var cardBg, out var cardRim);
         var r = Rect("Action Button", card, new Vector2(290f, 0f), new Vector2(280f, 48f));
         var bg = ChamferFill(r, "Bg", Vector2.zero, new Vector2(280f, 48f), 10f, new Color(.14f, .17f, .23f, .95f));
         bg.raycastTarget = true;
@@ -756,6 +840,7 @@ public class SettingsMenu : MonoBehaviour
         var lbl = AddText("Btn Label", r, Vector2.zero, new Vector2(250f, 36f), 18, Ivory, TextAnchor.MiddleCenter, true);
 
         var btn = r.gameObject.AddComponent<Button>();
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };
         btn.targetGraphic = bg;
         btn.transition = Selectable.Transition.None;
         var motion = r.gameObject.AddComponent<MenuButtonMotion>();
@@ -770,6 +855,8 @@ public class SettingsMenu : MonoBehaviour
             lbl.font = UiLanguage.DisplayFont;
             lbl.text = getBtnLabel();
         });
+
+        RegisterRow(tab, card, cardBg, cardRim, null, () => true, () => { UiSfx.Play(UiSfx.Kind.Confirm); onClick(); });
     }
 
     void BuildMiniPillButton(Transform parent, string name, Vector2 pos, float w, string glyph, Action onClick)
@@ -862,10 +949,11 @@ public class SettingsMenu : MonoBehaviour
         settingsRoot.gameObject.SetActive(true);
         headerBackBtn.gameObject.SetActive(openedFromCarousel);
         ribbon.SetMode("SETTINGS", -290f, 10f);
+        focusOnTabs = true;
+        activeRowIndex = 0;
         SelectTab(tabIndex, animate: true);
         UpdateHeaderAndFooter();
-        if (EventSystem.current != null && tabs[activeTab].firstControl != null)
-            tabs[activeTab].firstControl.Select();
+        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
     }
 
     void UpdateHeaderAndFooter()
@@ -885,9 +973,8 @@ public class SettingsMenu : MonoBehaviour
         {
             headerTitleText.text = L("設定", "SETTINGS");
             headerSubText.text = L("変えるとすぐ効いて、次も覚えています", "Changes apply immediately and are saved");
-            footerHintText.text = openedFromCarousel
-                ? L("Q E / L1 R1：カテゴリ切替　　Esc / ○：メニューへ戻る", "Q E / L1 R1: Switch Tab   Esc / Circle: Back to Menu")
-                : L("Q E / L1 R1：カテゴリ切替　　Esc / ○：閉じる", "Q E / L1 R1: Switch Tab   Esc / Circle: Close");
+            footerHintText.text = L("十字キー ↑↓：項目選択　　← →：値変更 / 列移動　　× / Enter：決定　　○ / Esc：戻る",
+                                    "D-PAD ↑↓: Select   ← →: Adjust / Switch Column   × / Enter: Confirm   ○ / Esc: Back");
         }
     }
 
@@ -933,7 +1020,8 @@ public class SettingsMenu : MonoBehaviour
         if (viewMode == ViewMode.Closed)
         {
             if (flow != null && flow.ShopOpen) return;
-            if (flow != null && flow.LobbyOpen && (escPressed || eastPressed))
+            // ロビー編成画面（Preparation）時は BattleLobby 側でモード選択へ戻すため横取りしない
+            if (flow != null && flow.LobbyOpen && !flow.LobbyInPreparation && (escPressed || eastPressed))
             {
                 flow.CloseLobby();
                 return;
@@ -963,20 +1051,138 @@ public class SettingsMenu : MonoBehaviour
         }
         else if (viewMode == ViewMode.Settings)
         {
+            UpdateSettingsInput(kb, pad, escPressed, startPressed, eastPressed);
             UpdateSettingsVisuals(dt);
+        }
+    }
 
-            // Q/E または L1/R1 でカテゴリタブを軽快に切り替え
-            bool prevTab = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
-            bool nextTab = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
-            if (prevTab) SelectTab((activeTab + tabs.Count - 1) % tabs.Count, true);
-            else if (nextTab) SelectTab((activeTab + 1) % tabs.Count, true);
+    // 設定画面の純粋な十字ボタン（↑↓←→）操作：L1/R1不要で左カテゴリ列⇔右設定項目列を直感操作
+    void UpdateSettingsInput(Keyboard kb, Gamepad pad, bool escPressed, bool startPressed, bool eastPressed)
+    {
+        if (startPressed)
+        {
+            Close();
+            return;
+        }
 
-            if (toggle || eastPressed)
+        ReadSettingsDir(kb, pad, out int dx, out int dy);
+        bool confirm = (kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
+                       (pad != null && pad.buttonSouth.wasPressedThisFrame);
+
+        var curTab = tabs[activeTab];
+        int rowCount = curTab.rows.Count;
+
+        if (focusOnTabs)
+        {
+            if (dy != 0)
             {
-                if (openedFromCarousel && !startPressed) SwitchToCarousel();
+                SelectTab((activeTab - dy + tabs.Count) % tabs.Count, true);
+                activeRowIndex = 0;
+            }
+            else if ((dx > 0 || confirm) && rowCount > 0)
+            {
+                focusOnTabs = false;
+                activeRowIndex = Mathf.Clamp(activeRowIndex, 0, rowCount - 1);
+                UiSfx.Play(UiSfx.Kind.Move);
+            }
+            else if (escPressed || eastPressed)
+            {
+                if (openedFromCarousel) SwitchToCarousel();
                 else Close();
             }
         }
+        else
+        {
+            activeRowIndex = Mathf.Clamp(activeRowIndex, 0, Mathf.Max(0, rowCount - 1));
+            var row = rowCount > 0 ? curTab.rows[activeRowIndex] : null;
+
+            if (dy != 0 && rowCount > 0)
+            {
+                activeRowIndex = (activeRowIndex - dy + rowCount) % rowCount;
+                UiSfx.Play(UiSfx.Kind.Move);
+            }
+            else if (dx != 0 && row != null)
+            {
+                if (dx < 0 && row.leftReturnsToTabs != null && row.leftReturnsToTabs())
+                {
+                    focusOnTabs = true;
+                    UiSfx.Play(UiSfx.Kind.Back);
+                }
+                else if (row.onAdjust != null)
+                {
+                    row.onAdjust(dx);
+                }
+                else if (dx < 0)
+                {
+                    focusOnTabs = true;
+                    UiSfx.Play(UiSfx.Kind.Back);
+                }
+            }
+            else if (confirm && row != null)
+            {
+                row.onConfirm?.Invoke();
+            }
+            else if (eastPressed)
+            {
+                // ○ボタン：まず左カテゴリ列へ戻る（カテゴリ列でもう一度○で閉じる）
+                focusOnTabs = true;
+                UiSfx.Play(UiSfx.Kind.Back);
+            }
+            else if (escPressed)
+            {
+                if (openedFromCarousel) SwitchToCarousel();
+                else Close();
+            }
+        }
+    }
+
+    void ReadSettingsDir(Keyboard kb, Gamepad pad, out int dx, out int dy)
+    {
+        dx = 0; dy = 0;
+        if (pad != null)
+        {
+            if (pad.dpad.up.wasPressedThisFrame) dy = 1;
+            else if (pad.dpad.down.wasPressedThisFrame) dy = -1;
+            if (pad.dpad.right.wasPressedThisFrame) dx = 1;
+            else if (pad.dpad.left.wasPressedThisFrame) dx = -1;
+        }
+        if (kb != null)
+        {
+            if (dy == 0)
+            {
+                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) dy = 1;
+                else if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) dy = -1;
+            }
+            if (dx == 0)
+            {
+                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) dx = 1;
+                else if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) dx = -1;
+            }
+        }
+        if (dx != 0 || dy != 0)
+        {
+            settingsNavRepeatAt = Time.unscaledTime + .26f;
+            return;
+        }
+
+        if (Time.unscaledTime < settingsNavRepeatAt) return;
+        if (pad != null)
+        {
+            Vector2 dpad = pad.dpad.ReadValue();
+            Vector2 stick = pad.leftStick.ReadValue();
+            Vector2 v = dpad.sqrMagnitude > .25f ? dpad : stick;
+            if (Mathf.Abs(v.y) >= Mathf.Abs(v.x) && Mathf.Abs(v.y) > .55f) dy = v.y > 0f ? 1 : -1;
+            else if (Mathf.Abs(v.x) > .55f) dx = v.x > 0f ? 1 : -1;
+        }
+        if (kb != null && dx == 0 && dy == 0)
+        {
+            if (kb.rightArrowKey.isPressed || kb.dKey.isPressed) dx = 1;
+            else if (kb.leftArrowKey.isPressed || kb.aKey.isPressed) dx = -1;
+            else if (kb.upArrowKey.isPressed || kb.wKey.isPressed) dy = 1;
+            else if (kb.downArrowKey.isPressed || kb.sKey.isPressed) dy = -1;
+        }
+        if (dx != 0 || dy != 0)
+            settingsNavRepeatAt = Time.unscaledTime + .12f;
     }
 
     void UpdateCarouselInput(Keyboard kb, Gamepad pad, float dt)
@@ -1067,11 +1273,50 @@ public class SettingsMenu : MonoBehaviour
 
     void UpdateSettingsVisuals(float dt)
     {
+        float t = Time.unscaledTime;
+        float pulse = .5f + .5f * Mathf.Sin(t * 7.5f);
+        Color glowCol = Color.Lerp(new Color(.16f, .92f, .86f, 1f), new Color(1f, .94f, .62f, 1f), pulse);
+
         if (tabSlideIndicator != null && activeTab >= 0 && activeTab < tabs.Count)
         {
             float targetY = tabs[activeTab].buttonRect.anchoredPosition.y;
             tabIndicatorY = Mathf.Lerp(tabIndicatorY, targetY, 1f - Mathf.Exp(-16f * dt));
             tabSlideIndicator.anchoredPosition = new Vector2(0f, tabIndicatorY);
+        }
+
+        // 左カテゴリ列のフォーカス枠＆▶カーソル表示
+        if (tabFocusOutline != null)
+        {
+            tabFocusOutline.gameObject.SetActive(focusOnTabs);
+            if (focusOnTabs) { tabFocusOutline.color = glowCol; tabFocusOutline.SetVerticesDirty(); }
+        }
+        if (tabFocusArrow != null)
+        {
+            tabFocusArrow.gameObject.SetActive(focusOnTabs);
+            if (focusOnTabs) tabFocusArrow.anchoredPosition = new Vector2(-152f + Mathf.Sin(t * 8f) * 4.5f, 0f);
+        }
+
+        // 右設定項目列のフォーカス枠＆▶カーソル＋選択中カードの背景ハイライト
+        var curTab = tabs[activeTab];
+        bool showRowFocus = !focusOnTabs && curTab.rows.Count > 0;
+        if (rowFocusCursor != null)
+        {
+            rowFocusCursor.gameObject.SetActive(showRowFocus);
+            if (showRowFocus)
+            {
+                activeRowIndex = Mathf.Clamp(activeRowIndex, 0, curTab.rows.Count - 1);
+                var row = curTab.rows[activeRowIndex];
+                rowFocusCursor.anchoredPosition = Vector2.Lerp(rowFocusCursor.anchoredPosition, row.cardRect.anchoredPosition, 1f - Mathf.Exp(-18f * dt));
+                rowFocusCursor.SetAsLastSibling();
+                if (rowFocusOutline != null) { rowFocusOutline.color = glowCol; rowFocusOutline.SetVerticesDirty(); }
+                if (rowFocusArrow != null) rowFocusArrow.anchoredPosition = new Vector2(-534f + Mathf.Sin(t * 8f) * 4.5f, 0f);
+            }
+        }
+        for (int i = 0; i < curTab.rows.Count; i++)
+        {
+            var r = curTab.rows[i];
+            bool focused = showRowFocus && i == activeRowIndex;
+            if (r.bg != null) r.bg.color = Color.Lerp(r.bg.color, focused ? CardFillActive : CardFill, 1f - Mathf.Exp(-14f * dt));
         }
     }
 
@@ -1106,7 +1351,9 @@ public class SettingsMenu : MonoBehaviour
         {
             previousNavigation = EventSystem.current.sendNavigationEvents;
             previousSelection = EventSystem.current.currentSelectedGameObject;
-            EventSystem.current.sendNavigationEvents = true;
+            // SettingsMenu独自の十字ボタン操作と二重反応しないよう自動ナビゲーションを停止
+            EventSystem.current.sendNavigationEvents = false;
+            EventSystem.current.SetSelectedGameObject(null);
         }
 
         UiSfx.Suppress(.25f);
@@ -1128,6 +1375,8 @@ public class SettingsMenu : MonoBehaviour
             settingsRoot.gameObject.SetActive(true);
             headerBackBtn.gameObject.SetActive(false);
             ribbon.SetMode("SETTINGS", -290f, 10f);
+            focusOnTabs = true;
+            activeRowIndex = 0;
             SelectTab(activeTab, animate: false);
         }
 
@@ -1138,8 +1387,6 @@ public class SettingsMenu : MonoBehaviour
             {
                 var items = UiMotion.Children(tabs[activeTab].pageRoot, true);
                 UiMotion.StaggerIn(items, 0f, .035f, _ => new Vector2(44f, 0f), .24f, true);
-                if (EventSystem.current != null && tabs[activeTab].firstControl != null)
-                    tabs[activeTab].firstControl.Select();
             }
         });
     }

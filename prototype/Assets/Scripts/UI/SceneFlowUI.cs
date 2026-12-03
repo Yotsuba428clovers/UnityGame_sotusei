@@ -25,6 +25,7 @@ public class SceneFlowUI : MonoBehaviour
     BattleLobby lobby;
     UiSlitWipe helpWipe;
     public bool LobbyOpen => lobby != null && lobby.gameObject.activeSelf;
+    public bool LobbyInPreparation => LobbyOpen && lobby.CurrentPhase == BattleLobby.LobbyPhase.Preparation;
     public bool ShopOpen => lobby != null && lobby.ShopOpen;
 
     void Awake()
@@ -54,11 +55,26 @@ public class SceneFlowUI : MonoBehaviour
                 UiShine.Attach((RectTransform)primaryButton.transform, new Color(1f, .99f, .88f, .44f), 3.6f);
             }
         }
-        else if (EventSystem.current != null)
+        else
         {
-            // 戦闘中のパッド決定ボタンは回避に使うためUIナビゲーションを送らない
-            EventSystem.current.sendNavigationEvents = false;
-            EventSystem.current.SetSelectedGameObject(null);
+            if (EventSystem.current != null)
+            {
+                // 戦闘中のパッド決定ボタンは回避に使うためUIナビゲーションを送らない
+                EventSystem.current.sendNavigationEvents = false;
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+            // 戦闘シーンのメニュー帰還ボタンを安全余白36pxで左上へ整列
+            if (primaryButton != null)
+            {
+                var rt = primaryButton.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+                    rt.pivot = new Vector2(0f, 1f);
+                    rt.anchoredPosition = new Vector2(36f, -24f);
+                    rt.sizeDelta = new Vector2(154f, 40f);
+                }
+            }
         }
 
         StartCoroutine(Reveal());
@@ -187,6 +203,15 @@ public class SceneFlowUI : MonoBehaviour
             bool show = !battlePlayer || !battlePlayer.IsUltimateWindup;
             if (primaryButton.gameObject.activeSelf != show) primaryButton.gameObject.SetActive(show);
         }
+        if (titleScreen && !transitioning && !openingLobby && !LobbyOpen && !SettingsMenu.IsOpen && (help == null || !help.gameObject.activeSelf))
+        {
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null && primaryButton != null)
+            {
+                var pad = Gamepad.current;
+                if (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.dpad.ReadValue().sqrMagnitude > .2f || pad.leftStick.ReadValue().sqrMagnitude > .3f))
+                    primaryButton.Select();
+            }
+        }
         if (emblem != null && !openingLobby)
         {
             emblem.localEulerAngles = new Vector3(0f, 0f, -Time.unscaledTime * 8f);
@@ -291,14 +316,24 @@ public class SceneFlowUI : MonoBehaviour
             StartCoroutine(ChangeScene("TitleScene"));
     }
 
+    public void OpenSettings()
+    {
+        if (transitioning || openingLobby) return;
+        var settings = GetComponent<SettingsMenu>();
+        if (settings == null) settings = gameObject.AddComponent<SettingsMenu>();
+        settings.Open();
+    }
+
     public void ToggleHelp()
     {
-        if (transitioning || openingLobby || helpClosing || help == null || SettingsMenu.IsOpen || LobbyOpen) return;
+        if (transitioning || openingLobby || helpClosing || help == null || SettingsMenu.IsOpen) return;
         bool show = !help.gameObject.activeSelf;
         if (show)
         {
+            help.transform.SetAsLastSibling();
+            if (curtain != null) curtain.transform.SetAsLastSibling();
             help.gameObject.SetActive(true);
-            content.interactable = false;
+            if (!LobbyOpen && content != null) content.interactable = false;
             UiSfx.Play(UiSfx.Kind.Open);
             var close = help.GetComponentInChildren<Button>();
             if (close != null) close.Select();
@@ -315,15 +350,21 @@ public class SceneFlowUI : MonoBehaviour
                 {
                     helpClosing = false;
                     help.gameObject.SetActive(false);
-                    content.interactable = true;
-                    if (primaryButton != null) primaryButton.Select();
+                    if (!LobbyOpen && content != null)
+                    {
+                        content.interactable = true;
+                        if (primaryButton != null) primaryButton.Select();
+                    }
                 });
             }
             else
             {
                 help.gameObject.SetActive(false);
-                content.interactable = true;
-                if (primaryButton != null) primaryButton.Select();
+                if (!LobbyOpen && content != null)
+                {
+                    content.interactable = true;
+                    if (primaryButton != null) primaryButton.Select();
+                }
             }
         }
     }

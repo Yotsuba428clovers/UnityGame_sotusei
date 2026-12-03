@@ -340,6 +340,8 @@ public class CombatPresentation : MonoBehaviour
 
         CombatPulse.Create(position + Vector3.up * .35f, col, 3.8f, .32f);
         CustomCombatVfx.SpawnCrescentWave(position, forward, col, 2.85f, 6f, 2.4f, .30f);
+        if (self != null && self.cachedPlayer != null)
+            CustomCombatVfx.SpawnCharacterAfterimage(self.cachedPlayer.transform, col, .55f);
         DamagePopup.SpawnText(position + Vector3.up * 2.25f,
             UiLanguage.Pick("特殊切替斬り！", "SHIFT SLASH!"),
             Color.Lerp(col, Color.white, .32f), true);
@@ -392,6 +394,9 @@ public class CombatPresentation : MonoBehaviour
         }
 
         StatusCutIn.ShowReaction(opener, finisher, focusedBonus, wardBroken);
+        HUD.PushFeed(wardBroken ? "WARD BREAK" : "REACTION",
+            ElementReactions.Name(opener, finisher),
+            wardBroken ? new Color(1f, .86f, .32f) : ElementUtil.GetColor(finisher));
         if (wardBroken)
         {
             CombatPulse.Create(position + Vector3.up * .75f, new Color(1f, .86f, .32f), 3.2f, .36f);
@@ -444,8 +449,11 @@ public class CombatPresentation : MonoBehaviour
         self.dodgeUntil = self.dodgeStarted + Mathf.Max(.05f, self.justDodgeDuration);
         self.flashColor = Color.Lerp(self.justDodgeColor, Color.white, .35f);
         self.flashAlpha = .20f;
-        var ground = CombatPulse.Create(position, self.justDodgeColor, 3.4f, .46f);
+        var ground = CombatPulse.Create(position, self.justDodgeColor, 3.2f, .48f);
         if (ground != null) ground.name = "Just Dodge Ground Ring";
+        if (self.cachedPlayer == null) self.cachedPlayer = FindFirstObjectByType<PlayerCombat>();
+        if (self.cachedPlayer != null)
+            CustomCombatVfx.SpawnCharacterAfterimage(self.cachedPlayer.transform, self.justDodgeColor, .65f);
         var halo = CombatPulse.Create(position + Vector3.up, Color.white, 1.55f, .34f);
         if (halo != null)
         {
@@ -472,6 +480,7 @@ public class CombatPresentation : MonoBehaviour
         StatusCutIn.ShowStatus("PERFECT DODGE", "ジャスト回避！", "PERFECT DODGE!",
             "今だ！攻撃 [□ / △] でカウンター反撃！",
             "Strike now [□ / △] for Counter Slash!", element, 2);
+        HUD.PushFeed("DODGE", UiLanguage.Pick("ジャスト回避！", "PERFECT DODGE!"), self.justDodgeColor);
     }
 
     // ジャスト回避直後の高速反撃「カウンター反撃！」演出

@@ -86,6 +86,12 @@ public class PlayerCombat : MonoBehaviour
     public float LastSwitchAt { get; private set; } = float.NegativeInfinity;
     public float LastShiftSlashAt { get; private set; } = float.NegativeInfinity;
     public float LastCounterAt { get; private set; } = float.NegativeInfinity;
+    public float LastSpecialAt { get; private set; } = float.NegativeInfinity;
+    public int TutorialLightHits { get; private set; }
+    public int TutorialHeavyHits { get; private set; }
+
+    public void FillGaugeForTutorial() => Gauge = maxGauge;
+    public void ResetTutorialCounters() { TutorialLightHits = 0; TutorialHeavyHits = 0; }
 
     PlayerController controller;
     PlayerInputs input;
@@ -352,6 +358,7 @@ public class PlayerCombat : MonoBehaviour
         move = next;
         if (next == Move.Light1 || next == Move.Light2 || next == Move.Light3) LastLightAt = Time.unscaledTime;
         else if (next == Move.Strong || next == Move.Branch || next == Move.ShiftSlash || next == Move.CounterSlash) LastHeavyAt = Time.unscaledTime;
+        else if (next == Move.Special) LastSpecialAt = Time.unscaledTime;
         attackElement = CurrentElement;
         timing = next == Move.Light1 ? Light1 : next == Move.Light2 ? Light2 :
             next == Move.Light3 ? Light3 : next == Move.ShiftSlash ? ShiftTiming :
@@ -681,6 +688,8 @@ public class PlayerCombat : MonoBehaviour
             enemy.DamageBreak(move == Move.Special ? 45f : 25f);
         bool first = hits == 0;
         hits++;
+        if (IsLight) TutorialLightHits++;
+        else if (move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash || move == Move.CounterSlash) TutorialHeavyHits++;
         float gaugeMul = InWindDomain ? 1.25f : 1f;
         if (move != Move.Special && (hits <= 6 || enemy.isBoss)) AddGauge((enemy.isBoss ? gaugePerHit * 2f : gaugePerHit) * gaugeMul);
         GameManager.Instance?.AddCombo(1);
@@ -766,7 +775,15 @@ public class PlayerCombat : MonoBehaviour
         }
 
         FinishAttack();
-        Hp = Mathf.Max(0f, Hp - damage);
+        if (BattleLoadout.IsTutorial)
+        {
+            // チュートリアル中は戦闘不能にならず安全に回避・反撃練習できる
+            Hp = Mathf.Max(maxHp * .30f, Hp - damage * .35f);
+        }
+        else
+        {
+            Hp = Mathf.Max(0f, Hp - damage);
+        }
         GameManager.Instance?.RecordPlayerDamage(damage);
         invincibleUntil = Time.time + damageInvincibility;
         squash?.Squash(.24f, 3f);

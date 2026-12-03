@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public enum BattleStage { Meadow, Storm }
-public enum BattleMode { Standard, Endless }
+public enum BattleMode { Standard, Endless, Tutorial }
 
 // シーン遷移と再挑戦の間、選択した戦場・2属性・モードを保持する
 public static class BattleLoadout
@@ -16,6 +16,7 @@ public static class BattleLoadout
     public static BattleStage SelectedStage => deployed ? chosenStage : StageForScene(SceneManager.GetActiveScene().name);
     public static BattleMode SelectedMode => deployed ? chosenMode : BattleMode.Standard;
     public static bool IsEndless => SelectedMode == BattleMode.Endless;
+    public static bool IsTutorial => SelectedMode == BattleMode.Tutorial;
     public static Element Primary => deployed ? primary : RecommendedPrimary(SelectedStage);
     public static Element Secondary => deployed ? secondary : RecommendedSecondary(SelectedStage);
 

@@ -69,7 +69,7 @@ public static class EpicToonCatalogSetup
             LoadGo("Combat/Death/Souls/SoulFireDeath.prefab"),
             LoadGo("Combat/Death/Souls/SoulFrostDeath.prefab"),
             LoadGo("Combat/Death/Souls/SoulMysticDeath.prefab"),
-            LoadGo("Combat/Death/Souls/SoulCuteDeath.prefab")
+            LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionGreen.prefab")
         };
 
         // 属性ヒット魔法スパーク
