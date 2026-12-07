@@ -27,7 +27,6 @@ public class CombatPresentation : MonoBehaviour
 
     BattleVfxAudioCatalog catalog;
     readonly GameObject[] strikeEffects = new GameObject[4];
-    GameObject finishingImpact;
     float nextWarning, nextSlam;
     Color flashColor;
     Image flash;
@@ -78,7 +77,9 @@ public class CombatPresentation : MonoBehaviour
         string[] colors = { "Red", "Blue", "Yellow", "Green" };
         for (int i = 0; i < colors.Length; i++)
             strikeEffects[i] = Resources.Load<GameObject>("SwordHitMini" + colors[i]);
-        finishingImpact = Resources.Load<GameObject>("SwordHitYellowCritical");
+        // 雷テーマカラー厳守：雷ヒットは黄色ではなくカタログの紫ヒットを使用
+        if (catalog != null && catalog.elementHitMagic != null && catalog.elementHitMagic.Length > 2 && catalog.elementHitMagic[2] != null)
+            strikeEffects[2] = catalog.elementHitMagic[2];
 
         ambience = gameObject.AddComponent<AudioSource>();
         ambience.clip = generated[5];
@@ -204,103 +205,165 @@ public class CombatPresentation : MonoBehaviour
         self.audioSource.PlayOneShot(clip, volume);
     }
 
-    // 通常コンボの斬撃弧（剣の軌道に完全一致：1段目=右→左横薙ぎ / 2段目=左→右逆横薙ぎ / 3段目=下→上斬り上げ）
-    public static void PlayLightSlashFx(Vector3 pos, Vector3 forward, int step)
+    // 通常コンボの斬撃弧（装備中の属性色を上品に乗せ、強攻撃の鮮烈さとのメリハリを保つ）
+    public static void PlayLightSlashFx(Vector3 pos, Vector3 forward, int step, Element? equippedElement = null)
     {
         var self = Instance;
         if (self == null || self.catalog == null) return;
         Quaternion look = Quaternion.LookRotation(forward, Vector3.up);
         Vector3 center = pos + Vector3.up * 1.05f + forward * .75f;
+        Color softCol = equippedElement.HasValue
+            ? Color.Lerp(ElementUtil.GetColor(equippedElement.Value), Color.white, .36f)
+            : new Color(.68f, .92f, 1f);
+
         if (step >= 3)
         {
-            // 3段目：斬り上げ（斜め縦軌道 70°）
-            CustomCombatVfx.SpawnCrescentWave(pos, forward, new Color(.68f, .92f, 1f), 2.15f, 70f, 1.8f, .24f);
-            if (self.catalog.cfxrSwordSpiral != null && self.catalog.cfxrSwordSpiral.Length > 2 && self.catalog.cfxrSwordSpiral[2] != null)
-                Fx.PlayTinted(self.catalog.cfxrSwordSpiral[2], pos + Vector3.up * 1.05f + forward * .45f, look * Quaternion.Euler(0f, 0f, 70f), .72f, new Color(.78f, .96f, 1f), .85f, .55f);
+            // 3段目：斬り上げ（斜め縦軌道 70°＋装備属性の淡い発光弧）
+            CustomCombatVfx.SpawnCrescentWave(pos, forward, softCol, 2.25f, 70f, 1.9f, .25f);
+            GameObject spiral = self.catalog.cfxrSwordThinSpiralPlain != null
+                ? self.catalog.cfxrSwordThinSpiralPlain
+                : (self.catalog.cfxrSwordSpiral != null && self.catalog.cfxrSwordSpiral.Length > 2 ? self.catalog.cfxrSwordSpiral[2] : null);
+            if (spiral != null)
+                Fx.PlayTinted(spiral, pos + Vector3.up * 1.05f + forward * .45f, look * Quaternion.Euler(0f, 0f, 70f), .76f, softCol, .90f, .52f);
             if (self.catalog.lightFinisherSlash != null)
-                Fx.Play(self.catalog.lightFinisherSlash, center, look * Quaternion.Euler(20f, 0f, 0f), .58f, .50f);
+                Fx.PlayTinted(self.catalog.lightFinisherSlash, center, look * Quaternion.Euler(20f, 0f, 0f), .60f, softCol, .78f, .48f);
         }
         else
         {
-            // 1段目・2段目：完全水平の横薙ぎ払い（SwordSlashThinWhite は内部270°なので X+90° で水平に寝かせる）
+            // 1段目・2段目：完全水平の横薙ぎ払い（装備属性の鋭い細軌跡を重ねる）
             bool rev = step == 2;
             Quaternion etfxRot = look * Quaternion.Euler(90f, rev ? 180f : 0f, rev ? -10f : 10f);
             Quaternion namuRot = look * Quaternion.Euler(0f, rev ? 180f : 0f, rev ? -10f : 10f);
             GameObject namu = rev ? self.catalog.namuLightSlash2 : self.catalog.namuLightSlash1;
             if (namu != null)
-                Fx.Play(namu, center, namuRot, .58f, .45f);
+                Fx.PlayTinted(namu, center, namuRot, .56f, softCol, .62f, .42f);
             if (self.catalog.lightSlash != null)
-                Fx.Play(self.catalog.lightSlash, center, etfxRot, .52f, .45f);
+                Fx.PlayTinted(self.catalog.lightSlash, center, etfxRot, .52f, softCol, .76f, .42f);
+            if (self.catalog.cfxrSwordThinSpiralPlain != null)
+                Fx.PlayTinted(self.catalog.cfxrSwordThinSpiralPlain, pos + Vector3.up * 1.02f, look * Quaternion.Euler(0f, rev ? 180f : 0f, rev ? -8f : 8f), .58f, softCol, .86f, .40f);
         }
     }
 
-    // 属性強攻撃・分岐フィニッシュ（剣軌道に一致する斜め袈裟／水平大薙ぎ・属性色100%統一・適正サイズ）
+    // 属性強攻撃・分岐フィニッシュ（既存アセット多層斬撃 × Tripo 3D属性造形・テーマカラー100%厳守）
     public static void PlayElementSlashFx(Vector3 pos, Vector3 forward, Element element, bool branch)
     {
         var self = Instance;
         if (self == null) return;
         Color elemCol = ElementUtil.GetColor(element);
         float rollDeg = branch ? -8f : -16f;
-        CustomCombatVfx.SpawnCrescentWave(pos, forward, elemCol, branch ? 2.65f : 2.20f, rollDeg, branch ? 2.2f : 1.7f, .26f);
+        CustomCombatVfx.SpawnCrescentWave(pos, forward, elemCol, branch ? 2.75f : 2.25f, rollDeg, branch ? 2.3f : 1.8f, .27f);
         if (self.catalog == null) return;
         int idx = (int)element;
         Quaternion look = Quaternion.LookRotation(forward, Vector3.up);
         Vector3 slashPos = pos + Vector3.up * 1.05f + forward * .75f;
+        Vector3 impactPt = pos + forward * (branch ? 2.55f : 2.05f);
 
-        // 1) 氷専用の横水飛沫斬撃（他属性は色不一致を防ぐため使わない）
+        // 1) 氷専用の横水飛沫斬撃
         if (self.catalog.namuElementSlash != null && idx < self.catalog.namuElementSlash.Length && self.catalog.namuElementSlash[idx] != null)
-            Fx.Play(self.catalog.namuElementSlash[idx], slashPos, look * Quaternion.Euler(0f, 0f, rollDeg), branch ? .76f : .64f, .55f);
+            Fx.Play(self.catalog.namuElementSlash[idx], slashPos, look * Quaternion.Euler(0f, 0f, rollDeg), branch ? .78f : .64f, .55f);
 
         // 2) Cartoon FX Remaster 水平360°螺旋剣軌跡（炎/氷は純正色、雷は紫染め、風はエメラルド染め）
         if (self.catalog.cfxrSwordSpiral != null && idx < self.catalog.cfxrSwordSpiral.Length && self.catalog.cfxrSwordSpiral[idx] != null)
         {
             Quaternion spiralRot = look * Quaternion.Euler(0f, 0f, rollDeg);
-            float sc = branch ? .88f : .72f;
+            float sc = branch ? .90f : .74f;
             if (element == Element.Lightning || element == Element.Wind)
                 Fx.PlayTinted(self.catalog.cfxrSwordSpiral[idx], pos + Vector3.up * 1.0f, spiralRot, sc, elemCol, .96f, .62f);
             else
                 Fx.Play(self.catalog.cfxrSwordSpiral[idx], pos + Vector3.up * 1.0f, spiralRot, sc, .62f);
         }
 
-        // 3) Epic Toon FX 属性斬撃（X+90° で水平面へ正確に寝かせ、サイズも周囲の敵が見える適正値へ）
+        // 3) Epic Toon FX 属性斬撃＋属性剣波（4属性純正カラー）
         if (self.catalog.elementSlash != null && idx < self.catalog.elementSlash.Length && self.catalog.elementSlash[idx] != null)
         {
             Quaternion etfxRot = look * Quaternion.Euler(branch ? 90f : 76f, 0f, rollDeg);
-            Fx.Play(self.catalog.elementSlash[idx], slashPos, etfxRot, branch ? .72f : .60f, .55f);
+            Fx.Play(self.catalog.elementSlash[idx], slashPos, etfxRot, branch ? .74f : .60f, .55f);
         }
+        if (self.catalog.elementSwordWave != null && idx < self.catalog.elementSwordWave.Length && self.catalog.elementSwordWave[idx] != null)
+            Fx.Play(self.catalog.elementSwordWave[idx], slashPos + forward * .35f, look, branch ? .78f : .56f, .58f);
 
-        // 分岐フィニッシュ時は爆破ではなく、属性の軽いヒット火花とノヴァリングのみ添える
+        // 4) Tripo 3D立体属性エフェクト造形（原神・リリンク着想の空間演出）
+        SpawnTripoElementSignature(impactPt, element, branch ? .92f : .58f, branch);
+
+        // 分岐フィニッシュ時は属性魔法陣＋クリーンなノヴァリングを地面へ添える
         if (branch)
         {
-            Vector3 impactPt = pos + forward * 1.8f;
             if (self.catalog.elementNova != null && idx < self.catalog.elementNova.Length && self.catalog.elementNova[idx] != null)
-                Fx.Play(self.catalog.elementNova[idx], impactPt + Vector3.up * .25f, Quaternion.identity, .65f, .70f);
+                Fx.Play(self.catalog.elementNova[idx], impactPt + Vector3.up * .25f, Quaternion.identity, .68f, .72f);
+            PlayElementMagicCircle(self.catalog, impactPt, element, .62f, .72f);
         }
 
         if (self.catalog.elementSwingSfx != null && idx < self.catalog.elementSwingSfx.Length && self.catalog.elementSwingSfx[idx] != null)
             self.audioSource.PlayOneShot(self.catalog.elementSwingSfx[idx], self.soundVolume * (branch ? .88f : .68f));
     }
 
-    // 炎ULT専用：爆破ではなく紅蓮の水平360°螺旋斬撃＋炎ゴースト＋紅蓮ノヴァで敵の視認性を保ちながら華やかに炸裂
+    // 属性別のTripo 3D立体造形スポーン（強攻撃・派生・カウンター・反応から共通利用）
+    public static void SpawnTripoElementSignature(Vector3 pos, Element element, float scale, bool intense)
+    {
+        switch (element)
+        {
+            case Element.Fire:
+                CustomCombatVfx.SpawnFirePillar(pos, scale, intense ? .88f : .66f);
+                break;
+            case Element.Ice:
+                CustomCombatVfx.SpawnIceSpire(pos, scale * .95f, intense ? .94f : .72f, intense);
+                break;
+            case Element.Lightning:
+                CustomCombatVfx.SpawnThunderLance(pos, scale * .92f, intense ? .74f : .58f, 16f);
+                break;
+            case Element.Wind:
+                CustomCombatVfx.SpawnWindCyclone(pos, scale * 1.05f, intense ? .92f : .70f, intense ? 2 : 1);
+                break;
+        }
+    }
+
+    static void PlayElementMagicCircle(BattleVfxAudioCatalog cat, Vector3 pos, Element element, float scale, float duration)
+    {
+        if (cat == null || cat.elementMagicCircle == null) return;
+        int idx = (int)element;
+        if (idx >= cat.elementMagicCircle.Length || cat.elementMagicCircle[idx] == null) return;
+        Color col = ElementUtil.GetColor(element);
+        Vector3 ground = pos;
+        if (ArenaGeometry.SampleMeadowFloor(pos, out var floor)) ground.y = floor.point.y + .14f;
+        else ground.y += .14f;
+        Fx.PlayTinted(cat.elementMagicCircle[idx], ground, Quaternion.identity, scale * .72f, col, .95f, duration);
+    }
+
+    // 炎ULT専用：4本のTripo紅蓮火柱が包囲噴出＋立体紅蓮魔法陣＋螺旋火炎斬撃＋火の粉雨
     public static void FireUltImpact(Vector3 position, Vector3 forward)
     {
         var self = Instance;
         Color fireCol = ElementUtil.GetColor(Element.Fire);
-        Quaternion look = Quaternion.LookRotation(forward.sqrMagnitude > .01f ? forward : Vector3.forward, Vector3.up);
+        Vector3 dir = forward.sqrMagnitude > .01f ? forward.normalized : Vector3.forward;
+        Quaternion look = Quaternion.LookRotation(dir, Vector3.up);
+        // 4) 炎ULTは純紅蓮の3D火柱＋立体魔法陣＋螺旋火炎で視界とテーマカラーを完全維持
         if (self != null && self.catalog != null)
         {
-            if (self.catalog.cfxrSwordSpiral != null && self.catalog.cfxrSwordSpiral[0] != null)
-                Fx.Play(self.catalog.cfxrSwordSpiral[0], position + Vector3.up * 1.05f, look, 1.35f, .85f);
+            if (self.catalog.elementSwordSpin != null && self.catalog.elementSwordSpin[0] != null)
+                Fx.Play(self.catalog.elementSwordSpin[0], position + Vector3.up * 1.05f, look, 1.30f, .88f);
+            if (self.catalog.elementSwordWave != null && self.catalog.elementSwordWave[0] != null)
+                Fx.Play(self.catalog.elementSwordWave[0], position + Vector3.up * 1.0f + dir * 1.2f, look, 1.20f, .75f);
             if (self.catalog.elementNova != null && self.catalog.elementNova[0] != null)
-                Fx.Play(self.catalog.elementNova[0], position + Vector3.up * .25f, Quaternion.identity, 1.25f, 1.0f);
+                Fx.Play(self.catalog.elementNova[0], position + Vector3.up * .45f, Quaternion.identity, 1.25f, 1.05f);
             if (self.catalog.elementSoulGhost != null && self.catalog.elementSoulGhost[0] != null)
                 Fx.Play(self.catalog.elementSoulGhost[0], position + Vector3.up * 1.1f, Quaternion.identity, 1.25f, 1.35f);
+            if (self.catalog.cfxrSparksRain != null)
+                Fx.PlayTinted(self.catalog.cfxrSparksRain, position + Vector3.up * 1.6f, Quaternion.identity, 1.15f, fireCol, .95f, 1.25f);
         }
-        CustomCombatVfx.SpawnShockwaveDome(position, fireCol, 5.8f, .44f);
-        CombatPulse.Create(position + Vector3.up * .25f, fireCol, 6.8f, .42f);
+
+        // 4方向へ噴き上がるTripo紅蓮火柱＋中央の立体紅蓮魔法陣（視界中央は開けて敵を視認可能）
+        CustomCombatVfx.SpawnArcaneSigil(position, fireCol, 1.65f, 1.10f, false, default, 125f);
+        for (int i = 0; i < 4; i++)
+        {
+            float ang = (i * 90f + 45f) * Mathf.Deg2Rad;
+            Vector3 ringPos = position + (Quaternion.Euler(0f, i * 90f + 45f, 0f) * dir) * 3.6f;
+            CustomCombatVfx.SpawnFirePillar(ringPos, 1.12f, 1.05f);
+        }
+        CustomCombatVfx.SpawnShockwaveDome(position, fireCol, 6.0f, .46f);
+        CombatPulse.Create(position + Vector3.up * .25f, fireCol, 7.0f, .44f);
     }
 
-    // コンボ〆の特殊属性切替攻撃「シフトスラッシュ！」（水平360°斬撃・適正サイズ・色一致）
+    // コンボ〆の特殊属性切替攻撃「シフトスラッシュ！」（3D立体魔法陣＋回転属性斬り・リリンク風）
     public static void ShiftSlashImpact(Vector3 position, Vector3 forward, Element newElement)
     {
         var self = Instance;
@@ -318,14 +381,17 @@ public class CombatPresentation : MonoBehaviour
                 if (self.catalog.cfxrSwordSpiral != null && idx < self.catalog.cfxrSwordSpiral.Length && self.catalog.cfxrSwordSpiral[idx] != null)
                 {
                     if (newElement == Element.Lightning || newElement == Element.Wind)
-                        Fx.PlayTinted(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, .96f, col, .96f, .68f);
+                        Fx.PlayTinted(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, .98f, col, .96f, .68f);
                     else
-                        Fx.Play(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, .96f, .68f);
+                        Fx.Play(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, .98f, .68f);
                 }
                 if (self.catalog.elementShiftWhirlwind != null && idx < self.catalog.elementShiftWhirlwind.Length && self.catalog.elementShiftWhirlwind[idx] != null)
-                    Fx.Play(self.catalog.elementShiftWhirlwind[idx], position + Vector3.up * 1.0f, look, 1.0f, .70f);
+                    Fx.Play(self.catalog.elementShiftWhirlwind[idx], position + Vector3.up * 1.0f, look, 1.02f, .70f);
+                if (self.catalog.elementSwordSpin != null && idx < self.catalog.elementSwordSpin.Length && self.catalog.elementSwordSpin[idx] != null)
+                    Fx.Play(self.catalog.elementSwordSpin[idx], position + Vector3.up * 1.02f, look, .86f, .65f);
                 if (self.catalog.elementNova != null && idx < self.catalog.elementNova.Length && self.catalog.elementNova[idx] != null)
-                    Fx.Play(self.catalog.elementNova[idx], position + Vector3.up * .25f, Quaternion.identity, .82f, .75f);
+                    Fx.Play(self.catalog.elementNova[idx], position + Vector3.up * .25f, Quaternion.identity, .84f, .75f);
+                PlayElementMagicCircle(self.catalog, position, newElement, .85f, .75f);
 
                 if (self.catalog.shiftSlashFlashSfx != null)
                     self.audioSource.PlayOneShot(self.catalog.shiftSlashFlashSfx, self.soundVolume * .95f);
@@ -338,6 +404,7 @@ public class CombatPresentation : MonoBehaviour
             Rumble.Play(.20f, .62f, .14f);
         }
 
+        CustomCombatVfx.SpawnArcaneSigil(position, col, 1.25f, .78f, false, default, 230f);
         CombatPulse.Create(position + Vector3.up * .35f, col, 3.8f, .32f);
         CustomCombatVfx.SpawnCrescentWave(position, forward, col, 2.85f, 6f, 2.4f, .30f);
         if (self != null && self.cachedPlayer != null)
@@ -347,14 +414,17 @@ public class CombatPresentation : MonoBehaviour
             Color.Lerp(col, Color.white, .32f), true);
     }
 
-    // 属性反応発動時（爆破を廃止し、属性ゴースト＋クリーンなノヴァ＋十字斬り火花で敵が見える爽快演出）
+    // 属性反応発動時（2色共鳴3D魔法陣＋属性ゴースト＋クリーンなノヴァ＋十字斬り火花・リリンク/スタレ風）
     public static void ReactionImpact(Vector3 position, Element opener, Element finisher, bool focusedBonus, bool wardBroken)
     {
         var self = Instance;
         int idx = (int)finisher;
+        Color col = ElementUtil.GetColor(finisher);
+        // 2色共鳴の3D立体魔法陣（起点属性の外輪 × 発動属性の逆回転内輪）
+        CustomCombatVfx.SpawnDualReactionSigil(position, opener, finisher, focusedBonus ? 1.18f : 1.0f);
+
         if (self != null)
         {
-            Color col = ElementUtil.GetColor(finisher);
             self.flashColor = Color.Lerp(col, Color.white, .35f);
             self.flashAlpha = Mathf.Max(self.flashAlpha, wardBroken ? .18f : .12f);
 
@@ -365,6 +435,8 @@ public class CombatPresentation : MonoBehaviour
                     Fx.Play(self.catalog.elementSoulGhost[idx], position + Vector3.up * .95f, Quaternion.identity, focusedBonus ? 1.05f : .90f, 1.25f);
                 if (self.catalog.elementReactionBurst != null && idx < self.catalog.elementReactionBurst.Length && self.catalog.elementReactionBurst[idx] != null)
                     Fx.Play(self.catalog.elementReactionBurst[idx], position + Vector3.up * .85f, Quaternion.identity, focusedBonus ? .95f : .78f, 1.05f);
+                if (self.catalog.elementSwordHitCrit != null && idx < self.catalog.elementSwordHitCrit.Length && self.catalog.elementSwordHitCrit[idx] != null)
+                    Fx.Play(self.catalog.elementSwordHitCrit[idx], position + Vector3.up * 1.1f, Camera.main != null ? Camera.main.transform.rotation : Quaternion.identity, .78f, .60f);
                 if (self.catalog.cfxrSwordCrossHit != null && idx < self.catalog.cfxrSwordCrossHit.Length && self.catalog.cfxrSwordCrossHit[idx] != null)
                 {
                     if (finisher == Element.Lightning)
@@ -379,6 +451,8 @@ public class CombatPresentation : MonoBehaviour
                 {
                     if (self.catalog.wardBreakBurst != null)
                         Fx.Play(self.catalog.wardBreakBurst, position + Vector3.up * 1.05f, Quaternion.identity, .95f, .95f);
+                    if (self.catalog.cfxrFallingStars != null)
+                        Fx.PlayTinted(self.catalog.cfxrFallingStars, position + Vector3.up * 1.2f, Quaternion.identity, .90f, col, .75f, 1.10f);
                     if (self.catalog.wardBreakSparkleSfx != null)
                         self.audioSource.PlayOneShot(self.catalog.wardBreakSparkleSfx, self.soundVolume * 1.0f);
                     if (self.catalog.wardBreakSharpSfx != null)
@@ -399,6 +473,7 @@ public class CombatPresentation : MonoBehaviour
             wardBroken ? new Color(1f, .86f, .32f) : ElementUtil.GetColor(finisher));
         if (wardBroken)
         {
+            CustomCombatVfx.SpawnArcaneSigil(position + Vector3.up * 1.2f, new Color(1f, .88f, .36f), 1.35f, .88f, true, default, 240f);
             CombatPulse.Create(position + Vector3.up * .75f, new Color(1f, .86f, .32f), 3.2f, .36f);
             DamagePopup.SpawnText(position + Vector3.up * 2.45f, UiLanguage.Pick("結界破壊！", "WARD BREAK!"), new Color(1f, .90f, .35f), true);
         }
@@ -460,11 +535,13 @@ public class CombatPresentation : MonoBehaviour
             halo.name = "Just Dodge Halo";
             halo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         }
+        Color elemDodgeCol = Color.Lerp(ElementUtil.GetColor(element), Color.white, .22f);
+        CustomCombatVfx.SpawnArcaneSigil(position + Vector3.up * 1.05f, elemDodgeCol, 1.05f, .64f, true, default, 280f);
         if (self.catalog != null)
         {
             int idx = (int)element;
             if (self.catalog.cfxrJustDodgeGlow != null)
-                Fx.Play(self.catalog.cfxrJustDodgeGlow, position + Vector3.up * 1.0f, Quaternion.identity, .90f, .65f);
+                Fx.PlayTinted(self.catalog.cfxrJustDodgeGlow, position + Vector3.up * 1.0f, Quaternion.identity, .90f, elemDodgeCol, .70f, .65f);
             if (self.catalog.elementNova != null && idx < self.catalog.elementNova.Length && self.catalog.elementNova[idx] != null)
                 Fx.Play(self.catalog.elementNova[idx], position + Vector3.up * .35f, Quaternion.identity, .78f, .70f);
             if (self.catalog.shiftSlashFlashSfx != null)
@@ -476,39 +553,43 @@ public class CombatPresentation : MonoBehaviour
 
         DamagePopup.SpawnText(position + Vector3.up * 2.15f,
             UiLanguage.Pick("ジャスト回避！", "PERFECT DODGE!"),
-            new Color(.56f, .96f, 1f), true);
+            Color.Lerp(elemDodgeCol, Color.white, .28f), true);
         StatusCutIn.ShowStatus("PERFECT DODGE", "ジャスト回避！", "PERFECT DODGE!",
             "今だ！攻撃 [□ / △] でカウンター反撃！",
             "Strike now [□ / △] for Counter Slash!", element, 2);
         HUD.PushFeed("DODGE", UiLanguage.Pick("ジャスト回避！", "PERFECT DODGE!"), self.justDodgeColor);
     }
 
-    // ジャスト回避直後の高速反撃「カウンター反撃！」演出
+    // ジャスト回避直後の高速反撃「カウンター反撃！」演出（ZZZパリィ反撃着想：立体紋章＋属性造形＋星屑火花）
     public static void CounterSlashImpact(Vector3 position, Vector3 forward, Element element)
     {
         var self = Instance;
-        Color col = Color.Lerp(ElementUtil.GetColor(element), new Color(1f, .90f, .46f), .38f);
+        Color elemCol = ElementUtil.GetColor(element);
+        Color col = Color.Lerp(elemCol, Color.white, .16f);
         int idx = (int)element;
 
         if (self != null)
         {
-            self.flashColor = Color.Lerp(col, Color.white, .5f);
-            self.flashAlpha = Mathf.Max(self.flashAlpha, .24f);
+            self.flashColor = Color.Lerp(elemCol, Color.white, .45f);
+            self.flashAlpha = Mathf.Max(self.flashAlpha, .22f);
             if (self.catalog != null)
             {
                 Quaternion look = Quaternion.LookRotation(forward, Vector3.up);
-                // 黒インク＆爆破を廃止し、属性色完全一致の水平360°カウンター斬撃＋属性ゴースト
                 if (self.catalog.cfxrSwordSpiral != null && idx < self.catalog.cfxrSwordSpiral.Length && self.catalog.cfxrSwordSpiral[idx] != null)
                 {
                     if (element == Element.Lightning || element == Element.Wind)
-                        Fx.PlayTinted(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, 1.08f, ElementUtil.GetColor(element), .96f, .72f);
+                        Fx.PlayTinted(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, 1.10f, elemCol, .96f, .72f);
                     else
-                        Fx.Play(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, 1.08f, .72f);
+                        Fx.Play(self.catalog.cfxrSwordSpiral[idx], position + Vector3.up * 1.0f, look, 1.10f, .72f);
                 }
                 if (self.catalog.elementShiftWhirlwind != null && idx < self.catalog.elementShiftWhirlwind.Length && self.catalog.elementShiftWhirlwind[idx] != null)
                     Fx.Play(self.catalog.elementShiftWhirlwind[idx], position + Vector3.up * 1.0f, look, 1.12f, .75f);
+                if (self.catalog.elementSwordSpin != null && idx < self.catalog.elementSwordSpin.Length && self.catalog.elementSwordSpin[idx] != null)
+                    Fx.Play(self.catalog.elementSwordSpin[idx], position + Vector3.up * 1.05f, look, .95f, .68f);
                 if (self.catalog.elementSoulGhost != null && idx < self.catalog.elementSoulGhost.Length && self.catalog.elementSoulGhost[idx] != null)
                     Fx.Play(self.catalog.elementSoulGhost[idx], position + Vector3.up * 1.05f + forward * .8f, Quaternion.identity, 1.0f, 1.20f);
+                if (self.catalog.cfxrFallingStars != null)
+                    Fx.PlayTinted(self.catalog.cfxrFallingStars, position + Vector3.up * 1.2f, Quaternion.identity, .82f, elemCol, .88f, .90f);
                 if (self.catalog.shiftSlashMagicSfx != null)
                     self.audioSource.PlayOneShot(self.catalog.shiftSlashMagicSfx, self.soundVolume * 1.05f);
                 if (self.catalog.hitMetalSfx != null)
@@ -520,13 +601,15 @@ public class CombatPresentation : MonoBehaviour
             Rumble.Play(.40f, .82f, .18f);
         }
 
-        CombatPulse.Create(position + Vector3.up * .35f, col, 4.2f, .34f);
-        CustomCombatVfx.SpawnCrescentWave(position, forward, col, 3.0f, 10f, 2.6f, .30f);
+        CustomCombatVfx.SpawnArcaneSigil(position, elemCol, 1.35f, .82f, false, default, -260f);
+        SpawnTripoElementSignature(position + forward * 2.2f, element, .96f, true);
+        CombatPulse.Create(position + Vector3.up * .35f, elemCol, 4.2f, .34f);
+        CustomCombatVfx.SpawnCrescentWave(position, forward, elemCol, 3.0f, 10f, 2.6f, .30f);
         CustomCombatVfx.SpawnCrescentWave(position, forward, Color.white, 2.6f, -10f, 2.3f, .26f);
         CustomCombatVfx.SpawnShatterShards(position, col, 10, 4.0f);
         DamagePopup.SpawnText(position + Vector3.up * 2.35f,
             UiLanguage.Pick("カウンター反撃！", "COUNTER SLASH!"),
-            new Color(1f, .92f, .44f), true);
+            Color.Lerp(elemCol, Color.white, .32f), true);
     }
 
     public static void Special(PlayerCombat caster, Element element, Vector3 position)
@@ -538,6 +621,9 @@ public class CombatPresentation : MonoBehaviour
         if (!self.cutIn) self.cutIn = UltimateCutIn.Create(self.transform);
         self.cutIn.transform.parent.gameObject.SetActive(true);
         self.cutIn.DrawFrame(element, self.ultimateColor, 0f);
+        // 必殺技発動構えの足元に属性3D立体魔法陣＆魔方陣パーティクルを展開
+        CustomCombatVfx.SpawnArcaneSigil(position, self.ultimateColor, 1.50f, 1.05f, false, default, 140f);
+        PlayElementMagicCircle(self.catalog, position, element, 1.05f, 1.05f);
         if (!self.bladeLight && caster.swordRenderers != null && caster.swordRenderers.Length > 0 &&
             caster.swordRenderers[0] != null && caster.swordRenderers[0].name == "MagicSword")
         {
@@ -570,35 +656,37 @@ public class CombatPresentation : MonoBehaviour
         Sound(1, position);
     }
 
-    public static void StrikeImpact(Vector3 position, Element? element, bool accent, float scale, GameObject fallback)
+    public static void StrikeImpact(Vector3 position, Element? element, bool accent, float scale, GameObject fallback, Element? displayElement = null)
     {
         var self = Instance;
         if (self == null) return;
+        Element visualElem = element ?? displayElement ?? Element.Fire;
+        Color col = ElementUtil.GetColor(visualElem);
+        int idx = (int)visualElem;
         GameObject prefab = null;
-        if (element.HasValue && self.catalog != null && self.catalog.elementHitMagic != null)
-        {
-            int idx = (int)element.Value;
-            if (idx < self.catalog.elementHitMagic.Length) prefab = self.catalog.elementHitMagic[idx];
-        }
-        if (prefab == null && accent) prefab = self.finishingImpact;
-        if (prefab == null) prefab = self.strikeEffects[(int)(element ?? Element.Lightning)];
+
+        if (accent && element.HasValue && self.catalog != null && self.catalog.elementSwordHitCrit != null && idx < self.catalog.elementSwordHitCrit.Length)
+            prefab = self.catalog.elementSwordHitCrit[idx];
+        if (prefab == null && self.catalog != null && self.catalog.elementHitMagic != null && idx < self.catalog.elementHitMagic.Length)
+            prefab = self.catalog.elementHitMagic[idx];
+        if (prefab == null) prefab = self.strikeEffects[idx];
         if (prefab == null) prefab = fallback;
+
         Quaternion facing = Camera.main != null ? Camera.main.transform.rotation : Quaternion.identity;
         float safeScale = Mathf.Clamp(scale, .35f, .95f);
-        Fx.Play(prefab, position, facing, safeScale * (element.HasValue ? .48f : .72f), .55f);
+        Fx.Play(prefab, position, facing, safeScale * (element.HasValue ? .52f : .42f), .55f);
         if (accent)
         {
-            Color col = element.HasValue ? ElementUtil.GetColor(element.Value) : new Color(1f, .86f, .38f);
-            CustomCombatVfx.SpawnAnimeImpactBurst(position, col, Mathf.Clamp(safeScale * 1.15f, .85f, 1.35f));
+            Color burstCol = element.HasValue ? col : Color.Lerp(col, Color.white, .25f);
+            CustomCombatVfx.SpawnAnimeImpactBurst(position, burstCol, Mathf.Clamp(safeScale * 1.15f, .85f, 1.35f));
             if (self.catalog != null && self.catalog.cfxrSwordCrossHit != null && element.HasValue)
             {
-                int cIdx = (int)element.Value;
-                if (cIdx < self.catalog.cfxrSwordCrossHit.Length && self.catalog.cfxrSwordCrossHit[cIdx] != null)
+                if (idx < self.catalog.cfxrSwordCrossHit.Length && self.catalog.cfxrSwordCrossHit[idx] != null)
                 {
                     if (element.Value == Element.Lightning)
-                        Fx.PlayTinted(self.catalog.cfxrSwordCrossHit[cIdx], position, facing, .72f, col, .95f, .52f);
+                        Fx.PlayTinted(self.catalog.cfxrSwordCrossHit[idx], position, facing, .74f, col, .95f, .52f);
                     else
-                        Fx.Play(self.catalog.cfxrSwordCrossHit[cIdx], position, facing, .72f, .52f);
+                        Fx.Play(self.catalog.cfxrSwordCrossHit[idx], position, facing, .74f, .52f);
                 }
             }
         }

@@ -10,8 +10,10 @@ Replaces method bodies in the running Editor (EditMode or PlayMode) directly fro
 project source files — no domain reload, no attributes, no source markers. Private/internal
 member access, static methods, return values, async methods, and iterators all work within
 the limits below, including private access inside async, iterator, lambda, local-function,
-and LINQ-query bodies. Methods that cannot be patched are reported as `Skipped` or `Failed`;
+and LINQ-query bodies of public types. Methods that cannot be patched are reported as `Skipped` or `Failed`;
 one unpatchable method never aborts the rest of the run.
+`Outcome` says whether the edit is live (`ReplacedByCompile`: a fallback compile succeeded, so
+it is compiled in and no patch is active).
 
 ## Usage
 
@@ -38,7 +40,7 @@ automatically — pass it with `--files`.
 | `--files` | array | - | Project-relative `.cs` paths to hot-reload (method bodies, added members, and new top-level types). When omitted or empty on apply, selects compiled snapshot sources only — those whose bytes changed since the last compile snapshot, capped at 50 changed files per assembly with a warning when the cap trims the list; a file that has never been compiled is never selected and must be passed explicitly, except an introduced type's file after Play Mode entry or `--revert-all`, which is selected again; run `uloop compile` first when no snapshot exists, or pass explicit paths when no changed source is found |
 | `--revert-all` | flag | - | Remove every active hot-reload patch and added member and clear the ledger; introduced types stay loaded until the next domain reload. When set, `--files` is ignored |
 | `--status` | flag | - | Lists the currently active changes (patched methods, added members, and introduced types) without applying or reverting anything. |
-| `--compile-on-skip` | enum | `auto` | When edits stay unapplied (Skipped/Failed methods, Failed types; a re-bound sibling's Skipped rows aside), run `uloop compile` in this command: `auto` only in Edit Mode (never stops a Play session), `on` always unless Unity holds compiles until Play ends, `off` never. The response's `CompileFallback` says which; when the compile ran, `Compile` carries its result and `Success` is the compile's. |
+| `--compile-on-skip` | enum | `auto` | When edits stay unapplied (Skipped/Failed methods, Failed types; a re-bound sibling's Skipped rows and uncompared bodyless members aside), run `uloop compile` in this command: `auto` only in Edit Mode (never stops a Play session), `on` always unless Unity holds compiles until Play ends, `off` never. The response's `CompileFallback` says which; when the compile ran, `Compile` carries its result and `Success` is the compile's. |
 
 ## Status
 
@@ -62,7 +64,7 @@ changed are patched (`UnchangedTotal` counts the rest).
 
 ## Scope in Brief
 
-- Patched: ordinary method bodies and property getters with a body.
+- Patched: ordinary method bodies, and property get/set/init and indexer get/set accessors with a body.
 - Added members: new methods, fields, and supported properties apply as `Added` rows
   (supported field-like events of a class are listed in `AddedFields`),
   visible to edited code of the same reload within the same assembly (pass the declaring
@@ -75,8 +77,8 @@ changed are patched (`UnchangedTotal` counts the rest).
 - Signature changes: a return-type change is `Skipped` unless this or an earlier reload
   patched every live compiled caller, none in another assembly; a rename or parameter change
   applies as an added method and warns about call sites left on the old signature.
-- Constructors, operators, struct methods, compiled setter/init/indexer accessors, and event
-  accessors are `Skipped`; finalizers and interface members are silently not applied.
+- Constructors, finalizers, operators, struct methods, interface methods, and event
+  accessors are `Skipped`.
 - A reload applies each file all-or-nothing: a `Failed` method leaves that file unapplied,
   a `Failed` type leaves every file of its assembly unapplied.
 
@@ -106,4 +108,4 @@ All files live in `references/` beside this skill; read the one whose trigger ma
 - `references/pause-point-interaction.md` — how patches re-target or suppress armed pause points; one-way reachability checks.
 - `references/introduced-types.md` — types a reload can introduce: supported shapes, internal access, refusal wording, identity and lifetime, why a new file is never selected automatically.
 - `references/added-field-wiring.md` — putting a value into an added field without a compile.
-- `references/output.md` — every response field: `ErrorCode`, `NextActions`, `Methods` rows, `Warnings`, totals.
+- `references/output.md` — "Is my edit live?" (`Outcome`), `Timing`, every response field: `ErrorCode`, `NextActions`, `Methods` rows, `Warnings`, totals.

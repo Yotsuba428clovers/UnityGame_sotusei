@@ -47,6 +47,37 @@ uloop --project-path <PROJECT_ROOT>/Library/VP/mppm<id> simulate-keyboard --acti
 uloop's one-command-at-a-time rule is per Editor, so commands to different players (or to the
 main Editor) do not block each other.
 
+## Hot reload
+
+- A hot-reload patch lives in the Editor process it was applied to. To patch a Virtual
+  Player, send the command to that player:
+  `uloop --project-path <PROJECT_ROOT>/Library/VP/mppm<id> hot-reload --files ...`.
+- A player reads the main project's `Library/ScriptAssemblies` and keeps its own hot-reload
+  state (the `ActivePatchTotal` that `--status` reports, and the source snapshots) under its own
+  `Library/UloopHotReload/`.
+- A patch applied to the main Editor does not reach the players, and a patch applied to a player
+  does not reach the main Editor or the other players. A compile of the main Editor's project
+  reaches every player, and clears the patches a player holds.
+- When the main Editor's project has never compiled the edited assembly, a player reports the
+  file as `Failed` with `Compiled assembly not found ... Compile the main Editor's project
+  first.`
+
+## When a player quits right after activation
+
+A player whose Editor shows
+`Fatal Error! Compilation Pipeline: Could not read file Packages/<package>/<path>.asmdef`
+a few seconds after it was activated, and then quits, never loaded its packages. Multiplayer
+Play Mode gives a player symlinks to `Assets` and `ProjectSettings` and an empty `Packages`
+folder (that is normal), and starts its Editor with `-noUpm -upmRestorePackages`: the player
+takes the package list from the main project's `Library/PackageManager/ProjectCache` instead
+of resolving packages itself. When the main Editor showed `Project has invalid dependencies` at
+startup (for example a `file:` dependency whose folder is missing), that file is absent and the
+player finds no package. Fix the main project's dependencies, restart the main Editor until it
+starts without that dialog and `<PROJECT_ROOT>/Library/PackageManager/ProjectCache` exists,
+then activate the player again. Until then
+`uloop --project-path <PROJECT_ROOT>/Library/VP/mppm<id> ...` fails at project resolution: the
+player never loaded uloop's project runner.
+
 ## Known limitations
 
 - `Stop` sent while Virtual Players are still starting (the main Editor is not yet in Play Mode)

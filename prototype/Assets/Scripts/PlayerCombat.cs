@@ -168,8 +168,8 @@ public class PlayerCombat : MonoBehaviour
         if (swordTrail != null)
         {
             bool trailActive = !IsDead && move != Move.None && frame >= timing.HitStart - 1.5f && frame <= timing.HitEnd + 3.5f;
-            Color trailCol = move == Move.CounterSlash ? new Color(1f, .90f, .44f)
-                : IsLight ? new Color(.52f, .86f, 1f) : ElementUtil.GetColor(attackElement);
+            Color trailCol = move == Move.CounterSlash ? Color.Lerp(ElementUtil.GetColor(attackElement), Color.white, .22f)
+                : IsLight ? Color.Lerp(ElementUtil.GetColor(CurrentElement), Color.white, .34f) : ElementUtil.GetColor(attackElement);
             swordTrail.SetState(trailActive, trailCol, !IsLight || move == Move.Light3);
         }
         SampleComboClip();
@@ -312,7 +312,7 @@ public class PlayerCombat : MonoBehaviour
         }
         pose?.Apply(frame / timing.Duration, timing.HitStart / timing.Duration, attackForward,
             move == Move.Light2, move == Move.Light3, IsHeavyMove, move == Move.Special,
-            IsLight ? new Color(.22f, .62f, 1f) : ElementUtil.GetColor(attackElement));
+            IsLight ? Color.Lerp(ElementUtil.GetColor(CurrentElement), Color.white, .34f) : ElementUtil.GetColor(attackElement));
     }
 
     void TriggerCounterSlash()
@@ -484,7 +484,7 @@ public class PlayerCombat : MonoBehaviour
         if (IsLight)
         {
             squash?.Stretch(move == Move.Light3 ? .16f : .08f, 2f);
-            CombatPresentation.PlayLightSlashFx(center, attackForward, LightComboStep);
+            CombatPresentation.PlayLightSlashFx(center, attackForward, LightComboStep, CurrentElement);
             return;
         }
         squash?.Stretch(move == Move.Branch ? .18f : .14f, 2.5f);
@@ -619,10 +619,16 @@ public class PlayerCombat : MonoBehaviour
         Enemy current = NearestTarget(source, special ? LightningSpecialRange : 5f, true);
         int remaining = special ? 12 : move == Move.Branch ? 6 : 3;
         Vector3 previous = source;
+        int lanceCount = 0;
         while (current != null && remaining-- > 0)
         {
             Vector3 point = current.AttackTargetFrom(previous);
             CombatPresentation.LightningArc(previous + Vector3.up, point + Vector3.up, ElementUtil.GetColor(Element.Lightning));
+            if (lanceCount < (move == Move.Branch ? 3 : 2))
+            {
+                CustomCombatVfx.SpawnThunderLance(current.transform.position, lanceCount == 0 ? .85f : .65f, .64f, 16f);
+                lanceCount++;
+            }
             Hit(current, special ? specialDamage : heavyDamage * (hits == 0 ? 1f : .75f), Element.Lightning, Vector3.zero);
             previous = point;
             current = NearestTarget(point, 3.6f, false);
@@ -680,9 +686,10 @@ public class PlayerCombat : MonoBehaviour
         // 風領域エリア内では自己強化バフにより全攻撃ダメージ+35%、ゲージ回収+25%
         if (InWindDomain) damage *= 1.35f;
         Vector3 hitPosition = enemy.AttackTargetFrom(transform.position) + Vector3.up * .9f;
+        Element displayElem = element ?? CurrentElement;
         bool accepted = element.HasValue
             ? enemy.ApplyElementHit(element.Value, damage, knockback, this, move == Move.Special)
-            : enemy.TakeHit(damage, null, knockback);
+            : enemy.TakeHit(damage, null, knockback, CurrentElement, DamagePopup.DamageKind.Light);
         if (!accepted) return;
         if (enemy.isBoss && !enemy.IsDead && !IsLight && !enemy.IsBroken)
             enemy.DamageBreak(move == Move.Special ? 45f : 25f);
@@ -703,7 +710,7 @@ public class PlayerCombat : MonoBehaviour
             bool accent = first && (heavy || enemy.IsDead);
             float scale = accent ? (special ? .95f : .72f) : heavy ? .62f : .48f;
             CombatPresentation.StrikeImpact(hitPosition, element, accent, scale,
-                GetFx(FxKind.Hit, element ?? Element.Lightning));
+                GetFx(FxKind.Hit, displayElem), displayElem);
             if (enemy.WardRemaining == 0)
             {
                 Vector3 strikeDirection = Vector3.ProjectOnPlane(hitPosition - transform.position, Vector3.up);
@@ -712,7 +719,7 @@ public class PlayerCombat : MonoBehaviour
                 Vector3 contact = view && !enemy.isBoss ? hitPosition + (view.transform.position - hitPosition).normalized *
                     Mathf.Clamp(enemy.Radius, .18f, .7f) : hitPosition;
                 BladeContactSparks.Play(contact, strikeDirection.sqrMagnitude > .001f ? strikeDirection : attackForward,
-                    element, accent, scale);
+                    displayElem, accent, scale);
             }
         }
 

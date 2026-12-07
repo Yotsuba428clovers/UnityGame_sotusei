@@ -321,22 +321,31 @@ public static class TitleSceneBuilder
         SpawnProp(scenery, "Assets/TempleField/Models/LimestoneBluff.fbx", new Vector3(-16.5f, -2.8f, 34f), new Vector3(0f, 28f, 0f), Vector3.one * 1.35f, solarMat);
         SpawnProp(scenery, "Assets/TempleField/Models/LimestoneBluff.fbx", new Vector3(13.5f, -3.2f, 36f), new Vector3(0f, -42f, 0f), Vector3.one * 1.25f, solarMat);
 
-        // 象徴的な太陽の環モニュメントと石造アーチ群（左奥の空に美しく収まる距離とスケール）
+        // 象徴的な太陽の環モニュメントと石造アーチ群（Tripo製アニメ調アセットで左奥の空を彩る）
         SpawnProp(scenery, "Assets/TempleField/Models/Terrace4.fbx", new Vector3(-5.2f, .45f, 28.0f), new Vector3(0f, 14f, 0f), new Vector3(2.2f, 1.2f, 2.2f), solarMat);
         SpawnProp(scenery, "Assets/TempleField/Models/Stairs8.fbx", new Vector3(-4.6f, -.15f, 24.2f), new Vector3(0f, 14f, 0f), Vector3.one * .90f, solarMat);
-        SpawnProp(scenery, "Assets/TempleField/Models/SolarReliquary.fbx", new Vector3(-5.2f, 1.05f, 28.5f), new Vector3(0f, 194f, 0f), Vector3.one * 1.02f, solarMat);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/SolarReliquary.prefab", new Vector3(-5.2f, 1.05f, 28.5f), new Vector3(0f, 194f, 0f), Vector3.one * 1.05f, null);
         SpawnProp(scenery, "Assets/TempleField/Models/Arcade6.fbx", new Vector3(-10.2f, .95f, 29.8f), new Vector3(0f, 26f, 0f), Vector3.one * .95f, solarMat);
         SpawnProp(scenery, "Assets/TempleField/Models/ProcessionArch.fbx", new Vector3(-.4f, .85f, 30.5f), new Vector3(0f, -12f, 0f), Vector3.one * .92f, solarMat);
         SpawnProp(scenery, "Assets/Art/TempleColumn.fbx", new Vector3(-8.0f, .95f, 26.2f), Vector3.zero, Vector3.one * .95f, columnMat);
         SpawnProp(scenery, "Assets/Art/SunStele.fbx", new Vector3(-2.2f, .85f, 25.8f), new Vector3(0f, -20f, 0f), Vector3.one * .95f, steleMat);
-        SpawnProp(scenery, "Assets/TempleField/Models/BrokenPillar.fbx", new Vector3(5.8f, .55f, 26.5f), new Vector3(0f, 32f, 0f), Vector3.one * .95f, solarMat);
-        SpawnProp(scenery, "Assets/TempleField/Models/PathLantern.fbx", new Vector3(-6.8f, .55f, 23.5f), new Vector3(0f, 18f, 0f), Vector3.one * .75f, solarMat);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/RuinedMossPillar.prefab", new Vector3(5.8f, .55f, 26.5f), new Vector3(0f, 32f, 0f), Vector3.one * .95f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/AncientStoneLantern.prefab", new Vector3(-6.8f, .55f, 23.5f), new Vector3(0f, 18f, 0f), Vector3.one * .82f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/GuardianShrineStatue.prefab", new Vector3(2.8f, .45f, 24.2f), new Vector3(0f, 165f, 0f), Vector3.one * .95f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/MossyBoulderCluster.prefab", new Vector3(-12.2f, .2f, 25.5f), new Vector3(0f, 25f, 0f), Vector3.one * 1.35f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/MossyBoulderCluster.prefab", new Vector3(7.4f, .1f, 25.2f), new Vector3(0f, -45f, 0f), Vector3.one * 1.25f, null);
 
-        // 風に佇む木々
-        SpawnProp(scenery, "Assets/TempleField/Models/WindsweptOak.fbx", new Vector3(-14.2f, .6f, 31.5f), new Vector3(0f, 40f, 0f), Vector3.one * .92f, solarMat, leavesMat);
-        SpawnProp(scenery, "Assets/TempleField/Models/WindsweptOak.fbx", new Vector3(9.4f, .4f, 31.5f), new Vector3(0f, -55f, 0f), Vector3.one * .88f, solarMat, leavesMat);
+        // 手前テラスの小物演出（主人公のシルエットと左UIを邪魔せずRPG世界の奥行きを添える）
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/StoneBrazier.prefab", new Vector3(-2.45f, 0f, 1.55f), new Vector3(0f, 18f, 0f), Vector3.one * .72f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/StoneBrazier.prefab", new Vector3(2.85f, 0f, 1.35f), new Vector3(0f, -24f, 0f), Vector3.one * .70f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/AncientAmphoraCluster.prefab", new Vector3(2.38f, 0f, .25f), new Vector3(0f, -35f, 0f), Vector3.one * .76f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/RuinedStoneBench.prefab", new Vector3(-4.2f, 0f, 1.4f), new Vector3(0f, 190f, 0f), Vector3.one * .82f, null);
 
-        // 風になびく草花と遠景の旗（手前の石畳縁で優しく揺れ、視界を塞がないスケール）
+        // 風に佇むアニメ調の木々
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/AnimeOakTree.prefab", new Vector3(-14.2f, .4f, 31.5f), new Vector3(0f, 40f, 0f), Vector3.one * .96f, null);
+        SpawnProp(scenery, "Assets/TripoField/Prefabs/AnimeOakTree.prefab", new Vector3(9.4f, .3f, 31.5f), new Vector3(0f, -55f, 0f), Vector3.one * .92f, null);
+
+        // 風になびく草花・花茂みと遠景の旗（手前の石畳縁で優しく揺れ、視界を塞がないスケール）
         Vector3[] grassSpots =
         {
             new Vector3(-1.95f, -.06f, 1.35f),
@@ -354,8 +363,13 @@ public static class TitleSceneBuilder
             if (g != null) showcase.swayingFoliage.Add(g);
         }
 
-        var banner = SpawnProp(scenery, "Assets/TempleField/Models/WayBanner.fbx",
-            new Vector3(-8.6f, .45f, 22.8f), new Vector3(0f, 24f, 0f), Vector3.one * .72f, solarMat);
+        var bushL = SpawnProp(scenery, "Assets/TripoField/Prefabs/AnimeFlowerBush.prefab", new Vector3(-3.35f, -.06f, 1.85f), new Vector3(0f, 30f, 0f), Vector3.one * .58f, null);
+        if (bushL != null) showcase.swayingFoliage.Add(bushL);
+        var bushR = SpawnProp(scenery, "Assets/TripoField/Prefabs/AnimeFlowerBush.prefab", new Vector3(3.35f, -.06f, 1.75f), new Vector3(0f, -50f, 0f), Vector3.one * .56f, null);
+        if (bushR != null) showcase.swayingFoliage.Add(bushR);
+
+        var banner = SpawnProp(scenery, "Assets/TripoField/Prefabs/SanctuaryBanner.prefab",
+            new Vector3(-8.6f, .45f, 22.8f), new Vector3(0f, 204f, 0f), Vector3.one * .80f, null);
         if (banner != null) showcase.swayingFoliage.Add(banner);
     }
 

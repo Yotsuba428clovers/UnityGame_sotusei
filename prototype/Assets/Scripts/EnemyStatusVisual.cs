@@ -22,6 +22,7 @@ public sealed class EnemyStatusVisual : MonoBehaviour
     Enemy enemy;
     GameObject status;
     GameObject wardShieldFx;
+    TripoIcePrison icePrison;
     Text sigil;
     Text wardTag;
     Image timer;
@@ -137,6 +138,7 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         bool resolved = Time.time - enemy.LastReactionAt < .24f;
         bool hasWard = !enemy.IsDead && enemy.WardRemaining > 0;
         UpdateWardShieldVisual(hasWard);
+        UpdateIcePrisonVisual(!enemy.IsDead && enemy.IsFrozen);
 
         bool show = !enemy.IsDead && (primed.HasValue || hasWard || resolved);
         if (status.activeSelf != show) status.SetActive(show);
@@ -185,10 +187,10 @@ public sealed class EnemyStatusVisual : MonoBehaviour
     {
         switch(element)
         {
-            case Element.Fire:return new Color(1,.035f,.01f);
-            case Element.Ice:return new Color(.04f,.55f,1);
-            case Element.Lightning:return new Color(1,.78f,.015f);
-            default:return new Color(.02f,1,.22f);
+            case Element.Fire:return new Color(1,.18f,.04f);
+            case Element.Ice:return new Color(.14f,.68f,1f);
+            case Element.Lightning:return new Color(.68f,.18f,1f); // 雷テーマカラー厳守（紫雷バイオレット）
+            default:return new Color(.14f,.96f,.48f);
         }
     }
     void Paint(Slot slot,Color tint,bool active)
@@ -254,8 +256,30 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         }
     }
 
+    void UpdateIcePrisonVisual(bool frozen)
+    {
+        if (frozen)
+        {
+            if (icePrison == null)
+            {
+                float prisonScale = enemy != null && enemy.isBoss ? 1.42f : .84f;
+                icePrison = CustomCombatVfx.AttachIcePrison(transform, prisonScale);
+            }
+        }
+        else if (icePrison != null)
+        {
+            icePrison.ShatterAndDestroy();
+            icePrison = null;
+        }
+    }
+
     void OnDestroy()
     {
+        if (icePrison != null)
+        {
+            icePrison.ShatterAndDestroy();
+            icePrison = null;
+        }
         if (wardShieldFx != null) Destroy(wardShieldFx);
         foreach(var slot in slots)if(slot.material!=null)Destroy(slot.material);
     }

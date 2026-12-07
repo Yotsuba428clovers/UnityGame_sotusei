@@ -424,8 +424,188 @@ public static class CustomCombatVfx
         return additiveFallbackMat;
     }
 
-    // ---- プロシージャル立体メッシュビルダー（滑らかなUV付き） ----
+    // =========================================================================
+    // 6. Tripo 3D立体VFXメッシュ群（URPフレネル発光シェーダー＋滑らかイージング駆動）
+    // =========================================================================
+    static Vector3 GroundSnap(Vector3 pos, float yOffset = 0f)
+    {
+        if (ArenaGeometry.SampleMeadowFloor(pos, out var floor))
+            pos.y = floor.point.y + yOffset;
+        else
+            pos.y += yOffset;
+        return pos;
+    }
 
+    // 6a. 炎：地面から螺旋状に噴き上がる紅蓮の3D火柱（原神・リリンク風）
+    public static void SpawnFirePillar(Vector3 worldPos, float scale = 1f, float duration = .82f)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || cat.tripoFirePillar == null) return;
+        Vector3 ground = GroundSnap(worldPos, 0f);
+        var go = Object.Instantiate(cat.tripoFirePillar, ground, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+        go.name = "Tripo Fire Pillar VFX";
+        EnemyCutInVisibility.Track(go);
+        var runner = go.AddComponent<TripoVfxMeshRunner>();
+        runner.ConfigureErupt(
+            startScale: new Vector3(scale * .42f, scale * .06f, scale * .42f),
+            peakScale: new Vector3(scale * 1.06f, scale * 1.18f, scale * 1.06f),
+            endScale: new Vector3(scale * .82f, scale * 1.38f, scale * .82f),
+            riseOffset: new Vector3(0f, .28f * scale, 0f),
+            spinDegPerSec: 185f,
+            duration: duration,
+            baseAlpha: .94f,
+            overrideColor: null,
+            shatterOnEnd: false);
+    }
+
+    // 6b. 氷：鋭利な氷晶クラスターが突き上げる3Dフロストスパイク（原神・スタレ風）
+    public static void SpawnIceSpire(Vector3 worldPos, float scale = 1f, float duration = .92f, bool shatterOnEnd = true)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || cat.tripoIceSpire == null) return;
+        Vector3 ground = GroundSnap(worldPos, -.04f);
+        var go = Object.Instantiate(cat.tripoIceSpire, ground, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+        go.name = "Tripo Ice Spire VFX";
+        EnemyCutInVisibility.Track(go);
+        var runner = go.AddComponent<TripoVfxMeshRunner>();
+        runner.ConfigureErupt(
+            startScale: new Vector3(scale * .35f, scale * .05f, scale * .35f),
+            peakScale: new Vector3(scale * 1.02f, scale * 1.08f, scale * 1.02f),
+            endScale: new Vector3(scale * .96f, scale * .88f, scale * .96f),
+            riseOffset: Vector3.zero,
+            spinDegPerSec: 14f,
+            duration: duration,
+            baseAlpha: .84f,
+            overrideColor: null,
+            shatterOnEnd: shatterOnEnd,
+            shatterColor: ElementUtil.GetColor(Element.Ice));
+    }
+
+    // 6b-2. 氷結中の敵を包む3D氷晶監獄（EnemyStatusVisualから持続管理）
+    public static TripoIcePrison AttachIcePrison(Transform enemyTransform, float scale = .88f)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || cat.tripoIceSpire == null || enemyTransform == null) return null;
+        var go = Object.Instantiate(cat.tripoIceSpire, enemyTransform, false);
+        go.name = "Tripo Ice Prison";
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        EnemyCutInVisibility.Track(go);
+        var prison = go.AddComponent<TripoIcePrison>();
+        prison.Init(scale);
+        return prison;
+    }
+
+    // 6c. 雷：天空から斜めに突き刺さる紫雷の裁き槍（原神・ZZZ風・純紫厳守）
+    public static void SpawnThunderLance(Vector3 targetPos, float scale = 1f, float duration = .70f, float tiltDeg = 14f, Color? tintOverride = null)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || cat.tripoThunderLance == null) return;
+        Vector3 ground = GroundSnap(targetPos, -.08f);
+        Quaternion rot = Quaternion.Euler(Random.Range(-tiltDeg, tiltDeg), Random.Range(0f, 360f), Random.Range(-tiltDeg, tiltDeg));
+        Vector3 dropAxis = rot * Vector3.up;
+        var go = Object.Instantiate(cat.tripoThunderLance, ground + dropAxis * (4.6f * scale), rot);
+        go.name = "Tripo Thunder Lance VFX";
+        EnemyCutInVisibility.Track(go);
+        var runner = go.AddComponent<TripoVfxMeshRunner>();
+        // X幅を1.45倍してどのカメラ角度からも堂々たる紫雷槍のシルエットを保つ
+        Vector3 targetScale = new Vector3(scale * 1.45f, scale * 1.05f, scale * 1.15f);
+        runner.ConfigureSlam(
+            groundPos: ground,
+            startOffset: dropAxis * (4.6f * scale),
+            targetScale: targetScale,
+            duration: duration,
+            baseAlpha: .95f,
+            overrideColor: tintOverride);
+    }
+
+    // 6d. 風：多層回転する翠風サイクロン渦（原神・万葉/ウェンティ風）
+    public static void SpawnWindCyclone(Vector3 worldPos, float scale = 1f, float duration = .90f, int tiers = 2, Color? tintOverride = null)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || cat.tripoWindCyclone == null) return;
+        Vector3 ground = GroundSnap(worldPos, .24f);
+        int count = Mathf.Clamp(tiers, 1, 3);
+        for (int i = 0; i < count; i++)
+        {
+            float layerScale = scale * (.82f + i * .26f);
+            float yStart = i * (.62f * scale);
+            var go = Object.Instantiate(cat.tripoWindCyclone, ground + Vector3.up * yStart,
+                Quaternion.Euler(i == 0 ? 0f : (i == 1 ? 7f : -7f), i * 115f + Random.Range(0f, 60f), 0f));
+            go.name = "Tripo Wind Cyclone " + i;
+            EnemyCutInVisibility.Track(go);
+            var runner = go.AddComponent<TripoVfxMeshRunner>();
+            runner.ConfigureErupt(
+                startScale: new Vector3(layerScale * .28f, layerScale * .35f, layerScale * .28f),
+                peakScale: new Vector3(layerScale * 1.05f, layerScale * 1.10f, layerScale * 1.05f),
+                endScale: new Vector3(layerScale * 1.32f, layerScale * 1.45f, layerScale * 1.32f),
+                riseOffset: new Vector3(0f, (.55f + i * .45f) * scale, 0f),
+                spinDegPerSec: (i % 2 == 0 ? 390f : -310f),
+                duration: duration,
+                baseAlpha: .84f - i * .10f,
+                overrideColor: tintOverride,
+                shatterOnEnd: false);
+        }
+    }
+
+    // 6e. 立体魔法陣リング（全属性色に動的ティント・シフト斬り/回避/ULT/反応/ブレイク用）
+    public static void SpawnArcaneSigil(Vector3 center, Color color, float scale = 1f, float duration = .76f,
+        bool vertical = false, Vector3 forward = default, float spinDegPerSec = 170f)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || cat.tripoArcaneSigil == null) return;
+        Quaternion rot;
+        if (vertical)
+        {
+            Vector3 dir = forward.sqrMagnitude > .001f ? forward.normalized
+                : (Camera.main != null ? -Camera.main.transform.forward : Vector3.forward);
+            rot = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(90f, 0f, 0f);
+        }
+        else
+        {
+            center = GroundSnap(center, .18f);
+            rot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        }
+
+        var go = Object.Instantiate(cat.tripoArcaneSigil, center, rot);
+        go.name = "Tripo Arcane Sigil VFX";
+        EnemyCutInVisibility.Track(go);
+        var runner = go.AddComponent<TripoVfxMeshRunner>();
+        runner.ConfigureErupt(
+            startScale: Vector3.one * (scale * .22f),
+            peakScale: Vector3.one * (scale * 1.08f),
+            endScale: Vector3.one * (scale * 1.28f),
+            riseOffset: vertical ? Vector3.zero : new Vector3(0f, .24f * scale, 0f),
+            spinDegPerSec: spinDegPerSec,
+            duration: duration,
+            baseAlpha: .90f,
+            overrideColor: color,
+            shatterOnEnd: false);
+    }
+
+    // 6f. 元素反応専用の2色共鳴3D魔法陣（起点属性の外輪 × 発動属性の逆回転内輪・リリンク/スタレ風）
+    public static void SpawnDualReactionSigil(Vector3 center, Element opener, Element finisher, float scale = 1f)
+    {
+        Color cOpen = ElementUtil.GetColor(opener);
+        Color cFin = ElementUtil.GetColor(finisher);
+        SpawnArcaneSigil(center, cOpen, scale * 1.28f, .86f, false, default, 145f);
+        SpawnArcaneSigil(center + Vector3.up * .35f, cFin, scale * .86f, .74f, false, default, -260f);
+    }
+
+    // 6g. 風領域の中央シンボルとして常駐回転する3D翠風サイクロン＆魔法陣（終了時フェード連動）
+    public static GameObject AttachWindDomainCore(Transform parent, float radius)
+    {
+        var cat = BattleVfxAudioCatalog.Load();
+        if (cat == null || parent == null) return null;
+        var holder = new GameObject("Tripo Wind Domain Core");
+        holder.transform.SetParent(parent, false);
+        holder.transform.localPosition = Vector3.zero;
+        var ctrl = holder.AddComponent<TripoWindDomainCore>();
+        ctrl.Init(cat.tripoWindCyclone, cat.tripoArcaneSigil, radius);
+        return holder;
+    }
+
+    // ---- プロシージャル立体メッシュビルダー（滑らかなUV付き） ----
     static Mesh BuildCrescentMesh()
     {
         const int segs = 28;
@@ -734,5 +914,355 @@ public sealed class SwordRibbonTrail : MonoBehaviour
         tipTrail.endColor = new Color(color.r, color.g, color.b, 0f);
         midTrail.startColor = inner;
         midTrail.endColor = new Color(1f, 1f, 1f, 0f);
+    }
+}
+
+// =========================================================================
+// Tripo 3D VFXメッシュ汎用アニメーター（噴出・落下突き刺し・回転・滑らか透明フェード）
+// =========================================================================
+sealed class TripoVfxMeshRunner : MonoBehaviour
+{
+    readonly System.Collections.Generic.List<Material> mats = new System.Collections.Generic.List<Material>();
+    readonly System.Collections.Generic.List<Color> baseColors = new System.Collections.Generic.List<Color>();
+    readonly System.Collections.Generic.List<Color> rimColors = new System.Collections.Generic.List<Color>();
+
+    bool slamMode;
+    Vector3 anchorPos, startOffset, riseOffset;
+    Vector3 startScale, peakScale, endScale;
+    float spinDegPerSec, duration, elapsed, baseAlpha;
+    bool shatterOnEnd, shattered;
+    Color shatterColor;
+
+    void CloneMaterials(Color? overrideColor, float alpha)
+    {
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            var sm = r.sharedMaterials;
+            var inst = new Material[sm.Length];
+            for (int i = 0; i < sm.Length; i++)
+            {
+                if (sm[i] == null) continue;
+                var m = new Material(sm[i]);
+                Color bc = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white;
+                Color rc = m.HasProperty("_RimColor") ? m.GetColor("_RimColor") : Color.white;
+                if (overrideColor.HasValue)
+                {
+                    Color oc = overrideColor.Value;
+                    bc = new Color(oc.r, oc.g, oc.b, alpha);
+                    rc = Color.Lerp(oc, Color.white, .32f);
+                    rc.a = 1f;
+                    if (m.HasProperty("_TintMix")) m.SetFloat("_TintMix", Mathf.Max(m.GetFloat("_TintMix"), .68f));
+                }
+                else
+                {
+                    bc.a = alpha;
+                }
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", bc);
+                if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", rc);
+                mats.Add(m);
+                baseColors.Add(bc);
+                rimColors.Add(rc);
+                inst[i] = m;
+            }
+            r.sharedMaterials = inst;
+        }
+    }
+
+    public void ConfigureErupt(Vector3 startScale, Vector3 peakScale, Vector3 endScale,
+        Vector3 riseOffset, float spinDegPerSec, float duration, float baseAlpha,
+        Color? overrideColor, bool shatterOnEnd, Color shatterColor = default)
+    {
+        slamMode = false;
+        anchorPos = transform.position;
+        this.startScale = startScale;
+        this.peakScale = peakScale;
+        this.endScale = endScale;
+        this.riseOffset = riseOffset;
+        this.spinDegPerSec = spinDegPerSec;
+        this.duration = Mathf.Max(.18f, duration);
+        this.baseAlpha = baseAlpha;
+        this.shatterOnEnd = shatterOnEnd;
+        this.shatterColor = shatterColor;
+        transform.localScale = startScale;
+        CloneMaterials(overrideColor, baseAlpha);
+    }
+
+    public void ConfigureSlam(Vector3 groundPos, Vector3 startOffset, Vector3 targetScale,
+        float duration, float baseAlpha, Color? overrideColor)
+    {
+        slamMode = true;
+        anchorPos = groundPos;
+        this.startOffset = startOffset;
+        peakScale = targetScale;
+        this.duration = Mathf.Max(.22f, duration);
+        this.baseAlpha = baseAlpha;
+        transform.position = groundPos + startOffset;
+        transform.localScale = new Vector3(targetScale.x * .65f, targetScale.y * 1.45f, targetScale.z * .65f);
+        CloneMaterials(overrideColor, baseAlpha);
+    }
+
+    void Update()
+    {
+        float dt = Time.unscaledDeltaTime;
+        elapsed += dt;
+        float p = Mathf.Clamp01(elapsed / duration);
+
+        float alphaMul;
+        float flash = 0f;
+
+        if (slamMode)
+        {
+            const float slamFrac = .14f;
+            if (p < slamFrac)
+            {
+                float sp = p / slamFrac;
+                float eased = sp * sp * sp; // InCubic 高速落下突き刺し
+                transform.position = anchorPos + Vector3.Lerp(startOffset, Vector3.zero, eased);
+                transform.localScale = Vector3.Lerp(
+                    new Vector3(peakScale.x * .65f, peakScale.y * 1.45f, peakScale.z * .65f),
+                    peakScale, eased);
+                alphaMul = Mathf.Lerp(.35f, 1f, sp);
+            }
+            else
+            {
+                float after = (p - slamFrac) / (1f - slamFrac);
+                // 着弾直後の高周波雷振動＋フラッシュ
+                float vib = Mathf.Clamp01(1f - after * 3.5f) * .06f;
+                Vector3 jitter = vib > .001f ? new Vector3(Mathf.Sin(elapsed * 190f) * vib, 0f, Mathf.Cos(elapsed * 165f) * vib) : Vector3.zero;
+                transform.position = anchorPos + jitter;
+                float squash = Mathf.Clamp01(after / .12f);
+                Vector3 impactStretch = new Vector3(peakScale.x * 1.25f, peakScale.y * .86f, peakScale.z * 1.25f);
+                transform.localScale = after < .12f
+                    ? Vector3.Lerp(impactStretch, peakScale, Ease.OutQuad(squash))
+                    : Vector3.Lerp(peakScale, new Vector3(peakScale.x * .72f, peakScale.y * 1.15f, peakScale.z * .72f), after);
+                flash = Mathf.Clamp01(1f - after * 5.2f) * .65f;
+                alphaMul = after > .42f ? 1f - Ease.InQuad((after - .42f) / .58f) : 1f;
+            }
+        }
+        else
+        {
+            const float popFrac = .22f;
+            if (p < popFrac)
+            {
+                float ep = Ease.OutBack(p / popFrac, 1.55f);
+                transform.localScale = Vector3.LerpUnclamped(startScale, peakScale, ep);
+                flash = (1f - p / popFrac) * .35f;
+            }
+            else
+            {
+                float tp = (p - popFrac) / (1f - popFrac);
+                transform.localScale = Vector3.Lerp(peakScale, endScale, Ease.OutQuad(tp));
+            }
+            transform.position = anchorPos + riseOffset * Ease.OutCubic(p);
+            if (Mathf.Abs(spinDegPerSec) > .01f)
+                transform.Rotate(0f, spinDegPerSec * dt, 0f, Space.Self);
+            alphaMul = p > .52f ? 1f - Ease.InQuad((p - .52f) / .48f) : 1f;
+
+            if (shatterOnEnd && !shattered && p >= .78f)
+            {
+                shattered = true;
+                CustomCombatVfx.SpawnShatterShards(anchorPos, shatterColor.a > .01f ? shatterColor : Color.white, 7, 3.0f);
+            }
+        }
+
+        ApplyVisual(alphaMul, flash);
+        if (p >= 1f) Destroy(gameObject);
+    }
+
+    void ApplyVisual(float alphaMul, float whiteFlash)
+    {
+        for (int i = 0; i < mats.Count; i++)
+        {
+            var m = mats[i];
+            if (m == null) continue;
+            Color bc = Color.Lerp(baseColors[i], Color.white, whiteFlash);
+            bc.a = baseAlpha * Mathf.Clamp01(alphaMul);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", bc);
+            if (m.HasProperty("_RimColor"))
+            {
+                Color rc = Color.Lerp(rimColors[i], Color.white, whiteFlash);
+                rc.a = 1f;
+                m.SetColor("_RimColor", rc);
+            }
+        }
+    }
+
+    void OnDestroy()
+    {
+        for (int i = 0; i < mats.Count; i++)
+            if (mats[i] != null) Destroy(mats[i]);
+    }
+}
+
+// =========================================================================
+// 凍結中の敵を包む3D氷晶監獄（解除・撃破時に結晶破片を散らして砕け散る）
+// =========================================================================
+public sealed class TripoIcePrison : MonoBehaviour
+{
+    readonly System.Collections.Generic.List<Material> mats = new System.Collections.Generic.List<Material>();
+    readonly System.Collections.Generic.List<Color> baseColors = new System.Collections.Generic.List<Color>();
+    float targetScale = .88f;
+    float age;
+    bool shattering;
+    float shatterAge;
+    const float BaseAlpha = .62f; // 敵シルエットを明瞭に保ちつつ氷結感を演出
+
+    public void Init(float scale)
+    {
+        targetScale = scale;
+        transform.localScale = new Vector3(scale * .4f, scale * .08f, scale * .4f);
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            var sm = r.sharedMaterials;
+            var inst = new Material[sm.Length];
+            for (int i = 0; i < sm.Length; i++)
+            {
+                if (sm[i] == null) continue;
+                var m = new Material(sm[i]);
+                Color bc = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : new Color(.78f, .95f, 1f, BaseAlpha);
+                bc.a = BaseAlpha;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", bc);
+                mats.Add(m);
+                baseColors.Add(bc);
+                inst[i] = m;
+            }
+            r.sharedMaterials = inst;
+        }
+    }
+
+    public void ShatterAndDestroy()
+    {
+        if (shattering) return;
+        shattering = true;
+        shatterAge = 0f;
+        transform.SetParent(null, true);
+        CustomCombatVfx.SpawnShatterShards(transform.position, ElementUtil.GetColor(Element.Ice), 10, 3.8f);
+    }
+
+    void Update()
+    {
+        if (shattering)
+        {
+            shatterAge += Time.unscaledDeltaTime;
+            float p = Mathf.Clamp01(shatterAge / .18f);
+            float s = targetScale * (1f + p * .28f);
+            transform.localScale = Vector3.one * s;
+            SetAlpha(BaseAlpha * (1f - Ease.InQuad(p)));
+            if (p >= 1f) Destroy(gameObject);
+            return;
+        }
+
+        age += Time.deltaTime;
+        float pop = Ease.OutBack(Mathf.Clamp01(age / .16f), 1.6f);
+        float breathe = 1f + Mathf.Sin(age * 4.5f) * .025f;
+        transform.localScale = Vector3.one * (targetScale * pop * breathe);
+    }
+
+    void SetAlpha(float a)
+    {
+        for (int i = 0; i < mats.Count; i++)
+        {
+            if (mats[i] == null) continue;
+            Color bc = baseColors[i];
+            bc.a = a;
+            if (mats[i].HasProperty("_BaseColor")) mats[i].SetColor("_BaseColor", bc);
+        }
+    }
+
+    void OnDestroy()
+    {
+        for (int i = 0; i < mats.Count; i++)
+            if (mats[i] != null) Destroy(mats[i]);
+    }
+}
+
+// =========================================================================
+// 風領域の中央シンボル：緩やかに回転する3D翠風サイクロン＆翠風立体魔法陣
+// =========================================================================
+public sealed class TripoWindDomainCore : MonoBehaviour
+{
+    Transform cycloneTr, sigilTr;
+    readonly System.Collections.Generic.List<Material> mats = new System.Collections.Generic.List<Material>();
+    readonly System.Collections.Generic.List<Color> baseColors = new System.Collections.Generic.List<Color>();
+
+    public void Init(GameObject cyclonePrefab, GameObject sigilPrefab, float radius)
+    {
+        Color windCol = ElementUtil.GetColor(Element.Wind);
+        if (cyclonePrefab != null)
+        {
+            var c = Object.Instantiate(cyclonePrefab, transform, false);
+            c.name = "Domain Cyclone";
+            c.transform.localPosition = Vector3.up * .30f;
+            float sc = Mathf.Clamp(radius * .14f, .95f, 1.45f);
+            c.transform.localScale = new Vector3(sc, sc * 1.35f, sc);
+            cycloneTr = c.transform;
+            CollectMats(c, null, .56f);
+        }
+        if (sigilPrefab != null)
+        {
+            var s = Object.Instantiate(sigilPrefab, transform, false);
+            s.name = "Domain Sigil";
+            s.transform.localPosition = Vector3.up * .12f;
+            float sc = Mathf.Clamp(radius * .24f, 1.6f, 2.35f);
+            s.transform.localScale = new Vector3(sc, sc * .65f, sc);
+            sigilTr = s.transform;
+            CollectMats(s, windCol, .62f);
+        }
+    }
+
+    void CollectMats(GameObject go, Color? overrideColor, float alpha)
+    {
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            var sm = r.sharedMaterials;
+            var inst = new Material[sm.Length];
+            for (int i = 0; i < sm.Length; i++)
+            {
+                if (sm[i] == null) continue;
+                var m = new Material(sm[i]);
+                Color bc = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white;
+                if (overrideColor.HasValue)
+                {
+                    Color oc = overrideColor.Value;
+                    bc = new Color(oc.r, oc.g, oc.b, alpha);
+                    if (m.HasProperty("_RimColor")) m.SetColor("_RimColor", Color.Lerp(oc, Color.white, .35f));
+                    if (m.HasProperty("_TintMix")) m.SetFloat("_TintMix", .85f);
+                }
+                else bc.a = alpha;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", bc);
+                mats.Add(m);
+                baseColors.Add(bc);
+                inst[i] = m;
+            }
+            r.sharedMaterials = inst;
+        }
+    }
+
+    public void SetFade(float fade)
+    {
+        float f = Mathf.Clamp01(fade);
+        for (int i = 0; i < mats.Count; i++)
+        {
+            if (mats[i] == null) continue;
+            Color bc = baseColors[i];
+            bc.a *= f;
+            if (mats[i].HasProperty("_BaseColor")) mats[i].SetColor("_BaseColor", bc);
+        }
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        if (cycloneTr != null) cycloneTr.Rotate(0f, 165f * dt, 0f, Space.Self);
+        if (sigilTr != null) sigilTr.Rotate(0f, -42f * dt, 0f, Space.Self);
+    }
+
+    void OnDestroy()
+    {
+        for (int i = 0; i < mats.Count; i++)
+            if (mats[i] != null) Destroy(mats[i]);
     }
 }

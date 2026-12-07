@@ -22,8 +22,23 @@ MonoBehaviour:
   - {fileID: 1737036121482468, guid: 6c3372b1be39690469c1358cce9a28b6, type: 3}
   - {fileID: 1805875275914810, guid: 2b567eadfb3fbcd40b2937e0cac6e890, type: 3}
   - {fileID: 1468796934134510, guid: 71a2a62d15c9ca84486fefc600f82ec9, type: 3}
+  elementSwordWave:
+  - {fileID: 1751017172077236, guid: 67eb98f97dd474343b4b91ecca212172, type: 3}
+  - {fileID: 1140404083555214, guid: e66bddc96394d4a45b8c8fd1ed37a43d, type: 3}
+  - {fileID: 1026872819994170, guid: 68e02ff7a5622a54fa6e052b3de2b29a, type: 3}
+  - {fileID: 1861272202064540, guid: 2d1b4e33180cb7d4c878efa593a8943d, type: 3}
+  elementSwordSpin:
+  - {fileID: 109592, guid: 125cbece63e40cf40a589e32859eda38, type: 3}
+  - {fileID: 150486, guid: 526c4229641a04e459198ae7e7778c74, type: 3}
+  - {fileID: 139978, guid: 40494acd9cc585e4d879f30c714336d6, type: 3}
+  - {fileID: 160732, guid: 3f24890ac1bb9c3479010e00034eec61, type: 3}
+  elementSwordHitCrit:
+  - {fileID: 139844, guid: bd9cbf3a6ae77524788b4bbdb5422498, type: 3}
+  - {fileID: 155692, guid: 77d6e8e3fa15a0b419d018e3e16931f6, type: 3}
+  - {fileID: 173668, guid: 5d476fdbb7a864646aa6a217aa4e6166, type: 3}
+  - {fileID: 142060, guid: 67374d3ca0b3eb74983e945af267bc0d, type: 3}
   elementNova:
-  - {fileID: 184608, guid: 9edc33f62cf3ae849badc4cc12fe5f8a, type: 3}
+  - {fileID: 136094, guid: cbf6e26bfae3a4f48acb9bb79ce1e5da, type: 3}
   - {fileID: 196790, guid: c4687addc3c65b24aab69e2c9efa22c5, type: 3}
   - {fileID: 136356, guid: cdfcd716b63de1949901e631d78cb0b3, type: 3}
   - {fileID: 126184, guid: cab33341e16d3e94cb595dd8726cfdf5, type: 3}
@@ -47,6 +62,21 @@ MonoBehaviour:
   - {fileID: 159062, guid: e4fc72c1b3da74d4697708bcd2a9db60, type: 3}
   - {fileID: 150606, guid: 625165fb93553b14f8ed057807ed752a, type: 3}
   - {fileID: 161470, guid: ef2fdb9a8a7d35c448dae6d056e9b1e7, type: 3}
+  elementMagicCircle:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  tripoFirePillar: {fileID: 6408804944025381181, guid: 8be1b25b5fd639e409850442215d7faa,
+    type: 3}
+  tripoIceSpire: {fileID: 1658497248459524647, guid: cd81144e39ae27f409f11165733dc6fe,
+    type: 3}
+  tripoThunderLance: {fileID: 6258588406479298962, guid: cd435eec9a6050840bba6d64739fa3d1,
+    type: 3}
+  tripoWindCyclone: {fileID: 2843830125656243664, guid: 6c1ee94f19f496a4cbe77ec94ae33f50,
+    type: 3}
+  tripoArcaneSigil: {fileID: 578521629879458741, guid: 35b420ae4c836d54ba4425b7d1571d81,
+    type: 3}
   wardShieldLoop: {fileID: 1527444747669750, guid: d689eae7844400f4883b231a5cd72279,
     type: 3}
   wardBreakBurst: {fileID: 1438902432858508, guid: 70d6dfe08ec8a1447b4822e95e56918e,
@@ -54,8 +84,8 @@ MonoBehaviour:
   coinSparkle: {fileID: 1438902432858508, guid: 70d6dfe08ec8a1447b4822e95e56918e,
     type: 3}
   arenaAmbientMotes: {fileID: 173810, guid: 258197df3dfea514095084e83b1981fc, type: 3}
-  windDomainField: {fileID: 158776, guid: c4e46d0b8ddbfe049ac8facbc1652648, type: 3}
-  windDomainCircle: {fileID: 173324, guid: 8f75fe73ef3ce1e4ab33ff60e0cf9996, type: 3}
+  windDomainField: {fileID: 0}
+  windDomainCircle: {fileID: 0}
   frostUltExplosion: {fileID: 153912, guid: 932046b7eaf3b554f8d74c81e2f00558, type: 3}
   lightningUltExplosion: {fileID: 150606, guid: 625165fb93553b14f8ed057807ed752a,
     type: 3}
@@ -98,11 +128,16 @@ MonoBehaviour:
     type: 3}
   cfxrFireUltBurst: {fileID: 0}
   cfxrVioletFirework: {fileID: 0}
-  cfxrWindRunicAura: {fileID: 3280519133390621005, guid: a71be3e7990efb040a07565c43cbb198,
-    type: 3}
+  cfxrWindRunicAura: {fileID: 0}
   cfxrWindTrails: {fileID: 3696007233179127096, guid: c248f95ffea8b8543bc7ad0fffe0216d,
     type: 3}
   cfxrWindLeavesShield: {fileID: 4772634663576830964, guid: e1385af346f4e624eb313ec1ea4fcd7e,
+    type: 3}
+  cfxrSwordThinSpiralPlain: {fileID: 6703250321131892297, guid: 2b987d41506d172419fa18578f6ac380,
+    type: 3}
+  cfxrSparksRain: {fileID: 763799897560185588, guid: 798157bad7358b04499c9d71cd3c0d9b,
+    type: 3}
+  cfxrFallingStars: {fileID: 7305185502956871417, guid: 85b062a5517cf8345bb6784ffbed4877,
     type: 3}
   bestFireBurst: {fileID: 0}
   bestFireUlt: {fileID: 0}

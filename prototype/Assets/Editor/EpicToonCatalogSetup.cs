@@ -36,10 +36,43 @@ public static class EpicToonCatalogSetup
             LoadGo("Combat/Sword/Slash/SwordSlashThick/SwordSlashThickGreen.prefab")
         };
 
-        // 属性別ノヴァ衝撃波
+        // 属性別剣波・回転斬り・クリティカルヒット・魔法陣（すべて4属性色完全対応）
+        catalog.elementSwordWave = new[]
+        {
+            LoadGo("Combat/Sword/Wave/SwordWaveRed.prefab"),
+            LoadGo("Combat/Sword/Wave/SwordWaveBlue.prefab"),
+            LoadGo("Combat/Sword/Wave/SwordWaveParple.prefab"),
+            LoadGo("Combat/Sword/Wave/SwordWaveGreen.prefab")
+        };
+        catalog.elementSwordSpin = new[]
+        {
+            LoadGo("Combat/Sword/Spin/SwordSpinRed.prefab"),
+            LoadGo("Combat/Sword/Spin/SwordSpinBlue.prefab"),
+            LoadGo("Combat/Sword/Spin/SwordSpinParple.prefab"),
+            LoadGo("Combat/Sword/Spin/SwordSpinGreen.prefab")
+        };
+        catalog.elementSwordHitCrit = new[]
+        {
+            LoadGo("Combat/Sword/Hit/SwordHitCritical/SwordHitRedCritical.prefab"),
+            LoadGo("Combat/Sword/Hit/SwordHitCritical/SwordHitBlueCritical.prefab"),
+            LoadGo("Combat/Sword/Hit/SwordHit/SwordHitParple.prefab"),
+            LoadGo("Combat/Sword/Hit/SwordHitCritical/SwordHitGreenCritical.prefab")
+        };
+        // 属性別魔法陣はTripo 3D立体魔法陣(VfxArcaneSigil)へ統一（URPで四角板化するCFXR Runicを廃止）
+        catalog.elementMagicCircle = new GameObject[4];
+
+        // Tripo 3D立体VFXメッシュ（カスタムフレネル発光Prefab）
+        const string TripoVfxRoot = "Assets/TripoVfx/Prefabs/";
+        catalog.tripoFirePillar = LoadPath(TripoVfxRoot + "VfxFirePillar.prefab");
+        catalog.tripoIceSpire = LoadPath(TripoVfxRoot + "VfxIceSpire.prefab");
+        catalog.tripoThunderLance = LoadPath(TripoVfxRoot + "VfxThunderLance.prefab");
+        catalog.tripoWindCyclone = LoadPath(TripoVfxRoot + "VfxWindCyclone.prefab");
+        catalog.tripoArcaneSigil = LoadPath(TripoVfxRoot + "VfxArcaneSigil.prefab");
+
+        // 属性別ノヴァ衝撃波（煙玉・黄変のない純属性カラーのみ厳選）
         catalog.elementNova = new[]
         {
-            LoadGo("Combat/Nova/Fire/NovaFireRed.prefab"),
+            LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionOrange.prefab"),
             LoadGo("Combat/Nova/Frost/NovaFrost.prefab"),
             LoadGo("Combat/Nova/Lightning/NovaLightningPurple.prefab"),
             LoadGo("Combat/Nova/Standard/NovaGreen.prefab")
@@ -96,9 +129,9 @@ public static class EpicToonCatalogSetup
         catalog.coinSparkle = LoadGo("Combat/Explosions/SparkleExplosion/SparkleExplosionYellow.prefab");
         catalog.arenaAmbientMotes = LoadGo("Environment/Dust/DustMotesLively.prefab");
 
-        // 属性別ULT専用（風領域・氷霧爆発・紫雷大爆発）
-        catalog.windDomainField = LoadGo("Combat/Magic/Field/MagicFieldGreen.prefab");
-        catalog.windDomainCircle = LoadGo("Combat/Magic/Circle/MagicCircleGreen.prefab");
+        // 属性別ULT専用（URPで四角板化する旧MagicField/MagicCircleを廃止し、Tripo 3D＋CFXRルーンへ統一）
+        catalog.windDomainField = null;
+        catalog.windDomainCircle = null;
         catalog.frostUltExplosion = LoadGo("Combat/Explosions/FrostExplosion/FrostExplosion.prefab");
         catalog.lightningUltExplosion = LoadGo("Combat/Explosions/SoulExplosion/SoulExplosionPurple.prefab");
 
@@ -146,9 +179,12 @@ public static class EpicToonCatalogSetup
         catalog.cfxrJustDodgeGlow = LoadPath(CfxrRoot + "Impacts/CFXR Impact Glowing HDR (Blue).prefab");
         catalog.cfxrFireUltBurst = null;
         catalog.cfxrVioletFirework = null;
-        catalog.cfxrWindRunicAura = LoadPath(CfxrRoot + "Magic Misc/CFXR3 Magic Aura A (Runic).prefab");
+        catalog.cfxrWindRunicAura = null; // URPで四角板化するため廃止しTripo 3D翠風魔法陣へ統一
         catalog.cfxrWindTrails = LoadPath(CfxrRoot + "Nature/CFXR4 Wind Trails.prefab");
         catalog.cfxrWindLeavesShield = LoadPath(CfxrRoot + "Nature/CFXR3 Shield Leaves A (Lit).prefab");
+        catalog.cfxrSwordThinSpiralPlain = LoadPath(CfxrRoot + "Sword Trails/Plain/CFXR4 Sword Trail PLAIN (360 Thin Spiral).prefab");
+        catalog.cfxrSparksRain = LoadPath(CfxrRoot + "Electric/CFXR2 Sparks Rain.prefab");
+        catalog.cfxrFallingStars = LoadPath(CfxrRoot + "Magic Misc/CFXR4 Falling Stars.prefab");
 
         // AAA複合レイヤー③：爆破系は全廃止（視界クリア＆ゴースト重視）
         catalog.bestFireBurst = null;

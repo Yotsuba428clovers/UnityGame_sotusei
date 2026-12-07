@@ -166,7 +166,8 @@ public sealed class FrostMistOrb : MonoBehaviour
     PlayerCombat caster;
     Vector3 origin, forward;
     float maxDistance, duration, baseDamage;
-    float elapsed, nextTickAt;
+    float elapsed, nextTickAt, nextTrailAt;
+    int trailStep;
     readonly HashSet<Enemy> primedOnce = new HashSet<Enemy>();
     readonly List<Enemy> buffer = new List<Enemy>(24);
 
@@ -372,6 +373,19 @@ public sealed class FrostMistOrb : MonoBehaviour
             if (swirlMat != null && swirlMat.HasProperty("_Dissolve")) swirlMat.SetFloat("_Dissolve", d);
         }
 
+        // 飛翔中の冷気霧トレイル（0.085秒間隔で氷霧リング＋2回に1回Tripo氷晶スパイクが地面から隆起）
+        if (elapsed >= nextTrailAt)
+        {
+            nextTrailAt = elapsed + .085f;
+            trailStep++;
+            CombatPulse.Create(pos - Vector3.up * .85f, new Color(.58f, .92f, 1f), 3.1f + t * 1.4f, .44f);
+            if (trailStep % 2 == 1)
+                CustomCombatVfx.SpawnIceSpire(pos, .52f + t * .28f, .72f, false);
+            if (catalog != null && catalog.elementHitMagic != null && (int)Element.Ice < catalog.elementHitMagic.Length && catalog.elementHitMagic[(int)Element.Ice] != null)
+                Fx.Play(catalog.elementHitMagic[(int)Element.Ice], pos, Quaternion.identity, .85f);
+        }
+
+        // 経路上の敵を冷気霧で連続ヒット＆凍結
         if (elapsed >= nextTickAt)
         {
             nextTickAt = elapsed + .12f;
@@ -403,7 +417,7 @@ public sealed class FrostMistOrb : MonoBehaviour
             if (isFinalBlast || primedOnce.Add(enemy))
                 hit = enemy.ApplyElementHit(Element.Ice, dmg * windMul, push, caster, true);
             else
-                hit = enemy.TakeHit(dmg * windMul, Element.Ice, push);
+                hit = enemy.TakeHit(dmg * windMul, Element.Ice, push, Element.Ice, DamagePopup.DamageKind.Ultimate);
 
             if (!hit) continue;
             enemy.Freeze(freezeDur);
@@ -423,6 +437,7 @@ public sealed class FrostMistOrb : MonoBehaviour
         DetachAndLetFade(crystalTrailPs, 1.8f);
 
         Vector3 ground = pos - Vector3.up * 1.0f;
+        Color iceCol = ElementUtil.GetColor(Element.Ice);
         if (catalog != null)
         {
             if (catalog.elementSoulGhost != null && (int)Element.Ice < catalog.elementSoulGhost.Length && catalog.elementSoulGhost[(int)Element.Ice] != null)
@@ -430,11 +445,19 @@ public sealed class FrostMistOrb : MonoBehaviour
             if (catalog.cfxrSwordCrossHit != null && (int)Element.Ice < catalog.cfxrSwordCrossHit.Length && catalog.cfxrSwordCrossHit[(int)Element.Ice] != null)
                 Fx.Play(catalog.cfxrSwordCrossHit[(int)Element.Ice], pos, Quaternion.identity, 1.10f, .70f);
             if (catalog.elementNova != null && (int)Element.Ice < catalog.elementNova.Length && catalog.elementNova[(int)Element.Ice] != null)
-                Fx.Play(catalog.elementNova[(int)Element.Ice], ground + Vector3.up * .2f, Quaternion.identity, 1.10f, .95f);
+                Fx.Play(catalog.elementNova[(int)Element.Ice], ground + Vector3.up * .2f, Quaternion.identity, 1.15f, .95f);
+            if (catalog.cfxrFallingStars != null)
+                Fx.PlayTinted(catalog.cfxrFallingStars, pos + Vector3.up * .3f, Quaternion.identity, 1.0f, iceCol, .92f, 1.15f);
         }
-        CombatPulse.Create(ground + Vector3.up * .2f, new Color(.62f, .96f, 1f), 5.0f, .46f);
-        CustomCombatVfx.SpawnShockwaveDome(ground, new Color(.56f, .94f, 1f), 4.8f, .48f);
-        CustomCombatVfx.SpawnShatterShards(ground, new Color(.68f, .96f, 1f), 14, 4.6f);
+        // 終端氷爆：3基のTripo氷晶スパイククラウン＋氷結立体魔法陣
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        CustomCombatVfx.SpawnArcaneSigil(ground, iceCol, 1.60f, 1.10f, false, default, 120f);
+        CustomCombatVfx.SpawnIceSpire(ground, 1.25f, 1.18f, true);
+        CustomCombatVfx.SpawnIceSpire(ground + right * 2.2f + forward * .8f, .88f, 1.04f, false);
+        CustomCombatVfx.SpawnIceSpire(ground - right * 2.2f + forward * .8f, .88f, 1.04f, false);
+        CombatPulse.Create(ground + Vector3.up * .2f, new Color(.62f, .96f, 1f), 5.2f, .46f);
+        CustomCombatVfx.SpawnShockwaveDome(ground, new Color(.56f, .94f, 1f), 4.8f, .44f);
+        CustomCombatVfx.SpawnShatterShards(ground, new Color(.68f, .96f, 1f), 14, 4.8f);
         CombatPresentation.StrikeSound(true, 1.0f);
         CameraFollow.ShakeDirectional(forward, .36f, .24f);
         Rumble.Play(.48f, .72f, .22f);
@@ -550,15 +573,18 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
             targetPos - slashDir * 3.5f + Vector3.up * 2.0f,
             targetPos + slashDir * 4.0f + Vector3.up * .4f, .28f, .34f);
 
-        CustomCombatVfx.SpawnCrescentWave(targetPos, slashDir, violet, 2.8f, beat % 2 == 0 ? 14f : -14f, 2.1f, .28f);
-        CombatPulse.Create(targetPos + Vector3.up * .35f, violet, 3.6f, .32f);
+        CustomCombatVfx.SpawnCrescentWave(targetPos, slashDir, violet, 3.0f, beat % 2 == 0 ? 14f : -14f, 2.2f, .26f);
+        CustomCombatVfx.SpawnThunderLance(slashCenter, .92f, .64f, 18f);
+        CombatPulse.Create(targetPos + Vector3.up * .35f, violet, 3.8f, .30f);
 
         if (catalog != null)
         {
             if (catalog.cfxrSwordCrossHit != null && (int)Element.Lightning < catalog.cfxrSwordCrossHit.Length && catalog.cfxrSwordCrossHit[(int)Element.Lightning] != null)
                 Fx.PlayTinted(catalog.cfxrSwordCrossHit[(int)Element.Lightning], slashCenter + Vector3.up * 1.1f, Quaternion.identity, .90f, violet, .96f, .60f);
             if (catalog.elementShiftWhirlwind != null && (int)Element.Lightning < catalog.elementShiftWhirlwind.Length && catalog.elementShiftWhirlwind[(int)Element.Lightning] != null)
-                Fx.Play(catalog.elementShiftWhirlwind[(int)Element.Lightning], targetPos + Vector3.up * 1.0f, Quaternion.LookRotation(slashDir), 1.10f, .68f);
+                Fx.Play(catalog.elementShiftWhirlwind[(int)Element.Lightning], targetPos + Vector3.up * 1.0f, Quaternion.LookRotation(slashDir), 1.15f, .65f);
+            if (catalog.elementSwordSpin != null && (int)Element.Lightning < catalog.elementSwordSpin.Length && catalog.elementSwordSpin[(int)Element.Lightning] != null)
+                Fx.Play(catalog.elementSwordSpin[(int)Element.Lightning], targetPos + Vector3.up * 1.05f, Quaternion.LookRotation(slashDir), 1.05f, .62f);
         }
 
         DealAoEHit(origin, 9.2f, baseDamage * .26f, false);
@@ -594,11 +620,20 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
                 if (catalog.lightningUltExplosion != null)
                     Fx.Play(catalog.lightningUltExplosion, origin + Vector3.up * .85f, Quaternion.identity, 1.15f, 1.15f);
                 if (catalog.elementNova != null && (int)Element.Lightning < catalog.elementNova.Length && catalog.elementNova[(int)Element.Lightning] != null)
-                    Fx.Play(catalog.elementNova[(int)Element.Lightning], origin + Vector3.up * .25f, Quaternion.identity, 1.20f, 1.05f);
+                    Fx.Play(catalog.elementNova[(int)Element.Lightning], origin + Vector3.up * .25f, Quaternion.identity, 1.25f, 1.00f);
+                if (catalog.cfxrSparksRain != null)
+                    Fx.PlayTinted(catalog.cfxrSparksRain, origin + Vector3.up * 2.0f, Quaternion.identity, 1.15f, violet, .96f, 1.20f);
             }
 
-            CustomCombatVfx.SpawnShockwaveDome(origin, violet, 6.0f, .48f);
-            CombatPulse.Create(origin + Vector3.up * .25f, violet, 6.6f, .44f);
+            // 終劇：3本の特大紫雷槍が周囲へ同時降臨＋特大紫雷立体魔法陣（雷カラー厳守）
+            CustomCombatVfx.SpawnArcaneSigil(origin, violet, 1.78f, 1.12f, false, default, -220f);
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 lancePos = origin + (Quaternion.Euler(0f, i * 120f + 30f, 0f) * forward) * 3.1f;
+                CustomCombatVfx.SpawnThunderLance(lancePos, 1.22f, .96f, 12f);
+            }
+            CustomCombatVfx.SpawnShockwaveDome(origin, violet, 6.2f, .44f);
+            CombatPulse.Create(origin + Vector3.up * .25f, violet, 6.8f, .42f);
 
             DealAoEHit(origin, 9.8f, baseDamage * .96f, true);
             DamagePopup.SpawnText(origin + Vector3.up * 2.5f, UiLanguage.Pick("雷迅・紫電乱舞！", "VIOLET THUNDER BLITZ!"), new Color(.88f, .62f, 1f), true);
@@ -691,7 +726,7 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
                 : Vector3.zero;
             bool ok = finalBurst
                 ? enemy.ApplyElementHit(Element.Lightning, dmg * windMul, knock, caster, true)
-                : enemy.TakeHit(dmg * windMul, Element.Lightning, knock);
+                : enemy.TakeHit(dmg * windMul, Element.Lightning, knock, Element.Lightning, DamagePopup.DamageKind.Ultimate);
             if (!ok) continue;
 
             if (!enemy.isBoss) enemy.Interrupt(finalBurst ? .68f : .45f);
@@ -745,6 +780,7 @@ public sealed class WindDomainField : MonoBehaviour
     ParticleSystem windMotesPs;
     readonly List<GameObject> attachedVfx = new List<GameObject>();
     readonly List<Enemy> buffer = new List<Enemy>(32);
+    TripoWindDomainCore domainCore;
     bool domainFadeTriggered;
 
     public static WindDomainField Deploy(Vector3 origin, PlayerCombat owner, float duration = 10f, float radius = 8.5f)
@@ -828,8 +864,12 @@ public sealed class WindDomainField : MonoBehaviour
         // 3) 安っぽい単色ひし形板24枚を廃止 → 領域内を螺旋上昇する柔らかな光粒＆風花 ParticleSystem（滞在 1.8〜2.6s）
         windMotesPs = CreateWindMotesParticles(transform, radius, windCol);
 
-        CustomCombatVfx.SpawnShockwaveDome(ground, windCol, radius * .72f, .48f);
-        CombatPulse.Create(ground + Vector3.up * .20f, windCol, radius, .46f);
+        // 展開瞬間の風ドーム＋中央の常駐3D翠風サイクロン＆翠風魔法陣＋戦術ガイド
+        var coreGo = CustomCombatVfx.AttachWindDomainCore(transform, radius);
+        if (coreGo != null) domainCore = coreGo.GetComponent<TripoWindDomainCore>();
+        CustomCombatVfx.SpawnWindCyclone(ground, 1.38f, 1.08f, 3);
+        CustomCombatVfx.SpawnShockwaveDome(ground, new Color(.42f, .98f, .70f), radius, .48f);
+        CombatPulse.Create(ground + Vector3.up * .25f, new Color(.42f, .98f, .70f), radius, .46f);
         DamagePopup.SpawnText(ground + Vector3.up * 2.2f,
             UiLanguage.Pick("風領域 展開！", "WIND DOMAIN!"),
             new Color(.52f, 1f, .76f), true);
@@ -906,6 +946,7 @@ public sealed class WindDomainField : MonoBehaviour
         }
         float pulse = .88f + .12f * Mathf.Sin(Time.time * 4.0f);
 
+        if (domainCore != null) domainCore.SetFade(fade);
         if (wallTransform != null && wallMat != null)
         {
             wallTransform.Rotate(0f, 22f * Time.deltaTime, 0f);
@@ -937,7 +978,7 @@ public sealed class WindDomainField : MonoBehaviour
                 if (enemy == null || enemy.IsDead) continue;
                 Vector3 d = enemy.transform.position - center; d.y = 0f;
                 if (d.sqrMagnitude > r2) continue;
-                enemy.TakeHit(22f, Element.Wind, Vector3.zero);
+                enemy.TakeHit(22f, Element.Wind, Vector3.zero, Element.Wind, DamagePopup.DamageKind.DoT);
                 enemy.PullToward(center, 1.4f);
             }
         }

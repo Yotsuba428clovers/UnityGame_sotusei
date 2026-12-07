@@ -103,20 +103,30 @@ public static class ElementReactions
             float size = r.shape == Shape.Chain || r.shape == Shape.Single ? 1.4f : r.range;
             CombatPulse.Create(origin, color, size, .32f, false, forward, r.shape == Shape.Fan ? 145f : 360f);
             CombatPresentation.ReactionImpact(origin, opener, finisher, focused, wardBroken);
+            SpawnReactionSculpture(origin, forward, r.effect, focused);
         }
         if (r.effect == Effect.Haste && caster) caster.GainTailwind(3f);
         Vector3 previous = origin;
+        int secondarySculptures = 0;
         foreach (var enemy in targets)
         {
             Vector3 pos = enemy.transform.position;
             if (show && enemy != contact && (r.shape == Shape.Chain || r.effect == Effect.Storm))
+            {
                 CombatPresentation.LightningArc(previous + Vector3.up, pos + Vector3.up, color);
+                if (secondarySculptures < 2)
+                {
+                    CustomCombatVfx.SpawnThunderLance(pos, .68f, .62f, 16f,
+                        r.effect == Effect.ColdArc ? Color.Lerp(ElementUtil.GetColor(Element.Lightning), ElementUtil.GetColor(Element.Ice), .42f) : (Color?)null);
+                    secondarySculptures++;
+                }
+            }
             if (r.shape == Shape.Chain) previous = pos;
             if (enemy.IsDead) continue;
             Vector3 push = Vector3.ProjectOnPlane(pos - origin, Vector3.up).normalized;
             if (push.sqrMagnitude < .01f) push = forward;
             float impulse = r.effect == Effect.Repel ? 3.8f : r.effect == Effect.Blast ? 1.2f : 0f;
-            enemy.TakeHit(reactionDamage, null, push * impulse);
+            enemy.TakeHit(reactionDamage, null, push * impulse, finisher, DamagePopup.DamageKind.Reaction, color);
             if (enemy.IsDead) continue;
             switch (r.effect)
             {
@@ -134,5 +144,61 @@ public static class ElementReactions
             }
         }
         targets.Clear();
+    }
+
+    // 16種すべての元素反応に応じたTripo 3D立体属性造形（原神・リリンク・スタレ着想）
+    static void SpawnReactionSculpture(Vector3 origin, Vector3 forward, Effect effect, bool focused)
+    {
+        float sc = focused ? 1.15f : .96f;
+        Vector3 right = Vector3.Cross(Vector3.up, forward.sqrMagnitude > .001f ? forward.normalized : Vector3.forward).normalized;
+        switch (effect)
+        {
+            case Effect.Blast:
+            case Effect.Scorch:
+                CustomCombatVfx.SpawnFirePillar(origin, sc * 1.05f, .92f);
+                break;
+            case Effect.Lift: // 火柱：中央＋左右の紅蓮3連火柱
+                CustomCombatVfx.SpawnFirePillar(origin, sc * 1.08f, .95f);
+                CustomCombatVfx.SpawnFirePillar(origin + right * 1.85f, sc * .74f, .82f);
+                CustomCombatVfx.SpawnFirePillar(origin - right * 1.85f, sc * .74f, .82f);
+                break;
+            case Effect.Shatter: // 熱砕：氷晶柱＋紅蓮・氷結クリスタル粉砕
+                CustomCombatVfx.SpawnIceSpire(origin, sc * 1.05f, .82f, true);
+                CustomCombatVfx.SpawnShatterShards(origin, ElementUtil.GetColor(Element.Ice), 14, 4.6f);
+                break;
+            case Effect.Freeze:
+            case Effect.IcePrison:
+                CustomCombatVfx.SpawnIceSpire(origin, sc * 1.02f, .96f, true);
+                break;
+            case Effect.ColdFront: // 寒波：前方扇状に氷晶スパイク展開
+                CustomCombatVfx.SpawnIceSpire(origin + forward * 1.4f, sc * .90f, .90f, true);
+                CustomCombatVfx.SpawnIceSpire(origin + forward * 2.6f + right * 1.35f, sc * .72f, .82f, false);
+                CustomCombatVfx.SpawnIceSpire(origin + forward * 2.6f - right * 1.35f, sc * .72f, .82f, false);
+                break;
+            case Effect.Arc:
+            case Effect.Chain:
+            case Effect.Storm:
+            case Effect.Repel:
+                CustomCombatVfx.SpawnThunderLance(origin, sc * 1.02f, .76f, 13f);
+                break;
+            case Effect.ColdArc: // 霜伝い：氷彩を帯びた紫雷の槍
+                CustomCombatVfx.SpawnThunderLance(origin, sc * .98f, .76f, 14f,
+                    Color.Lerp(ElementUtil.GetColor(Element.Lightning), ElementUtil.GetColor(Element.Ice), .40f));
+                break;
+            case Effect.Cyclone: // 双旋風：3層エメラルド大竜巻
+                CustomCombatVfx.SpawnWindCyclone(origin, sc * 1.22f, 1.02f, 3);
+                break;
+            case Effect.ColdDraw: // 氷渦：氷シアン×翠風の2層渦
+                CustomCombatVfx.SpawnWindCyclone(origin, sc * 1.10f, .94f, 2,
+                    Color.Lerp(ElementUtil.GetColor(Element.Wind), ElementUtil.GetColor(Element.Ice), .42f));
+                break;
+            case Effect.Haste:
+                CustomCombatVfx.SpawnWindCyclone(origin, sc * .95f, .82f, 2);
+                break;
+            case Effect.Steam: // 蒸気幕：柔らかな白シアン渦
+                CustomCombatVfx.SpawnWindCyclone(origin, sc * 1.04f, .86f, 2,
+                    Color.Lerp(ElementUtil.GetColor(Element.Ice), Color.white, .46f));
+                break;
+        }
     }
 }

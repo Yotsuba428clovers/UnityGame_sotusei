@@ -87,12 +87,15 @@ public class Enemy : MonoBehaviour
         {
             BreakRemaining=100;breakUntil=Time.time+3f;stunUntil=Mathf.Max(stunUntil,breakUntil);
             CancelAttack();knockVel=Vector3.zero;
-            Element elem = player != null ? player.CurrentElement : Element.Lightning;
+            Element elem = player != null ? player.CurrentElement : LastAppliedElement;
+            Color breakCol = ElementUtil.GetColor(elem);
             BreakEyeCutIn.Trigger(elem, isBossBreak: true);
-            CustomCombatVfx.SpawnShatterShards(transform.position, new Color(1f, .86f, .34f), 22, 6.8f);
-            CustomCombatVfx.SpawnShockwaveDome(transform.position, new Color(1f, .88f, .40f), 6.2f, .46f);
+            CustomCombatVfx.SpawnArcaneSigil(transform.position + Vector3.up * 1.4f, breakCol, 1.85f, 1.05f, true, default, 220f);
+            CustomCombatVfx.SpawnArcaneSigil(transform.position, new Color(1f, .88f, .38f), 1.65f, 1.00f, false, default, -180f);
+            CustomCombatVfx.SpawnShatterShards(transform.position, breakCol, 22, 6.8f);
+            CustomCombatVfx.SpawnShockwaveDome(transform.position, breakCol, 6.2f, .46f);
             CameraFollow.Shake(.36f, .26f);
-            StatusCutIn.ShowStatus("BREAK", "ブレイク！", "BOSS BREAK!", "ボスが体勢を崩した！ 大ダメージの好機！", "The boss is staggered — unleash your combo!", Element.Lightning, 3);
+            StatusCutIn.ShowStatus("BREAK", "ブレイク！", "BOSS BREAK!", "ボスが体勢を崩した！ 大ダメージの好機！", "The boss is staggered — unleash your combo!", elem, 3);
         }
     }
     public float Radius { get { return bodyRadius * transform.localScale.x; } }
@@ -245,7 +248,7 @@ public class Enemy : MonoBehaviour
         {
             scorchTicks--;
             nextScorchTick += .5f;
-            ApplyDamage(8f);
+            ApplyDamage(8f, Element.Fire, DamagePopup.DamageKind.DoT);
             if (IsDead) return;
         }
 
@@ -694,7 +697,8 @@ public class Enemy : MonoBehaviour
                     4.0f);
             }
             // Leave room for a follow-up on a regular opponent. ULT keeps its burst damage.
-            return TakeHit(ultimate ? damage : damage * .45f, element, knockback);
+            return TakeHit(ultimate ? damage : damage * .45f, element, knockback,
+                element, ultimate ? DamagePopup.DamageKind.Ultimate : DamagePopup.DamageKind.Elemental);
         }
 
         primeUntil = float.NegativeInfinity;
@@ -721,7 +725,8 @@ public class Enemy : MonoBehaviour
         if (caster != null) caster.RecordReaction(opening.Value, element);
         // Apply the incoming weapon status before the reaction refines it. The
         // effect can still propagate if this hit defeats the contact target.
-        TakeHit(damage, element, knockback);
+        TakeHit(damage, element, knockback, element,
+            ultimate ? DamagePopup.DamageKind.Ultimate : DamagePopup.DamageKind.Elemental);
         ElementReactions.Resolve(this, opening.Value, element, caster, wardBroken);
         return true;
     }
@@ -732,7 +737,8 @@ public class Enemy : MonoBehaviour
     }
 
     // 戻り値 = 生存中の敵が命中を受け付けたか。属性による弱点倍率はない。
-    public bool TakeHit(float damage, Element? element, Vector3 knockback)
+    public bool TakeHit(float damage, Element? element, Vector3 knockback,
+        Element? displayElement = null, DamagePopup.DamageKind damageKind = DamagePopup.DamageKind.Elemental, Color? customPopupColor = null)
     {
         if (IsDead) return false;
 
@@ -788,7 +794,7 @@ public class Enemy : MonoBehaviour
         if (dist > 0.01f && knockDir.sqrMagnitude > .001f)
             knockVel = knockDir * (dist * 10.5f);
 
-        ApplyDamage(damage);
+        ApplyDamage(damage, displayElement ?? element, damageKind, customPopupColor);
         return true;
     }
 
@@ -799,7 +805,8 @@ public class Enemy : MonoBehaviour
         damagePopups = deathEffects = 0;
     }
 
-    void ApplyDamage(float dmg)
+    void ApplyDamage(float dmg, Element? popupElement = null,
+        DamagePopup.DamageKind damageKind = DamagePopup.DamageKind.Elemental, Color? customPopupColor = null)
     {
         if (dmg <= 0f || IsDead) return;
         if (WardRemaining > 0)
@@ -824,8 +831,12 @@ public class Enemy : MonoBehaviour
         }
         Hp -= dmg;
         RefreshEffectBudget();
-        if (damagePopups++ < 12) DamagePopup.Spawn(transform.position + Vector3.up * (2.2f * transform.localScale.y), dmg,
-                          Color.white, false);
+        if (damagePopups++ < 14)
+        {
+            DamagePopup.SpawnElemental(
+                transform.position + Vector3.up * (2.2f * transform.localScale.y),
+                dmg, popupElement, damageKind, customPopupColor);
+        }
         if (Hp <= 0f) Die();
     }
 

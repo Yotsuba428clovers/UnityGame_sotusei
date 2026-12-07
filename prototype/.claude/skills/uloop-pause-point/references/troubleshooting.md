@@ -1,6 +1,12 @@
 # Pause Point Troubleshooting
 
-Read this when a wait times out, `HitCount` stays `0`, or `enable-pause-point` fails.
+Read this when a wait times out, `HitCount` stays `0`, `enable-pause-point` fails, or a wait stops on a dialog.
+
+## Targets, Timeouts, Hot Reload
+
+`uloop pause-point-status` with no target lists every marker; inspect one with `--id "<file>:<line>"` or with `--file`/`--line` together (never both). `await-pause-point` and `clear-pause-point` take the same two forms; await always needs a target.
+
+On a wait timeout, `PAUSE_POINT_EXPIRED`, or an enable failure, read `Error.Details.Hint` or the failure `ErrorCode`, then `RecommendedNextAction`. After hot reload, `--line` stays the editor's line number.
 
 ## Timeout Diagnosis
 
@@ -24,10 +30,21 @@ A command that waits for a frame or a physics step cannot finish while the Edito
 
 `uloop pause-point-status` still answers while Unity is busy — use it to confirm a hit is holding the pause. Then recover either way:
 
-1. Stop the uloop process that is running the command (Ctrl-C in its terminal, otherwise interrupt or kill that process). Its request is cancelled and returns no result, the Editor pause is released, and the next command runs. This does not apply to every tool: a `run-tests` run that respects Enter Play Mode settings, and a `compile` that waits for a domain reload, are deliberately not cancelled when their client disconnects, so stopping the process leaves the pause in place — use step 2 for those.
+1. Run `uloop cancel` (it answers while Unity is busy). The running command is cancelled, the Editor pause is released, and the next command runs. This does not apply to every tool: a `run-tests` run that respects Enter Play Mode settings, and a `compile` that waits for a domain reload, are deliberately not cancellable, so `uloop cancel` reports `NotCancellable` and leaves the pause in place — use step 2 for those.
 2. Release the pause in the Editor (Edit > Play Mode > Pause). Frames resume, so the running command finishes and returns its result.
 
 Avoid the state instead: never start a frame-waiting snippet while a marker is armed or while the Editor is paused — starting it after the hit deadlocks the same way. Take the hit first (`await-pause-point`, or `enable-pause-point --await`) and inspect the capture; when you are done, resume play (`control-play-mode --action Resume` — the gate is free at that point) and only then run the frame-waiting snippet. While the pause holds, run only snippets that do not wait for a frame or a physics step.
+
+## A Dialog During a Wait
+
+A wait (`await-pause-point` or `enable-pause-point --await`) that a modal dialog stops ends with `BLOCKED_BY_DIALOG`, and the marker stays armed (`Details.PausePointId`). A hit the wait reads before giving up is still reported as a hit instead. Answer the dialog as `NextActions` says (see the `uloop-status` skill's dialog reference), then take the last step:
+
+- Message `its --trigger command was not sent` (`Details.CommandNotRun: true`): the wait found the dialog before it sent the trigger, usually because the dialog was already open, so wait again with the same `--trigger` (and `--resume-play` if you gave it). A `--resume-play`-only wait says `--resume-play did not resume PlayMode` instead; wait again with the same `--resume-play`. In either case, when the last step says the marker was not armed, check `uloop pause-point-status` and re-enable the marker first.
+- `Details.CommandNotRun: true` (Message: `its --trigger command was not run`): the trigger never ran, so wait again with the same `--trigger`. If `--resume-play` had resumed PlayMode (`Details.ResumePlayResult.Resumed`), PlayMode keeps playing after the dialog closes; pause it with `uloop control-play-mode --action Pause` first when the wait must start paused, and pass `--resume-play` again.
+- A wait with `--trigger` and no `CommandNotRun`: the trigger had started or may still run once the dialog closes. Check `uloop pause-point-status` first, and wait again without `--trigger` so it is not sent twice.
+- A wait without `--trigger`: check `uloop pause-point-status`, and wait again if the marker is still waiting.
+
+A trigger Unity did not run because its main thread stayed still without a dialog ends the wait with `PAUSE_POINT_TRIGGER_FAILED` instead, the marker still armed: run `uloop status` until it reports Ready, then wait again with the same `--trigger`.
 
 ## Locating Where Control Flow Stops
 
@@ -84,6 +101,10 @@ If enable fails with a "No sequence point found" error (worded "No compiled stat
 
 A "No method named '<name>' ..." failure means no method matching `--method` has a statement on or after `--line`. The match is case-sensitive, on the simple name or `Type.Method`, and a name that matches no method in the file fails on every line and after every compile, so check `--method` (or drop it) before moving `--line`.
 
+## File Path Forms
+
+`--file` takes the asset path Unity shows (`Assets/...` or `Packages/<package-id>/...`), the path under a package's folder (`Packages/<folder>/...` for an embedded package), or an absolute path. Every form resolves to the asset path, and a file:line marker's `Id` is `<asset path>:<line>`. `pause-point-status`, `await-pause-point`, and `clear-pause-point` resolve `--file` (or an `--id` of the form `<path>:<line>`) the same way, so every form finds the same marker. A named marker's `Id` is looked up as given.
+
 ## Debug-switch trade-offs
 
 The warning that the Debug switch happened means the pause point is already armed: do not
@@ -91,4 +112,4 @@ interrupt the flow or ask the user about it mid-run. At the next stopping point 
 propose `uloop set-code-optimization debug --startup` (session-only without `--startup`),
 and only apply it if the user approves.
 
-The automatic Debug switch changes only the current project's code optimization for this Editor session; it reverts on every Editor restart, and each re-switch costs a full script recompile. `uloop set-code-optimization debug --startup` makes Debug the startup default through a machine-wide Unity preference that applies to every project. Only the project's C# scripts run slower, mainly in Play Mode - the Editor itself is not slowed.
+The automatic Debug switch changes the code optimization of this Editor session only; on every Editor restart it goes back to the 'Code Optimization On Startup' preference (a per-user Unity preference, Release unless changed), and each re-switch costs a full script recompile. `uloop set-code-optimization debug --startup` makes Debug the startup default through a machine-wide Unity preference that applies to every project. Only the project's C# scripts run slower, mainly in Play Mode - the Editor itself is not slowed.
