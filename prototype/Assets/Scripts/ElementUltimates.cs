@@ -1,96 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 属性別ULTの専用ロジック＆AAA 3Dビジュアル群（URP フレネル溶解シェーダー＋多層柔らかパーティクル＋BakeMesh キャラ残像）
-// ・氷（FrostMistOrb）       ：プラスチック球を廃止し、フレネル半透明氷核＋滞空1.5sの冷気霧帯＋氷晶粒子で前方凍結
-// ・雷（LightningBlinkBlitz）：カプセル棒人間を廃止し、本物の等身大 BakeMesh 紫電ホログラム残像＋紫レーザー範囲斬撃
-// ・風（WindDomainField）    ：単色壁＆ひし形板を廃止し、AAA風筋フレネル壁＋螺旋上昇する風花光粒パーティクルで自己強化
 public static class ElementUltimates
 {
-    static Mesh cylinderWallMesh;
-    static Mesh softSphereMesh;
-
-    internal static Mesh GetCylinderWallMesh()
-    {
-        if (cylinderWallMesh != null) return cylinderWallMesh;
-        const int segs = 44;
-        var verts = new Vector3[(segs + 1) * 2];
-        var colors = new Color[verts.Length];
-        var uvs = new Vector2[verts.Length];
-        var tris = new int[segs * 6];
-        for (int i = 0; i <= segs; i++)
-        {
-            float t = i / (float)segs;
-            float ang = t * Mathf.PI * 2f;
-            float cx = Mathf.Cos(ang), cz = Mathf.Sin(ang);
-            int vi = i * 2;
-            verts[vi] = new Vector3(cx, 0f, cz);
-            verts[vi + 1] = new Vector3(cx, 1f, cz);
-            colors[vi] = new Color(1f, 1f, 1f, .85f);
-            colors[vi + 1] = new Color(1f, 1f, 1f, .15f);
-            uvs[vi] = new Vector2(t * 5f, 0f);
-            uvs[vi + 1] = new Vector2(t * 5f, 1f);
-            if (i < segs)
-            {
-                int ti = i * 6;
-                tris[ti] = vi; tris[ti + 1] = vi + 1; tris[ti + 2] = vi + 2;
-                tris[ti + 3] = vi + 2; tris[ti + 4] = vi + 1; tris[ti + 5] = vi + 3;
-            }
-        }
-        cylinderWallMesh = new Mesh { name = "AAA_WindWallMesh" };
-        cylinderWallMesh.vertices = verts;
-        cylinderWallMesh.colors = colors;
-        cylinderWallMesh.uv = uvs;
-        cylinderWallMesh.triangles = tris;
-        cylinderWallMesh.RecalculateNormals();
-        cylinderWallMesh.RecalculateBounds();
-        return cylinderWallMesh;
-    }
-
-    internal static Mesh GetSoftSphereMesh()
-    {
-        if (softSphereMesh != null) return softSphereMesh;
-        const int lat = 14, lon = 24;
-        var verts = new Vector3[(lat + 1) * (lon + 1)];
-        var uvs = new Vector2[verts.Length];
-        var cols = new Color[verts.Length];
-        var tris = new int[lat * lon * 6];
-        int vi = 0;
-        for (int y = 0; y <= lat; y++)
-        {
-            float v = y / (float)lat;
-            float phi = (v - .5f) * Mathf.PI;
-            float cy = Mathf.Sin(phi), r = Mathf.Cos(phi);
-            for (int x = 0; x <= lon; x++)
-            {
-                float u = x / (float)lon;
-                float theta = u * Mathf.PI * 2f;
-                verts[vi] = new Vector3(Mathf.Cos(theta) * r * .5f, cy * .5f, Mathf.Sin(theta) * r * .5f);
-                uvs[vi] = new Vector2(u * 2f, v);
-                cols[vi] = Color.white;
-                vi++;
-            }
-        }
-        int ti = 0;
-        for (int y = 0; y < lat; y++)
-        {
-            for (int x = 0; x < lon; x++)
-            {
-                int a = y * (lon + 1) + x;
-                int b = a + lon + 1;
-                tris[ti++] = a; tris[ti++] = b; tris[ti++] = a + 1;
-                tris[ti++] = a + 1; tris[ti++] = b; tris[ti++] = b + 1;
-            }
-        }
-        softSphereMesh = new Mesh { name = "AAA_SoftSphere" };
-        softSphereMesh.vertices = verts;
-        softSphereMesh.uv = uvs;
-        softSphereMesh.colors = cols;
-        softSphereMesh.triangles = tris;
-        softSphereMesh.RecalculateNormals();
-        return softSphereMesh;
-    }
-
     internal static void SpawnVioletLaserSlash(Vector3 start, Vector3 end, float width = .30f, float lifetime = .36f)
     {
         var go = new GameObject("AAA Violet Ult Laser");
@@ -158,22 +70,17 @@ public static class ElementUltimates
     }
 }
 
-// =========================================================================
-// 1. 氷属性ULT：フレネル半透明氷核＋滞空1.5sの冷気霧パーティクル帯＋氷晶粒子
-// =========================================================================
+// Frost: a travelling crest with world-space mist left behind.
 public sealed class FrostMistOrb : MonoBehaviour
 {
     PlayerCombat caster;
     Vector3 origin, forward;
     float maxDistance, duration, baseDamage;
-    float elapsed, nextTickAt, nextTrailAt;
-    int trailStep;
+    float elapsed, nextTickAt;
     readonly HashSet<Enemy> primedOnce = new HashSet<Enemy>();
     readonly List<Enemy> buffer = new List<Enemy>(24);
 
-    Transform coreTransform, swirlTransform;
     ParticleSystem mistTrailPs, crystalTrailPs;
-    Material coreMat, swirlMat;
     BattleVfxAudioCatalog catalog;
 
     public static FrostMistOrb Spawn(PlayerCombat caster, Vector3 origin, Vector3 forward, float specialDamage)
@@ -205,51 +112,41 @@ public sealed class FrostMistOrb : MonoBehaviour
         Color iceEdge = new Color(.32f, .82f, 1f, 1f);
         Color iceCore = new Color(.84f, .98f, 1f, 1f);
 
-        // 1) 内核：フレネル透過＋渦巻く氷ノイズ溶解コア（正面が透ける宝石のような冷気核）
-        var core = new GameObject("AAA Frost Fresnel Core");
-        core.transform.SetParent(transform, false);
-        core.transform.localScale = Vector3.one * 1.25f;
-        core.AddComponent<MeshFilter>().sharedMesh = ElementUltimates.GetSoftSphereMesh();
-        coreMat = CustomCombatVfx.CreateEnergyMaterial(iceEdge, iceCore, 2.2f, .62f, 2.1f,
-            new Vector2(4.8f, 4.8f), new Vector2(1.8f, -1.4f), true);
-        var cmr = core.AddComponent<MeshRenderer>();
-        cmr.sharedMaterial = coreMat;
-        cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        coreTransform = core.transform;
-
-        // 2) 外殻：斜めに渦巻く半透明の氷霧オーラリボン
-        var swirl = new GameObject("AAA Frost Swirl Shell");
-        swirl.transform.SetParent(transform, false);
-        swirl.transform.localRotation = Quaternion.Euler(72f, 0f, 0f);
-        swirl.transform.localScale = new Vector3(1.15f, .45f, 1.15f);
-        swirl.AddComponent<MeshFilter>().sharedMesh = ElementUltimates.GetCylinderWallMesh();
-        swirlMat = CustomCombatVfx.CreateEnergyMaterial(iceEdge, iceCore, 1.8f, .52f, 1.6f,
-            new Vector2(6f, 2f), new Vector2(3.2f, .6f), true);
-        var smr = swirl.AddComponent<MeshRenderer>();
-        smr.sharedMaterial = swirlMat;
-        smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        swirlTransform = swirl.transform;
-
-        // 3) リアルタイム多層冷気霧 ParticleSystem（飛翔経路に滞空 1.1〜1.65s の本物の冷気ミスト帯を残す）
         mistTrailPs = CreateWorldMistParticles(transform, iceEdge);
-        // 4) 氷晶ダイヤモンドダスト ParticleSystem（滞空 0.9〜1.45s で青白く瞬いて溶ける）
         crystalTrailPs = CreateWorldCrystalParticles(transform, iceCore);
 
-        // 発射瞬間の水平水氷斬撃＋ノヴァ
-        CombatPulse.Create(origin - Vector3.up * .75f, new Color(.52f, .92f, 1f), 3.4f, .34f);
-        CustomCombatVfx.SpawnCrescentWave(origin - Vector3.up * .95f, forward, iceEdge, 2.5f, 0f, 2.5f, .28f);
-        if (catalog != null)
-        {
-            Quaternion look = Quaternion.LookRotation(forward);
-            if (catalog.namuElementSlash != null && (int)Element.Ice < catalog.namuElementSlash.Length && catalog.namuElementSlash[(int)Element.Ice] != null)
-                Fx.Play(catalog.namuElementSlash[(int)Element.Ice], origin, look, .88f, .60f);
-            if (catalog.cfxrSwordSpiral != null && (int)Element.Ice < catalog.cfxrSwordSpiral.Length && catalog.cfxrSwordSpiral[(int)Element.Ice] != null)
-                Fx.Play(catalog.cfxrSwordSpiral[(int)Element.Ice], origin, look, .98f, .65f);
-            if (catalog.elementNova != null && (int)Element.Ice < catalog.elementNova.Length && catalog.elementNova[(int)Element.Ice] != null)
-                Fx.Play(catalog.elementNova[(int)Element.Ice], origin, look, .85f, .80f);
-        }
-
+        CreateLeadingGlints(transform, iceCore);
+        if (catalog)
+            Fx.Play(CustomCombatVfx.Pick(catalog.namuElementSlash, Element.Ice), origin,
+                    Quaternion.LookRotation(forward), .77f, .48f);
         DamagePopup.SpawnText(origin + Vector3.up * 1.4f, UiLanguage.Pick("氷霧弾 発射！", "FROST MIST ORB!"), new Color(.68f, .96f, 1f), true);
+    }
+
+    static void CreateLeadingGlints(Transform parent, Color color)
+    {
+        var go = new GameObject("Frost crest");
+        go.transform.SetParent(parent, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.startLifetime = .24f;
+        main.startColor = color;
+        main.startSize = new ParticleSystem.MinMaxCurve(.34f, .74f);
+        main.startSpeed = .65f;
+        main.maxParticles = 18;
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = .39f;
+        var emission = ps.emission;
+        emission.rateOverTime = 62f;
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+        var renderer = ps.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = CustomCombatVfx.GetSoftGlowMaterial();
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        ps.Play();
+        ps.Emit(8);
     }
 
     static ParticleSystem CreateWorldMistParticles(Transform parent, Color iceCol)
@@ -355,36 +252,6 @@ public sealed class FrostMistOrb : MonoBehaviour
             pos.y = floor.point.y + 1.15f;
         transform.position = pos;
 
-        if (coreTransform != null)
-        {
-            float pulse = Mathf.Lerp(1.15f, 1.48f, t) + Mathf.Sin(elapsed * 18f) * .08f;
-            coreTransform.localScale = Vector3.one * pulse;
-            coreTransform.Rotate(0f, 220f * Time.deltaTime, 90f * Time.deltaTime);
-        }
-        if (swirlTransform != null)
-        {
-            swirlTransform.Rotate(0f, -260f * Time.deltaTime, 0f, Space.Self);
-        }
-        // 終端付近でコアが自然に溶け始める
-        if (t > .78f)
-        {
-            float d = Mathf.InverseLerp(.78f, 1f, t) * .65f;
-            if (coreMat != null && coreMat.HasProperty("_Dissolve")) coreMat.SetFloat("_Dissolve", d);
-            if (swirlMat != null && swirlMat.HasProperty("_Dissolve")) swirlMat.SetFloat("_Dissolve", d);
-        }
-
-        // 飛翔中の冷気霧トレイル（0.085秒間隔で氷霧リング＋2回に1回Tripo氷晶スパイクが地面から隆起）
-        if (elapsed >= nextTrailAt)
-        {
-            nextTrailAt = elapsed + .085f;
-            trailStep++;
-            CombatPulse.Create(pos - Vector3.up * .85f, new Color(.58f, .92f, 1f), 3.1f + t * 1.4f, .44f);
-            if (trailStep % 2 == 1)
-                CustomCombatVfx.SpawnIceSpire(pos, .52f + t * .28f, .72f, false);
-            if (catalog != null && catalog.elementHitMagic != null && (int)Element.Ice < catalog.elementHitMagic.Length && catalog.elementHitMagic[(int)Element.Ice] != null)
-                Fx.Play(catalog.elementHitMagic[(int)Element.Ice], pos, Quaternion.identity, .85f);
-        }
-
         // 経路上の敵を冷気霧で連続ヒット＆凍結
         if (elapsed >= nextTickAt)
         {
@@ -438,26 +305,13 @@ public sealed class FrostMistOrb : MonoBehaviour
 
         Vector3 ground = pos - Vector3.up * 1.0f;
         Color iceCol = ElementUtil.GetColor(Element.Ice);
-        if (catalog != null)
+        if (catalog)
         {
-            if (catalog.elementSoulGhost != null && (int)Element.Ice < catalog.elementSoulGhost.Length && catalog.elementSoulGhost[(int)Element.Ice] != null)
-                Fx.Play(catalog.elementSoulGhost[(int)Element.Ice], pos, Quaternion.identity, 1.20f, 1.35f);
-            if (catalog.cfxrSwordCrossHit != null && (int)Element.Ice < catalog.cfxrSwordCrossHit.Length && catalog.cfxrSwordCrossHit[(int)Element.Ice] != null)
-                Fx.Play(catalog.cfxrSwordCrossHit[(int)Element.Ice], pos, Quaternion.identity, 1.10f, .70f);
-            if (catalog.elementNova != null && (int)Element.Ice < catalog.elementNova.Length && catalog.elementNova[(int)Element.Ice] != null)
-                Fx.Play(catalog.elementNova[(int)Element.Ice], ground + Vector3.up * .2f, Quaternion.identity, 1.15f, .95f);
-            if (catalog.cfxrFallingStars != null)
-                Fx.PlayTinted(catalog.cfxrFallingStars, pos + Vector3.up * .3f, Quaternion.identity, 1.0f, iceCol, .92f, 1.15f);
+            var burst = catalog.frostUltExplosion ? catalog.frostUltExplosion :
+                        CustomCombatVfx.Pick(catalog.cfxrElementHitAir, Element.Ice);
+            Fx.Play(burst, ground + Vector3.up * .44f, Quaternion.identity, .73f, .74f);
         }
-        // 終端氷爆：3基のTripo氷晶スパイククラウン＋氷結立体魔法陣
-        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-        CustomCombatVfx.SpawnArcaneSigil(ground, iceCol, 1.60f, 1.10f, false, default, 120f);
-        CustomCombatVfx.SpawnIceSpire(ground, 1.25f, 1.18f, true);
-        CustomCombatVfx.SpawnIceSpire(ground + right * 2.2f + forward * .8f, .88f, 1.04f, false);
-        CustomCombatVfx.SpawnIceSpire(ground - right * 2.2f + forward * .8f, .88f, 1.04f, false);
-        CombatPulse.Create(ground + Vector3.up * .2f, new Color(.62f, .96f, 1f), 5.2f, .46f);
-        CustomCombatVfx.SpawnShockwaveDome(ground, new Color(.56f, .94f, 1f), 4.8f, .44f);
-        CustomCombatVfx.SpawnShatterShards(ground, new Color(.68f, .96f, 1f), 14, 4.8f);
+        CombatPulse.Create(ground + Vector3.up * .15f, iceCol, 6.2f, .42f);
         CombatPresentation.StrikeSound(true, 1.0f);
         CameraFollow.ShakeDirectional(forward, .36f, .24f);
         Rumble.Play(.48f, .72f, .22f);
@@ -472,17 +326,9 @@ public sealed class FrostMistOrb : MonoBehaviour
         ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         Destroy(ps.gameObject, destroyAfter);
     }
-
-    void OnDestroy()
-    {
-        if (coreMat != null) Destroy(coreMat);
-        if (swirlMat != null) Destroy(swirlMat);
-    }
 }
 
-// =========================================================================
-// 2. 雷属性ULT：本物の等身大 BakeMesh 紫電ホログラム残像＋紫レーザー範囲斬撃
-// =========================================================================
+// Lightning: short inter-beat trails and a crossed final release.
 public sealed class LightningBlinkBlitz : MonoBehaviour
 {
     static readonly float[] BlinkBeats = { .25f, .43f, .61f, .79f };
@@ -549,42 +395,18 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
     {
         Vector3 prevPos = caster.transform.position;
         Vector3 targetPos = PickBlinkTarget(beat);
-        Color violet = ElementUtil.GetColor(Element.Lightning);
-
-        // 1) カプセル棒人間を完全廃止 → 実際のプレイヤーモデルポーズを BakeMesh した本物の紫電フレネル溶解残像！
-        CustomCombatVfx.SpawnCharacterAfterimage(caster.transform, violet, .72f);
-
-        // 2) 移動軌跡の紫レーザー閃光
-        ElementUltimates.SpawnVioletLaserSlash(prevPos + Vector3.up * 1.1f, targetPos + Vector3.up * 1.1f, .40f, .36f);
-
-        // 3) プレイヤーを安全に瞬間移動
+        ElementUltimates.SpawnVioletLaserSlash(prevPos + Vector3.up * 1.1f,
+                                              targetPos + Vector3.up * 1.1f, .29f, .22f);
         TeleportPlayer(targetPos, origin);
 
-        // 4) 空間を切り裂く3D紫レーザー＋流動ノイズ三日月斬撃＋紫回転斬り
-        Vector3 slashCenter = Vector3.Lerp(origin, targetPos, .5f);
         Vector3 slashDir = targetPos - prevPos; slashDir.y = 0f;
         slashDir = slashDir.sqrMagnitude > .01f ? slashDir.normalized : forward;
-        Vector3 right = Vector3.Cross(Vector3.up, slashDir).normalized;
-
-        ElementUltimates.SpawnVioletLaserSlash(
-            slashCenter - right * 4.8f + Vector3.up * (1.7f + (beat % 2) * .6f),
-            slashCenter + right * 4.8f + Vector3.up * (.6f + ((beat + 1) % 2) * .8f), .32f, .36f);
-        ElementUltimates.SpawnVioletLaserSlash(
-            targetPos - slashDir * 3.5f + Vector3.up * 2.0f,
-            targetPos + slashDir * 4.0f + Vector3.up * .4f, .28f, .34f);
-
-        CustomCombatVfx.SpawnCrescentWave(targetPos, slashDir, violet, 3.0f, beat % 2 == 0 ? 14f : -14f, 2.2f, .26f);
-        CustomCombatVfx.SpawnThunderLance(slashCenter, .92f, .64f, 18f);
-        CombatPulse.Create(targetPos + Vector3.up * .35f, violet, 3.8f, .30f);
-
-        if (catalog != null)
+        if (catalog)
         {
-            if (catalog.cfxrSwordCrossHit != null && (int)Element.Lightning < catalog.cfxrSwordCrossHit.Length && catalog.cfxrSwordCrossHit[(int)Element.Lightning] != null)
-                Fx.PlayTinted(catalog.cfxrSwordCrossHit[(int)Element.Lightning], slashCenter + Vector3.up * 1.1f, Quaternion.identity, .90f, violet, .96f, .60f);
-            if (catalog.elementShiftWhirlwind != null && (int)Element.Lightning < catalog.elementShiftWhirlwind.Length && catalog.elementShiftWhirlwind[(int)Element.Lightning] != null)
-                Fx.Play(catalog.elementShiftWhirlwind[(int)Element.Lightning], targetPos + Vector3.up * 1.0f, Quaternion.LookRotation(slashDir), 1.15f, .65f);
-            if (catalog.elementSwordSpin != null && (int)Element.Lightning < catalog.elementSwordSpin.Length && catalog.elementSwordSpin[(int)Element.Lightning] != null)
-                Fx.Play(catalog.elementSwordSpin[(int)Element.Lightning], targetPos + Vector3.up * 1.05f, Quaternion.LookRotation(slashDir), 1.05f, .62f);
+            Quaternion slice = Quaternion.LookRotation(slashDir) *
+                               Quaternion.Euler(65f, 0f, beat % 2 == 0 ? 26f : -26f);
+            Fx.Play(CustomCombatVfx.Pick(catalog.elementSlash, Element.Lightning),
+                    targetPos + Vector3.up, slice, .77f, .32f);
         }
 
         DealAoEHit(origin, 9.2f, baseDamage * .26f, false);
@@ -603,37 +425,19 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
         {
             Color violet = ElementUtil.GetColor(Element.Lightning);
             Vector3 from = caster.transform.position;
-            CustomCombatVfx.SpawnCharacterAfterimage(caster.transform, violet, .78f);
-            ElementUltimates.SpawnVioletLaserSlash(from + Vector3.up * 1.1f, origin + Vector3.up * 1.1f, .44f, .42f);
+            ElementUltimates.SpawnVioletLaserSlash(from + Vector3.up * 1.1f, origin + Vector3.up * 1.1f, .30f, .25f);
             TeleportPlayer(origin, origin + forward * 3f);
             caster.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
 
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-            ElementUltimates.SpawnVioletLaserSlash(origin - right * 6.0f + Vector3.up * 2.8f, origin + right * 6.0f + Vector3.up * .5f, .48f, .46f);
-            ElementUltimates.SpawnVioletLaserSlash(origin + right * 6.0f + Vector3.up * 2.8f, origin - right * 6.0f + Vector3.up * .5f, .48f, .46f);
-            ElementUltimates.SpawnVioletLaserSlash(origin - forward * 5.2f + Vector3.up * 2.2f, origin + forward * 6.2f + Vector3.up * .6f, .42f, .42f);
-
-            if (catalog != null)
-            {
-                if (catalog.elementSoulGhost != null && (int)Element.Lightning < catalog.elementSoulGhost.Length && catalog.elementSoulGhost[(int)Element.Lightning] != null)
-                    Fx.Play(catalog.elementSoulGhost[(int)Element.Lightning], origin + Vector3.up * 1.1f, Quaternion.identity, 1.25f, 1.40f);
-                if (catalog.lightningUltExplosion != null)
-                    Fx.Play(catalog.lightningUltExplosion, origin + Vector3.up * .85f, Quaternion.identity, 1.15f, 1.15f);
-                if (catalog.elementNova != null && (int)Element.Lightning < catalog.elementNova.Length && catalog.elementNova[(int)Element.Lightning] != null)
-                    Fx.Play(catalog.elementNova[(int)Element.Lightning], origin + Vector3.up * .25f, Quaternion.identity, 1.25f, 1.00f);
-                if (catalog.cfxrSparksRain != null)
-                    Fx.PlayTinted(catalog.cfxrSparksRain, origin + Vector3.up * 2.0f, Quaternion.identity, 1.15f, violet, .96f, 1.20f);
-            }
-
-            // 終劇：3本の特大紫雷槍が周囲へ同時降臨＋特大紫雷立体魔法陣（雷カラー厳守）
-            CustomCombatVfx.SpawnArcaneSigil(origin, violet, 1.78f, 1.12f, false, default, -220f);
-            for (int i = 0; i < 3; i++)
-            {
-                Vector3 lancePos = origin + (Quaternion.Euler(0f, i * 120f + 30f, 0f) * forward) * 3.1f;
-                CustomCombatVfx.SpawnThunderLance(lancePos, 1.22f, .96f, 12f);
-            }
-            CustomCombatVfx.SpawnShockwaveDome(origin, violet, 6.2f, .44f);
-            CombatPulse.Create(origin + Vector3.up * .25f, violet, 6.8f, .42f);
+            ElementUltimates.SpawnVioletLaserSlash(origin - right * 4.5f + Vector3.up * 2.65f,
+                origin + right * 4.5f + Vector3.up * .32f, .38f, .33f);
+            ElementUltimates.SpawnVioletLaserSlash(origin + right * 4.5f + Vector3.up * 2.65f,
+                origin - right * 4.5f + Vector3.up * .32f, .30f, .42f);
+            if (catalog)
+                Fx.PlayTinted(CustomCombatVfx.Pick(catalog.cfxrElementHitAir, Element.Lightning),
+                              origin + Vector3.up, Quaternion.identity, .78f, violet, .83f, .59f);
+            CombatPulse.Create(origin + Vector3.up * .15f, violet, 9.8f, .42f);
 
             DealAoEHit(origin, 9.8f, baseDamage * .96f, true);
             DamagePopup.SpawnText(origin + Vector3.up * 2.5f, UiLanguage.Pick("雷迅・紫電乱舞！", "VIOLET THUNDER BLITZ!"), new Color(.88f, .62f, 1f), true);
@@ -742,9 +546,7 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
     }
 }
 
-// =========================================================================
-// 3. 風属性ULT：AAA フレネル流動風壁＋螺旋上昇光粒パーティクル＋エリア自己強化
-// =========================================================================
+// Wind: open sight lines, drifting leaves, and an exact boundary at the buff radius.
 public sealed class WindDomainField : MonoBehaviour
 {
     public static WindDomainField Active { get; private set; }
@@ -774,13 +576,10 @@ public sealed class WindDomainField : MonoBehaviour
     float remaining;
     float nextBuffPulseAt, nextWindSlashTickAt;
 
-    Transform wallTransform;
-    Material wallMat;
     LineRenderer perimeterRing;
     ParticleSystem windMotesPs;
     readonly List<GameObject> attachedVfx = new List<GameObject>();
     readonly List<Enemy> buffer = new List<Enemy>(32);
-    TripoWindDomainCore domainCore;
     bool domainFadeTriggered;
 
     public static WindDomainField Deploy(Vector3 origin, PlayerCombat owner, float duration = 10f, float radius = 8.5f)
@@ -808,53 +607,32 @@ public sealed class WindDomainField : MonoBehaviour
         radius = rad;
 
         Color windCol = ElementUtil.GetColor(Element.Wind);
-        Color windCore = new Color(.78f, 1f, .88f, 1f);
 
         var catalog = BattleVfxAudioCatalog.Load();
         if (catalog != null)
         {
-            // 敵の視界を白飛びさせない上品な半透明＆適正サイズで多層合成
-            if (catalog.windDomainField != null)
-                attachedVfx.Add(Fx.PlayAttached(catalog.windDomainField, transform, Vector3.up * .10f, radius * .25f, null, 0f, .62f));
-            if (catalog.windDomainCircle != null)
-                attachedVfx.Add(Fx.PlayAttached(catalog.windDomainCircle, transform, Vector3.up * .12f, radius * .28f, null, 0f, .70f));
-            if (catalog.cfxrWindRunicAura != null)
-                attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindRunicAura, transform, Vector3.up * .14f, radius * .14f, windCol, .92f, .30f));
             if (catalog.cfxrWindTrails != null)
                 attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindTrails, transform, Vector3.up * .85f, radius * .15f, windCol, .85f, .52f));
             if (catalog.cfxrWindLeavesShield != null)
                 attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindLeavesShield, transform, Vector3.up * .95f, radius * .16f, null, 0f, .80f));
-            if (catalog.elementSoulGhost != null && (int)Element.Wind < catalog.elementSoulGhost.Length && catalog.elementSoulGhost[(int)Element.Wind] != null)
-                Fx.Play(catalog.elementSoulGhost[(int)Element.Wind], ground + Vector3.up * 1.1f, Quaternion.identity, 1.15f, 1.30f);
-            if (catalog.elementNova != null && (int)Element.Wind < catalog.elementNova.Length && catalog.elementNova[(int)Element.Wind] != null)
-                Fx.Play(catalog.elementNova[(int)Element.Wind], ground + Vector3.up * .25f, Quaternion.identity, 1.10f, .95f);
+            Fx.PlayTinted(CustomCombatVfx.Pick(catalog.cfxrSwordSpiral, Element.Wind),
+                          ground + Vector3.up * .58f, Quaternion.Euler(90f, 0f, 0f), 1.51f, windCol, .85f, .61f);
         }
-
-        // 1) 外周の AAA フレネル流動風カーテン壁（正面は透けて奥が見え、輪郭だけに風筋が流れる）
-        var wall = new GameObject("AAA Wind Wall Curtain");
-        wall.transform.SetParent(transform, false);
-        wall.transform.localScale = new Vector3(radius, 2.8f, radius);
-        wall.AddComponent<MeshFilter>().sharedMesh = ElementUltimates.GetCylinderWallMesh();
-        wallMat = CustomCombatVfx.CreateEnergyMaterial(windCol, windCore, 1.65f, .34f, 1.9f,
-            new Vector2(8.0f, 2.2f), new Vector2(1.4f, -.95f), true);
-        var wmr = wall.AddComponent<MeshRenderer>();
-        wmr.sharedMaterial = wallMat;
-        wmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        wallTransform = wall.transform;
 
         // 2) 足元の繊細なソフトグロー境界リング
         var ringGo = new GameObject("AAA Wind Perimeter Ring");
         ringGo.transform.SetParent(transform, false);
         perimeterRing = ringGo.AddComponent<LineRenderer>();
-        perimeterRing.sharedMaterial = CustomCombatVfx.GetSoftGlowMaterial();
+        perimeterRing.sharedMaterial = CombatPresentation.Instance ? CombatPresentation.Instance.effectMaterial :
+                                       CustomCombatVfx.GetSoftGlowMaterial();
         perimeterRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         perimeterRing.loop = true;
         perimeterRing.useWorldSpace = false;
         perimeterRing.positionCount = 56;
-        perimeterRing.startWidth = .20f;
-        perimeterRing.endWidth = .20f;
-        perimeterRing.startColor = new Color(.48f, 1f, .76f, .78f);
-        perimeterRing.endColor = new Color(.48f, 1f, .76f, .78f);
+        perimeterRing.startWidth = .075f;
+        perimeterRing.endWidth = .075f;
+        perimeterRing.startColor = new Color(.48f, 1f, .76f, .54f);
+        perimeterRing.endColor = new Color(.48f, 1f, .76f, .54f);
         for (int i = 0; i < 56; i++)
         {
             float a = (i / 56f) * Mathf.PI * 2f;
@@ -864,11 +642,6 @@ public sealed class WindDomainField : MonoBehaviour
         // 3) 安っぽい単色ひし形板24枚を廃止 → 領域内を螺旋上昇する柔らかな光粒＆風花 ParticleSystem（滞在 1.8〜2.6s）
         windMotesPs = CreateWindMotesParticles(transform, radius, windCol);
 
-        // 展開瞬間の風ドーム＋中央の常駐3D翠風サイクロン＆翠風魔法陣＋戦術ガイド
-        var coreGo = CustomCombatVfx.AttachWindDomainCore(transform, radius);
-        if (coreGo != null) domainCore = coreGo.GetComponent<TripoWindDomainCore>();
-        CustomCombatVfx.SpawnWindCyclone(ground, 1.38f, 1.08f, 3);
-        CustomCombatVfx.SpawnShockwaveDome(ground, new Color(.42f, .98f, .70f), radius, .48f);
         CombatPulse.Create(ground + Vector3.up * .25f, new Color(.42f, .98f, .70f), radius, .46f);
         DamagePopup.SpawnText(ground + Vector3.up * 2.2f,
             UiLanguage.Pick("風領域 展開！", "WIND DOMAIN!"),
@@ -944,18 +717,9 @@ public sealed class WindDomainField : MonoBehaviour
             for (int i = 0; i < attachedVfx.Count; i++)
                 Fx.TriggerFadeOut(attachedVfx[i], 1.25f);
         }
-        float pulse = .88f + .12f * Mathf.Sin(Time.time * 4.0f);
-
-        if (domainCore != null) domainCore.SetFade(fade);
-        if (wallTransform != null && wallMat != null)
-        {
-            wallTransform.Rotate(0f, 22f * Time.deltaTime, 0f);
-            if (wallMat.HasProperty("_Alpha")) wallMat.SetFloat("_Alpha", .34f * fade * pulse);
-            if (wallMat.HasProperty("_Dissolve")) wallMat.SetFloat("_Dissolve", 1f - fade);
-        }
         if (perimeterRing != null)
         {
-            Color rc = new Color(.48f, 1f, .76f, .78f * fade);
+            Color rc = new Color(.48f, 1f, .76f, .54f * fade);
             perimeterRing.startColor = rc;
             perimeterRing.endColor = rc;
         }
@@ -987,6 +751,5 @@ public sealed class WindDomainField : MonoBehaviour
     void OnDestroy()
     {
         if (Active == this) Active = null;
-        if (wallMat != null) Destroy(wallMat);
     }
 }

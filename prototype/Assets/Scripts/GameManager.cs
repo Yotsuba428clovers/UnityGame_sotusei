@@ -11,6 +11,7 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance { get; private set; }
 
     public const int KillGoal = 100;
+    const int ComboPoints = 85, PerfectDodgePoints = 450;
     public float victoryDuration = 1.25f;
     public float resultSlideDuration = .55f;
     public bool ResultVisible { get; private set; }
@@ -26,6 +27,9 @@ public class GameManager : MonoBehaviour
     public int PerfectDodges { get; private set; }
     public int ReactionsTriggered { get; private set; }
     public float DamageTaken { get; private set; }
+    public int LiveScore => State == GameState.Playing ? CalculateScore(false) : FinalScore;
+    public int PreviousBestScore { get; private set; }
+    public bool IsNewBestScore => !BattleLoadout.IsTutorial && FinalScore > PreviousBestScore;
     public int FinalScore { get; private set; }
     public string FinalRank { get; private set; } = "C";
     public int RankBonusCoins { get; private set; }
@@ -36,12 +40,17 @@ public class GameManager : MonoBehaviour
     public bool ComboActive { get { return Time.time < comboExpire; } }
 
     float comboExpire, bannerUntil;
+    int previousBestCombo;
     RunManager run;
 
     void Awake()
     {
         Instance = this;
         Time.timeScale = 1f;
+        // リザルトを開く前に保存が完了するので、比較対象は出撃時の値を使う。
+        var scores = SaveManager.Load().ScoresFor(BattleLoadout.SelectedStage);
+        PreviousBestScore = scores.BestFor(BattleLoadout.SelectedMode);
+        previousBestCombo = scores.ComboAtBest(BattleLoadout.SelectedMode);
         run = GetComponent<RunManager>();
         if (run == null) run = gameObject.AddComponent<RunManager>();
     }
@@ -79,16 +88,21 @@ public class GameManager : MonoBehaviour
         DamageTaken += amount;
     }
 
-    public void EvaluateRunScore(bool cleared)
+    int CalculateScore(bool cleared)
     {
         int killPts = Kills * 120;
-        int comboPts = MaxCombo * 85;
-        int dodgePts = PerfectDodges * 450;
+        int comboPts = MaxCombo * ComboPoints;
+        int dodgePts = PerfectDodges * PerfectDodgePoints;
         int reactionPts = ReactionsTriggered * 160;
         int clearPts = cleared ? 4000 : 0;
         int speedPts = cleared ? Mathf.Max(0, Mathf.RoundToInt((240f - ClearTime) * 18f)) : 0;
         int damagePenalty = Mathf.Min(2500, Mathf.RoundToInt(DamageTaken * 4f));
-        FinalScore = Mathf.Max(0, killPts + comboPts + dodgePts + reactionPts + clearPts + speedPts - damagePenalty);
+        return Mathf.Max(0, killPts + comboPts + dodgePts + reactionPts + clearPts + speedPts - damagePenalty);
+    }
+
+    public void EvaluateRunScore(bool cleared)
+    {
+        FinalScore = CalculateScore(cleared);
 
         if (cleared)
             FinalRank = FinalScore >= 16500 ? "S" : FinalScore >= 12500 ? "A" : FinalScore >= 8500 ? "B" : "C";
@@ -96,6 +110,30 @@ public class GameManager : MonoBehaviour
             FinalRank = FinalScore >= 12000 ? "S" : FinalScore >= 7500 ? "A" : FinalScore >= 3800 ? "B" : "C";
 
         RankBonusCoins = FinalRank == "S" ? 40 : FinalRank == "A" ? 25 : FinalRank == "B" ? 15 : 5;
+    }
+
+    // 増分は該当項目の得点だけ。被ダメージや時間で変動する最終点は予測しない。
+    public string NextRunTip()
+    {
+        if (BattleLoadout.IsTutorial) return "";
+        if (PreviousBestScore > FinalScore && previousBestCombo > MaxCombo)
+        {
+            int gain = (previousBestCombo - MaxCombo) * ComboPoints;
+            return UiLanguage.Pick($"ベスト時の{previousBestCombo}コンボを狙え（コンボ点 +{gain:N0}）",
+                $"Match best run: {previousBestCombo} hits (+{gain:N0} combo pts)");
+        }
+
+        if (MaxCombo == 0)
+            return UiLanguage.Pick($"敵をまとめて斬って3コンボ（コンボ点 {3 * ComboPoints}）",
+                $"Hit 3 foes in one swing ({3 * ComboPoints} combo pts)");
+        if (PerfectDodges == 0)
+            return UiLanguage.Pick($"攻撃直前に回避しよう（ジャスト回避1回{PerfectDodgePoints}点）",
+                $"Dodge just before impact ({PerfectDodgePoints} pts each)");
+
+        int extra = PreviousBestScore > 0 && FinalScore <= PreviousBestScore
+            ? Mathf.Clamp((PreviousBestScore - FinalScore) / ComboPoints + 1, 1, 5) : 5;
+        return UiLanguage.Pick($"次は最大{MaxCombo + extra}コンボを狙え（コンボ点 +{extra * ComboPoints}）",
+            $"Aim for a {MaxCombo + extra}-hit combo (+{extra * ComboPoints} combo pts)");
     }
 
     public void ShowBanner(string text, float seconds)

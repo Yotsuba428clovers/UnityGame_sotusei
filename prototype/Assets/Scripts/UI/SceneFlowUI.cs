@@ -21,7 +21,6 @@ public class SceneFlowUI : MonoBehaviour
     bool openingLobby;
     bool helpClosing;
     Vector2 origin;
-    PlayerCombat battlePlayer;
     BattleLobby lobby;
     UiSlitWipe helpWipe;
     public bool LobbyOpen => lobby != null && lobby.gameObject.activeSelf;
@@ -63,18 +62,8 @@ public class SceneFlowUI : MonoBehaviour
                 EventSystem.current.sendNavigationEvents = false;
                 EventSystem.current.SetSelectedGameObject(null);
             }
-            // 戦闘シーンのメニュー帰還ボタンを安全余白36pxで左上へ整列
-            if (primaryButton != null)
-            {
-                var rt = primaryButton.GetComponent<RectTransform>();
-                if (rt != null)
-                {
-                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                    rt.pivot = new Vector2(0f, 1f);
-                    rt.anchoredPosition = new Vector2(36f, -24f);
-                    rt.sizeDelta = new Vector2(154f, 40f);
-                }
-            }
+            // 戦闘画面には戻るボタンを重ねず、ポーズメニューとリザルトから帰還する。
+            if (primaryButton != null) primaryButton.gameObject.SetActive(false);
         }
 
         StartCoroutine(Reveal());
@@ -197,12 +186,6 @@ public class SceneFlowUI : MonoBehaviour
 
     void Update()
     {
-        if (!titleScreen && primaryButton != null)
-        {
-            if (!battlePlayer) battlePlayer = FindFirstObjectByType<PlayerCombat>();
-            bool show = !battlePlayer || !battlePlayer.IsUltimateWindup;
-            if (primaryButton.gameObject.activeSelf != show) primaryButton.gameObject.SetActive(show);
-        }
         if (titleScreen && !transitioning && !openingLobby && !LobbyOpen && !SettingsMenu.IsOpen && (help == null || !help.gameObject.activeSelf))
         {
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null && primaryButton != null)

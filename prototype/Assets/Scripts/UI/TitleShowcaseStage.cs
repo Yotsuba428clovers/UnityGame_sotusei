@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityChan;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -22,7 +21,7 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     [Header("Hero & Lighting")]
     public Transform heroRoot;
     public Vector3 titleHeroPos = new Vector3(.92f, .02f, -2.55f);
-    public float titleHeroYaw = 202f;
+    public float titleHeroYaw = 189f;
     public Vector3 lobbyHeroPos = new Vector3(-.42f, .02f, -2.65f);
     public float lobbyHeroYaw = 166f;
 
@@ -32,11 +31,9 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     public Light swordBurstLight;
 
     [Header("Sword Renderers")]
-    public Renderer bladeRenderer;
-    public Renderer primaryGemRenderer;
-    public Renderer secondaryGemRenderer;
-    public Renderer swordAuraRenderer;
     public Transform swordRoot;
+    public Transform swordTip;
+    public AstellNativePose authoredPose;
     public ParticleSystem ambientMotes;
     public ParticleSystem swordBurstParticles;
 
@@ -62,7 +59,6 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     Material runtimeBurstMat;
     VolumeProfile runtimeProfile;
     Animator heroAnimator;
-    SpringBone[] springBones;
     Transform spineBone, chestBone, neckBone, headBone;
     Transform rightUpperArm, rightLowerArm, rightHand;
     Transform leftUpperArm, leftLowerArm;
@@ -124,6 +120,7 @@ public sealed class TitleShowcaseStage : MonoBehaviour
         colorAdj.saturation.Override(6f);
 
         SetupHeroRig();
+        ApplyAuthoredPose();
         SetupSoftParticleTextures();
 
         foliageBaseRot.Clear();
@@ -138,15 +135,6 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     void SetupHeroRig()
     {
         if (heroRoot == null) return;
-
-        // UnityChan付属のデバッグIMGUIスクリプトが無効/除去されていることを保証
-        foreach (var mb in heroRoot.GetComponentsInChildren<MonoBehaviour>(true))
-        {
-            if (mb == null) continue;
-            string typeName = mb.GetType().Name;
-            if (typeName == "RandomWind" || typeName == "IdleChanger" || typeName == "FaceUpdate" || typeName == "IKCtrlRightHand")
-                mb.enabled = false;
-        }
 
         heroAnimator = heroRoot.GetComponentInChildren<Animator>();
         if (heroAnimator != null)
@@ -168,18 +156,36 @@ public sealed class TitleShowcaseStage : MonoBehaviour
             }
         }
 
-        var springManager = heroRoot.GetComponentInChildren<SpringManager>();
-        if (springManager != null) springBones = springManager.springBones;
+    }
 
-        // 凛とした柔らかい微笑みの表情を設定
-        foreach (var smr in heroRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+    void ApplyAuthoredPose()
+    {
+        if (!authoredPose || !heroAnimator) return;
+        var joints = authoredPose.Bind(heroAnimator.transform);
+        if (joints == null)
         {
-            if (smr.sharedMesh == null) continue;
-            if (smr.name == "MTH_DEF" && smr.sharedMesh.blendShapeCount > 0)
-                smr.SetBlendShapeWeight(0, 28f); // MTH_SMILE1
-            else if (smr.name == "BLW_DEF" && smr.sharedMesh.blendShapeCount > 4)
-                smr.SetBlendShapeWeight(0, 18f); // BLW_SMILE1
+            Debug.LogWarning("Astell showcase pose does not match the character rig.", this);
+            authoredPose = null;
+            return;
         }
+        heroAnimator.enabled = false;
+        var model = heroAnimator.transform;
+        var offset = model.localPosition;
+        offset.y = 0f;
+        model.localPosition = offset;
+        authoredPose.Apply(joints, 0f);
+        // Ground the posed shoe geometry, not the lowest moving bone or the weapon.
+        float sole = float.PositiveInfinity;
+        var shoeMesh = new Mesh();
+        foreach (var renderer in heroRoot.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (!renderer.name.StartsWith("shoes_", System.StringComparison.OrdinalIgnoreCase)) continue;
+            renderer.BakeMesh(shoeMesh);
+            foreach (Vector3 v in shoeMesh.vertices)
+                sole = Mathf.Min(sole, renderer.transform.TransformPoint(v).y);
+        }
+        Destroy(shoeMesh);
+        if (!float.IsInfinity(sole)) model.position += Vector3.up * (heroRoot.position.y - sole + .005f);
     }
 
     void SetupSoftParticleTextures()
@@ -247,26 +253,13 @@ public sealed class TitleShowcaseStage : MonoBehaviour
     {
         primaryElement = first;
         secondaryElement = second;
-
-        Color c1 = ElementUtil.GetColor(first);
-        Color c2 = ElementUtil.GetColor(second);
-        Color bladeBlend = Color.Lerp(c1, c2, .38f);
-
-        TintRenderer(primaryGemRenderer, c1, 2.8f);
-        TintRenderer(secondaryGemRenderer, c2, 2.8f);
-        TintRenderer(bladeRenderer, Color.Lerp(new Color(.86f, .91f, .98f), bladeBlend, .46f), 1.35f);
-        if (swordAuraRenderer != null)
+        if (heroRoot)
         {
-            var mat = swordAuraRenderer.material;
-            Color aura = new Color(bladeBlend.r, bladeBlend.g, bladeBlend.b, .28f);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", aura);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", aura);
-            if (mat.HasProperty("_EmissionColor"))
-            {
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", bladeBlend * 1.6f);
-            }
+            var preview = triggerFlash ? flashedElement : first;
+            heroRoot.GetComponentInChildren<AstellWardrobe>(true)?.SetElement(preview);
+            heroRoot.GetComponentInChildren<AstellSwordGrip>(true)?.SetPresentationElement(preview);
         }
+
 
         if (triggerFlash)
         {
@@ -287,18 +280,6 @@ public sealed class TitleShowcaseStage : MonoBehaviour
         swordBurstParticles.Emit(count);
     }
 
-    static void TintRenderer(Renderer r, Color c, float emissionBoost)
-    {
-        if (r == null) return;
-        var mat = r.material;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
-        if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
-        if (mat.HasProperty("_EmissionColor"))
-        {
-            mat.EnableKeyword("_EMISSION");
-            mat.SetColor("_EmissionColor", c * emissionBoost);
-        }
-    }
 
     void Update()
     {
@@ -322,7 +303,7 @@ public sealed class TitleShowcaseStage : MonoBehaviour
 
     void LateUpdate()
     {
-        PoseHeroWithSword(Time.unscaledTime);
+        if (!authoredPose) PoseHeroWithSword(Time.unscaledTime);
     }
 
     void ApplyAtmosphereImmediate(float storm)
@@ -376,18 +357,6 @@ public sealed class TitleShowcaseStage : MonoBehaviour
 
     void UpdateWindAndFoliage(float t)
     {
-        // SpringBone（髪・ツインテール・リボン・スカート）へ穏やかな天空の風を与える
-        if (springBones != null && springBones.Length > 0)
-        {
-            float gust = (.55f + .45f * Mathf.PerlinNoise(t * .85f, .17f)) * Mathf.Lerp(1f, 1.35f, stormBlend);
-            Vector3 windDir = new Vector3(-.85f, .06f, -.32f).normalized;
-            Vector3 force = windDir * (gust * .00022f);
-            for (int i = 0; i < springBones.Length; i++)
-            {
-                if (springBones[i] != null) springBones[i].springForce = force;
-            }
-        }
-
         // 石畳の周囲の草花・旗を風になびかせる
         float swayAmp = Mathf.Lerp(2.8f, 4.6f, stormBlend);
         for (int i = 0; i < swayingFoliage.Count; i++)
@@ -455,12 +424,14 @@ public sealed class TitleShowcaseStage : MonoBehaviour
                 heroRoot.up * (.64f + breathe * .012f + recoilKick * .05f) +
                 heroRoot.forward * .28f
             ).normalized;
-            Vector3 flatNormal = Vector3.Cross(bladeDir, heroRoot.right).normalized;
-            if (flatNormal.sqrMagnitude < .01f) flatNormal = heroRoot.forward;
-
-            swordRoot.SetPositionAndRotation(
-                rightHand.position + heroRoot.right * .04f + heroRoot.forward * .04f + bladeDir * .05f,
-                Quaternion.LookRotation(bladeDir, flatNormal));
+            // Astell's sword is skinned: pose its root joint, never the renderer.
+            if (swordTip != null)
+            {
+                Vector3 currentAxis = swordTip.position - swordRoot.position;
+                if (currentAxis.sqrMagnitude > .00001f)
+                    swordRoot.rotation = Quaternion.FromToRotation(currentAxis, bladeDir) * swordRoot.rotation;
+                swordRoot.position = rightHand.position + bladeDir * .095f;
+            }
         }
     }
 

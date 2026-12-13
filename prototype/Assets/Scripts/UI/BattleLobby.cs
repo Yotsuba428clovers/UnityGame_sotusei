@@ -239,11 +239,11 @@ public sealed class BattleLobby : MonoBehaviour
             () => L("5 STEPS ▶", "5 STEPS ▶"), Cyan, null, StartTutorialImmediately);
 
         modeCards[1] = BuildModeCard(1, 48f, "02", "BATTLE",
-            () => L("戦場と2属性を選んで出撃 — 全4ウェーブ＋ボス討伐", "Choose arena & 2-element loadout — 4 Waves + Boss"),
+            () => L($"{GameManager.KillGoal}体を倒し、最後のボスを討てばクリア", $"Defeat {GameManager.KillGoal} enemies, then beat the boss to clear the stage"),
             () => L("編成へ進む ▶", "LOADOUT ▶"), Gold, meadowThumb, () => EnterPreparation(BattleMode.Standard));
 
         modeCards[2] = BuildModeCard(2, -128f, "03", "ENDLESS",
-            () => L("周囲360°から無限湧きする敵を斬り抜けるサバイバル挑戦", "360° infinite ambush survival — push your limit"),
+            () => L("生き延びてコンボをつなぎ、ハイスコアを狙え", "Stay alive and chain combos to beat your high score"),
             () => L("編成へ進む ▶", "LOADOUT ▶"), Crimson, stormThumb, () => EnterPreparation(BattleMode.Endless));
 
         // 3カード下：BLADE FORGE バー
@@ -590,9 +590,8 @@ public sealed class BattleLobby : MonoBehaviour
         BuildMiniPsBadge(depRt, -318f, 0f, 34f, "×", PsCross);
         SharpText(depRt, "Deploy Main", -64f, 10f, 440f, 38f, 31, Ink,
             () => L("DEPLOY  /  出撃する", "DEPLOY TO BATTLE"), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-        BodyLabel(depRt, "Deploy Sub", -64f, -22f, 480f, 22f, 14, new Color(.05f, .09f, .14f, .98f),
-            () => $"{StageTitle(stage)}   /   {(mode == BattleMode.Endless ? "ENDLESS" : "STANDARD")}   /   {ElementShort(first)} × {ElementShort(second)}",
-            TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        BodyLabel(depRt, "Deploy Sub", -18f, -22f, 532f, 22f, 14, new Color(.05f, .09f, .14f, .98f),
+            DeploymentGoal, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
         SharpText(depRt, "Deploy Arrow", 324f, 0f, 44f, 42f, 28, Ink, () => "▶", TextAnchor.MiddleCenter, FontStyle.Bold);
 
         deployButton = depRt.gameObject.AddComponent<Button>();
@@ -1216,7 +1215,16 @@ public sealed class BattleLobby : MonoBehaviour
     static string StageTitle(BattleStage s) => s == BattleStage.Storm ? L("雷嵐の城塞", "STORM CITADEL") : L("草原の聖域", "MEADOW SANCTUARY");
     static string ElementJa(Element e) => e switch { Element.Fire => "炎", Element.Ice => "氷", Element.Lightning => "雷", _ => "風" };
     static string ElementEn(Element e) => e switch { Element.Fire => "FIRE", Element.Ice => "ICE", Element.Lightning => "THUNDER", _ => "WIND" };
-    static string ElementShort(Element e) => UiLanguage.English ? ElementEn(e) : ElementJa(e);
+
+    string DeploymentGoal()
+    {
+        string goal = mode == BattleMode.Endless
+            ? L("ハイスコアに挑戦", "Chase a high score")
+            : L($"{GameManager.KillGoal}体撃破 → ボス討伐", $"{GameManager.KillGoal} foes, then the boss");
+        int best = SaveManager.Load().BestScoreFor(stage, mode);
+        string record = best > 0 ? L($"   /   自己ベスト {best:N0}", $"   /   BEST {best:N0}") : "";
+        return $"{StageTitle(stage)}   /   {goal}{record}";
+    }
 
     static Sprite LoadStageSprite(string resourcePath)
     {

@@ -33,8 +33,8 @@ public class Enemy : MonoBehaviour
     public float attackWindup = 0.4f;
     public float attackRecovery = 0.4f;   // ダメージ判定の後、動き出すまでの硬直(攻撃モーションの後半の長さ)
 
-    [Header("攻撃エフェクト")]
-    [Tooltip("攻撃が振り下ろされる瞬間に生成するPrefab。未設定なら表示しません。")]
+    [Header("旧演出の参照（互換用・生成なし）")]
+    [Tooltip("既存のシーン・設定ツール用に保持。攻撃演出は共通パーティクルで再生。")]
     public GameObject attackFx;
     [Tooltip("生成位置の基準。未設定なら敵自身。手や武器のTransformを指定できます。")]
     public Transform attackFxOrigin;
@@ -49,7 +49,7 @@ public class Enemy : MonoBehaviour
 
     [Header("やられ演出")]
     public AnimationClip deathAnimation;
-    [Tooltip("撃破時に固有エフェクトを出す場合のPrefab（未設定時はプレイヤー既定の撃破FXを使用）")]
+    [Tooltip("旧撃破Prefabの参照。既存データを保持し、演出は共通パーティクルで再生。")]
     public GameObject customDeathFx;
     public float deathLaunchSpeed = 14f;   // 吹っ飛ぶ水平速度
     public float deathLaunchUp = 9f;       // 上方向の初速
@@ -90,10 +90,7 @@ public class Enemy : MonoBehaviour
             Element elem = player != null ? player.CurrentElement : LastAppliedElement;
             Color breakCol = ElementUtil.GetColor(elem);
             BreakEyeCutIn.Trigger(elem, isBossBreak: true);
-            CustomCombatVfx.SpawnArcaneSigil(transform.position + Vector3.up * 1.4f, breakCol, 1.85f, 1.05f, true, default, 220f);
-            CustomCombatVfx.SpawnArcaneSigil(transform.position, new Color(1f, .88f, .38f), 1.65f, 1.00f, false, default, -180f);
-            CustomCombatVfx.SpawnShatterShards(transform.position, breakCol, 22, 6.8f);
-            CustomCombatVfx.SpawnShockwaveDome(transform.position, breakCol, 6.2f, .46f);
+            EnemySparks.Break(transform.position + Vector3.up * 1.4f, breakCol, true);
             CameraFollow.Shake(.36f, .26f);
             StatusCutIn.ShowStatus("BREAK", "ブレイク！", "BOSS BREAK!", "ボスが体勢を崩した！ 大ダメージの好機！", "The boss is staggered — unleash your combo!", elem, 3);
         }
@@ -121,6 +118,8 @@ public class Enemy : MonoBehaviour
     EnemyHitPose hitPose;
     bool hasSpeedParam;
     CombatPulse activeWarning;
+    float MeleeHitRadius => attackRange + .6f;
+    const float BiteStart = .22f, BiteRadius = 1.85f;
 
     // 柱・障害物回避ステアリング＆スタック脱出用状態
     int avoidSign = 1;
@@ -348,6 +347,12 @@ public class Enemy : MonoBehaviour
 
     void LateUpdate()
     {
+        // The small warning glint travels with an attacker displaced during windup.
+        if (activeGlint)
+            activeGlint.transform.position = transform.position + Vector3.up * (isBoss ? 2.55f : attackStyle == AttackStyle.WolfLunge ? 1.15f : 1.55f);
+        // Separation can move a melee attacker during windup. Slams stay at their original point.
+        if (activeWarning && attackStyle == AttackStyle.Melee)
+            activeWarning.SetWarningCenter(transform.position);
         if (IsDead || hitPose == null) return;
         bool held = Time.unscaledTime < impactPauseUntil || IsFrozen || SettingsMenu.BlocksGameplay ||
             (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing);
@@ -442,6 +447,19 @@ public class Enemy : MonoBehaviour
         return push * 4f;
     }
 
+    void DamagePlayer()
+    {
+        float before = player.Hp;
+        player.TakeDamage(attackDamage);
+        if (player.Hp >= before) return;
+        Vector3 point = player.transform.position + Vector3.up * .9f;
+        Vector3 direction = Vector3.ProjectOnPlane(point - transform.position, Vector3.up).normalized;
+        EnemySparks.Contact(point - direction * .24f, direction);
+    }
+
+    float ClearLungeDistance(Vector3 direction, float distance) =>
+        ArenaGeometry.ClearDistance(transform.position + Vector3.up * .65f, direction, distance, Mathf.Min(.42f, Radius));
+
     IEnumerator AttackRoutine()
     {
         if (attackStyle == AttackStyle.WolfLunge)
@@ -458,8 +476,8 @@ public class Enemy : MonoBehaviour
         float windup = Mathf.Max(attackWindup, .44f);
         if(showAttackWarning)
         {
-            activeWarning=CombatPulse.Create(attackStyle==AttackStyle.GroundSlam?impactPosition:impactPosition+transform.forward*attackRange*.5f,
-                new Color(1,.32f,.13f),attackStyle==AttackStyle.GroundSlam?slamRadius:attackRange*.65f,windup,true, enemyEffect: true);
+            activeWarning = CombatPulse.Create(impactPosition, new Color(1f, .32f, .13f),
+                attackStyle == AttackStyle.GroundSlam ? slamRadius : MeleeHitRadius, windup, true, enemyEffect: true);
             activeGlint=CombatPulse.AttackGlint(transform.position + Vector3.up * (isBoss ? 2.55f : 1.55f), windup);
         }
         yield return new WaitForSeconds(windup);   // 攻撃モーションの「当たる瞬間」まで
@@ -467,25 +485,21 @@ public class Enemy : MonoBehaviour
         if (!IsDead && player != null)
         {
             squash?.Stretch(.18f, 2f);
-            if (attackFx != null)
+            bool slam = attackStyle == AttackStyle.GroundSlam;
+            CombatPresentation.Sound(slam ? 3 : 0, transform.position);
+            if (slam)
             {
-                Transform origin = attackFxOrigin != null ? attackFxOrigin : transform;
-                var impact = Fx.Play(attackFx, origin.TransformPoint(attackFxOffset),
-                    origin.rotation * Quaternion.Euler(attackFxRotation), Mathf.Max(0.01f, attackFxScale));
-                EnemyCutInVisibility.Track(impact);
-            }
-            bool slam=attackStyle==AttackStyle.GroundSlam;
-            CombatPresentation.Sound(slam?3:0,transform.position);
-            if (slam && isBoss)
                 CombatPulse.BossSlam(impactPosition, slamRadius);
+                EnemySparks.Slam(impactPosition, slamRadius);
+            }
             else
-                CombatPulse.Create(slam?impactPosition:transform.position+transform.forward,new Color(1,.58f,.23f),slam?slamRadius:1.2f,slam?.5f:.22f, enemyEffect: true);
+                EnemySparks.Scuff(transform.position + transform.forward * .7f, transform.forward);
             if(slam && Camera.main!=null && Vector3.Distance(Camera.main.transform.position,impactPosition)<20)
                 CameraFollow.Shake(.16f,.22f);
             Vector3 d = player.transform.position - (slam?impactPosition:transform.position);
             d.y = 0f;
-            if (d.magnitude <= (slam?slamRadius:attackRange+0.6f) &&
-                ArenaGeometry.ClearPath(transform.position, player.transform.position)) player.TakeDamage(attackDamage);
+            if (d.magnitude <= (slam ? slamRadius : MeleeHitRadius) &&
+                ArenaGeometry.ClearPath(transform.position, player.transform.position)) DamagePlayer();
         }
         yield return new WaitForSeconds(attackRecovery);   // モーションの残りが終わるまで動かない
         attack = null;
@@ -514,8 +528,8 @@ public class Enemy : MonoBehaviour
 
         if (showAttackWarning)
         {
-            Vector3 warnCenter = transform.position + lungeDir * (lungeDistance * .55f);
-            activeWarning = CombatPulse.Create(warnCenter, new Color(1f, .22f, .24f), 1.65f, windup, true, enemyEffect: true);
+            activeWarning = CombatPulse.Create(transform.position, new Color(1f, .22f, .24f),
+                BiteRadius, windup, true, enemyEffect: true);
             activeGlint = CombatPulse.AttackGlint(transform.position + Vector3.up * 1.15f, windup);
         }
 
@@ -531,6 +545,14 @@ public class Enemy : MonoBehaviour
                     lungeDir = Vector3.Slerp(lungeDir, toP.normalized, Time.deltaTime * 8f).normalized;
                     transform.rotation = Quaternion.LookRotation(lungeDir);
                 }
+            }
+            // Follow the actual aim, including its final locked phase. A wall can stop
+            // the wolf before bites activate, in which case the path becomes a disk.
+            if (activeWarning)
+            {
+                float end = ClearLungeDistance(lungeDir, lungeDistance);
+                float start = Mathf.Min(end, lungeDistance * BiteStart);
+                activeWarning.SetLungePath(transform.position, lungeDir, start, end);
             }
             yield return null;
         }
@@ -553,8 +575,7 @@ public class Enemy : MonoBehaviour
             if (IsDead || IsFrozen) break;
             float p = Mathf.Clamp01(t / dashDuration);
             float stepDist = dashSpeed * Time.deltaTime;
-            Vector3 probeOrigin = transform.position + Vector3.up * .65f;
-            float clear = ArenaGeometry.ClearDistance(probeOrigin, lungeDir, stepDist, Mathf.Min(.42f, Radius));
+            float clear = ClearLungeDistance(lungeDir, stepDist);
             Vector3 nextPos = transform.position + lungeDir * clear;
             if (ArenaGeometry.SampleMeadowFloor(nextPos, out var floor)) baseY = floor.point.y;
             float jumpArc = Mathf.Sin(p * Mathf.PI) * .48f;
@@ -562,16 +583,14 @@ public class Enemy : MonoBehaviour
             transform.position = nextPos;
 
             // 突進途中の噛みつき当たり判定（1回のみヒット）
-            if (!hitPlayer && player != null && p >= .22f)
+            if (!hitPlayer && player != null && p >= BiteStart)
             {
                 Vector3 toPlayer = player.transform.position - transform.position;
                 toPlayer.y = 0f;
-                if (toPlayer.magnitude <= 1.85f && ArenaGeometry.ClearPath(transform.position, player.transform.position))
+                if (toPlayer.magnitude <= BiteRadius && ArenaGeometry.ClearPath(transform.position, player.transform.position))
                 {
                     hitPlayer = true;
-                    player.TakeDamage(attackDamage);
-                    CombatPulse.Create(transform.position + lungeDir * .8f + Vector3.up * .75f, new Color(1f, .32f, .24f), 1.35f, .22f, enemyEffect: true);
-                    CustomCombatVfx.SpawnShatterShards(transform.position + lungeDir * .7f + Vector3.up * .8f, new Color(1f, .42f, .28f), 10, 5.2f);
+                    DamagePlayer();
                 }
             }
             yield return null;
@@ -586,7 +605,7 @@ public class Enemy : MonoBehaviour
 
         if (!hitPlayer && !IsDead)
         {
-            CombatPulse.Create(transform.position + lungeDir * .9f + Vector3.up * .6f, new Color(1f, .45f, .25f), 1.15f, .20f, enemyEffect: true);
+            EnemySparks.Scuff(transform.position + lungeDir * .55f, lungeDir);
         }
 
         yield return new WaitForSeconds(attackRecovery);
@@ -713,7 +732,7 @@ public class Enemy : MonoBehaviour
             if (wardBroken)
             {
                 BreakEyeCutIn.Trigger(element, isBossBreak: false);
-                CustomCombatVfx.SpawnShatterShards(transform.position, ElementUtil.GetColor(element), 16, 5.2f);
+                EnemySparks.Break(transform.position + Vector3.up * .92f, ElementUtil.GetColor(element), false);
                 HUD.ShowTacticalGuide("結界を破壊！ そのまま斬り伏せろ！", "WARD SHATTERED! Press the attack!", 2.4f);
             }
             else
@@ -853,17 +872,7 @@ public class Enemy : MonoBehaviour
         foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
         CoinDrop.Spawn(transform.position - Vector3.up * airOffset, player);
         if (player != null && deathEffects++ < 10)
-        {
-            // 元のゴースト撃破エフェクトを優先し、過大な fxScale=3 で視界を塞がないよう適正サイズで滑らかにフェードアウト
-            GameObject deathVfx = customDeathFx != null ? customDeathFx : player.enemyDeathFx;
-            if (deathVfx != null)
-            {
-                float deathScale = Mathf.Clamp(player.fxScale * .42f * transform.localScale.x, .75f, 1.35f);
-                var burst = Fx.Play(deathVfx, transform.position + Vector3.up * (.75f * transform.localScale.y),
-                    Quaternion.identity, deathScale, 1.35f);
-                EnemyCutInVisibility.Track(burst);
-            }
-        }
+            EnemySparks.Defeat(transform.position, lastHitDir, isBoss);
         if (GameManager.Instance != null) GameManager.Instance.OnEnemyKilled(this);
         string foeName = isBoss ? "STONE GUARDIAN"
             : name.Contains("Wolf") ? UiLanguage.Pick("ウルフ", "WOLF")

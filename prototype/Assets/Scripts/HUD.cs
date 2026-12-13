@@ -5,23 +5,23 @@ using UnityEngine.UI;
 using DG.Tweening;
 using DgEase = DG.Tweening.Ease;
 
-// 戦闘HUD（参考画像①準拠：Overwatch風斜めスラント幾何学・10分割白セグメントHPバー・下部中央刻み目ULTメーター・右上キル＆反応フィード）
+// 戦闘中は次の目標と今使える操作を優先し、詳細な戦績はリザルトにまとめる。
 public class HUD : MonoBehaviour
 {
     public static HUD Instance { get; private set; }
     public Font font;
+    [HideInInspector] public string portraitResource;
 
     PlayerCombat player;
     EnemySpawner spawner;
     Canvas canvas;
     RectTransform root;
 
-    // 左下：キャラクター属性ポートレート・数値・10分割斜め白セグメントHPバー・勢い/風領域バー
+    // 左下：主人公の顔、10分割のHPバー、勢い／風領域バー
     RectTransform hpPanelRoot;
     SegmentedHpBarGraphic hpSegmentedBar;
     BattleRingGraphic portraitOuterRing, portraitAuraRing;
-    ElementCrestGraphic portraitCrest;
-    Text hpCurrentLabel, hpMaxLabel, buffsLabel;
+    Text buffsLabel;
     Image buffsBg, momentumFill;
     float lastPlayerHp = -1f;
 
@@ -31,44 +31,48 @@ public class HUD : MonoBehaviour
     Image comboEdgeBar;
     int previousCombo;
 
-    // 上部中央：斜めシアン×クリムゾン進捗ピル（WAVE / タイマー / KILLS）＆ボスHP
+    // 通常戦：現在のウェーブの残数と次の目標。エンドレス：現在スコアと自己ベスト。
     GameObject stageObjectiveRoot, trainingPillRoot;
-    Text timerLabel, waveLabel, killsLabel, bossLabel, banner;
+    Text waveLabel, objectiveLabel, bossLabel, banner;
+    string currentWaveBanner;
+    (int wave, int kills, int score, bool english, bool boss) lastObjective = (-1, -1, -1, false, false);
     Image objectiveFill, bossFill;
     RectTransform bossPanel;
     CanvasGroup guideGroup;
+    RectTransform guideBackground, guideStripe;
     Text guideLabel;
     string guideJa = "", guideEn = "", lastBannerShown = "";
     float guideUntil = float.NegativeInfinity;
 
-    // 右上：コインカウンター＆Overwatch風キル・属性反応フィード（最大3行）
+    // 右上：コイン取得時と重要イベントのときだけ表示
     RectTransform coinRoot;
     Text coinCountLabel, coinGainLabel;
-    int lastCoins = -1;
-    float coinPopScale = 1f, coinGainAlpha;
-    readonly List<FeedItem> feedItems = new List<FeedItem>(4);
-    RectTransform feedRoot;
+    int lastCoins;
+    float coinGainAlpha;
+    CanvasGroup eventGroup;
+    Text eventLabel;
+    float eventUntil = float.NegativeInfinity;
 
-    // 左中段：スリム操作ガイド
+    // コンボの次の一手。入力できるタイミングだけ1行で案内する。
     GameObject comboGuideRoot;
-    Text comboGuideHeader;
-    readonly Text[] guideKeys = new Text[5];
-    readonly Text[] guideDescs = new Text[5];
-    readonly Image[] guideRowBgs = new Image[5];
+    Text comboHint;
 
     // 下部中央：刻み目付き大型円形 ULT メーター（参考画像①の中央74%ゲージ）
     RectTransform ultBtnRoot;
     CanvasGroup ultCenterGroup;
     RadialTickRingGraphic ultTickRing;
     BattleRingGraphic ultChargeRing, ultReadyGlow, ultInnerRing;
-    ElementCrestGraphic ultElementCrest;
-    Text ultChargeLabel, ultKeyLabel;
+    Graphic ultElementCrest;
+    Text ultKeyLabel;
 
     // 右下：PSコントローラーのダイヤモンド配置（△上・□左・×下・○右）＋ L1・R1 円形属性オーブ
     RectTransform lightBtnRoot, heavyBtnRoot, dodgeBtnRoot, diamondUltRoot;
     CanvasGroup lightBtnGroup, heavyBtnGroup, dodgeBtnGroup, diamondUltGroup;
     BattleRingGraphic lightRing, heavyRing, dodgeRing, dodgeDisc, diamondUltRing, diamondUltChargeRing;
-    ElementCrestGraphic heavyElementCrest, diamondUltCrest;
+    // 1枚のアトラスを共有。左上から通常・強・回避・必殺の順。
+    enum ActionGlyph { Light, Heavy, Dodge, Ultimate }
+    Texture2D actionIcons;
+    Graphic heavyElementCrest, dodgeIcon, diamondUltCrest;
     readonly RectTransform[] orbRoots = new RectTransform[2];
     readonly CanvasGroup[] orbGroups = new CanvasGroup[2];
     readonly BattleRingGraphic[] orbDiscs = new BattleRingGraphic[2];
@@ -101,7 +105,8 @@ public class HUD : MonoBehaviour
     // リザルト画面（S/A/B/C ランクスタンプ＋スコア内訳）
     RectTransform clearPanel, rankStampRoot;
     CanvasGroup clearGroup;
-    Text clearStats, resultHeading, rankLetterLabel, rankTitleLabel;
+    Text clearStats, resultHeading, resultScore, resultRecord, resultTip, rankLetterLabel, rankTitleLabel;
+    bool? resultEnglish;
     BattleRingGraphic rankRing;
     Button retryButton;
 
@@ -122,13 +127,6 @@ public class HUD : MonoBehaviour
     static readonly Color OwTileWhite = new Color(.95f, .97f, 1f, .92f);
     static readonly Color OwTileDark = new Color(.10f, .13f, .19f, .86f);
     static readonly Color OwEmerald = new Color(.36f, .96f, .74f, 1f);
-
-    sealed class FeedItem
-    {
-        public RectTransform root;
-        public CanvasGroup group;
-        public float createdAt;
-    }
 
     void Awake() { Instance = this; }
     void OnDestroy()
@@ -165,57 +163,21 @@ public class HUD : MonoBehaviour
         if (totalSteps > 0) self.tutorialTotalSteps = totalSteps;
     }
 
-    // 右上 Overwatch 風キル＆属性反応フィードへ1行追加
+    // 雑魚撃破は目標に、属性反応は属性オーブの上に表示済み。通知は一枠を再利用する。
     public static void PushFeed(string tag, string message, Color accent)
     {
         var self = Instance;
-        if (self == null || self.feedRoot == null) return;
-        self.AddFeedEntry(tag, message, accent);
-    }
-
-    void AddFeedEntry(string tag, string message, Color accent)
-    {
-        while (feedItems.Count >= 3)
+        if (self == null || self.eventLabel == null || BattleLoadout.IsTutorial ||
+            tag == "ELIMINATED" || tag == "REACTION") return;
+        self.eventLabel.font = UiLanguage.English ? self.latinFont : UiLanguage.JapaneseFont;
+        self.eventLabel.text = tag switch
         {
-            var old = feedItems[0];
-            feedItems.RemoveAt(0);
-            if (old.root != null) Destroy(old.root.gameObject);
-        }
-
-        var row = Rect("FeedRow", feedRoot, new Vector2(1f, 1f), new Vector2(80f, 0f), new Vector2(310f, 30f));
-        row.pivot = new Vector2(1f, 1f);
-        var cg = row.gameObject.AddComponent<CanvasGroup>();
-        cg.alpha = 0f;
-
-        var bg = Slant("Bg", row, Vector2.zero, new Vector2(310f, 30f), -8f, -8f, new Color(.06f, .09f, .15f, .84f));
-        var accentBar = Slant("Accent", row, new Vector2(-148f, 0f), new Vector2(8f, 30f), -8f, -8f, accent);
-        accentBar.raycastTarget = false;
-        bg.raycastTarget = false;
-
-        var tagTxt = Label("Tag", row, new Vector2(0f, .5f), new Vector2(74f, 0f), new Vector2(102f, 26f), 13, accent, TextAnchor.MiddleLeft, false, true);
-        tagTxt.fontStyle = FontStyle.BoldAndItalic;
-        tagTxt.text = tag;
-
-        var msgTxt = Label("Msg", row, new Vector2(1f, .5f), new Vector2(-102f, 0f), new Vector2(186f, 26f), 14, OwWhite, TextAnchor.MiddleRight, false);
-        msgTxt.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-        msgTxt.text = message;
-
-        var entry = new FeedItem { root = row, group = cg, createdAt = Time.unscaledTime };
-        feedItems.Add(entry);
-        LayoutFeedRows();
-
-        row.DOAnchorPosX(0f, .22f).SetEase(DgEase.OutExpo).SetUpdate(true);
-        cg.DOFade(1f, .16f).SetUpdate(true);
-    }
-
-    void LayoutFeedRows()
-    {
-        for (int i = 0; i < feedItems.Count; i++)
-        {
-            if (feedItems[i].root == null) continue;
-            float targetY = -i * 35f;
-            feedItems[i].root.DOAnchorPosY(targetY, .18f).SetEase(DgEase.OutQuad).SetUpdate(true);
-        }
+            "WARD BREAK" => UiLanguage.Pick("結界破壊", "WARD BREAK"),
+            "BOSS K.O." => UiLanguage.Pick("ボス撃破", "BOSS DEFEATED"),
+            _ => message
+        };
+        self.eventLabel.color = Color.Lerp(accent, OwWhite, .35f);
+        self.eventUntil = Time.unscaledTime + 1.45f;
     }
 
     RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
@@ -292,6 +254,38 @@ public class HUD : MonoBehaviour
         return g;
     }
 
+    Graphic ActionIcon(string name, Transform parent, Vector2 pos, float size, ActionGlyph glyph, Color tint)
+    {
+        if (actionIcons == null)
+        {
+            // 画像が未導入の環境でも操作とチュートリアルを使えるようにする。
+            var shape = glyph switch
+            {
+                ActionGlyph.Light => ElementCrestGraphic.ShapeKind.SwordSlashIcon,
+                ActionGlyph.Heavy => ElementCrestGraphic.ShapeKind.Fire,
+                ActionGlyph.Dodge => ElementCrestGraphic.ShapeKind.DodgeDashIcon,
+                _ => ElementCrestGraphic.ShapeKind.MedallionSeal
+            };
+            return Crest(name, parent, pos, size, shape, tint);
+        }
+
+        var rt = Rect(name, parent, new Vector2(.5f, .5f), pos, Vector2.one * size);
+        var icon = rt.gameObject.AddComponent<RawImage>();
+        icon.texture = actionIcons;
+        icon.color = tint;
+        icon.raycastTarget = false;
+        // 生成した1254px四方の原画上で、各シルエットの余白を揃える。UVの原点は左下。
+        const float unit = 1f / 1254f;
+        icon.uvRect = glyph switch
+        {
+            ActionGlyph.Light => new UnityEngine.Rect(80f * unit, 707f * unit, 434f * unit, 434f * unit),
+            ActionGlyph.Heavy => new UnityEngine.Rect(687f * unit, 660f * unit, 506f * unit, 506f * unit),
+            ActionGlyph.Dodge => new UnityEngine.Rect(77f * unit, 61f * unit, 496f * unit, 496f * unit),
+            _ => new UnityEngine.Rect(696f * unit, 70f * unit, 488f * unit, 488f * unit)
+        };
+        return icon;
+    }
+
     Image Bar(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color color)
     {
         var track = Box(name, parent, anchor, pos, size, new Color(.08f, .10f, .15f, .86f));
@@ -335,6 +329,7 @@ public class HUD : MonoBehaviour
     {
         latinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         spawner = GetComponent<EnemySpawner>();
+        actionIcons = Resources.Load<Texture2D>("UI/ActionIcons");
 
         var go = new GameObject("Battle HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         go.transform.SetParent(transform, false);
@@ -373,35 +368,21 @@ public class HUD : MonoBehaviour
         UiMotion.StaggerIn(items, .05f, .028f, r => UiMotion.AnchorOffset(r, 56f), .34f, false);
     }
 
-    // ① 上部中央：アクションRPG準拠のクリーンな進捗バー（WAVE ｜ タイマー ｜ KILLS）※KO表記撤去
+    // ① 進行状況と次の目標。戦闘時間はリザルトにのみ表示。
     void BuildTopSlantedHeader()
     {
         var header = Rect("Stage objective", root, new Vector2(.5f, 1f), new Vector2(0f, -44f), new Vector2(468f, 54f));
         stageObjectiveRoot = header.gameObject;
 
-        // 左：シアン斜めブロック（WAVE / PHASE）
-        var leftBlock = Slant("Wave Slant", header, new Vector2(-128f, 0f), new Vector2(180f, 36f), 12f, -10f, OwCyan);
+        Slant("Objective backing", header, Vector2.zero, new Vector2(472f, 42f), 12f, 12f, OwDark);
+        var leftBlock = Slant("Wave Slant", header, new Vector2(-135f, 0f), new Vector2(202f, 42f), 12f, 12f, OwCyan);
         leftBlock.useHorizontalGradient = true;
         leftBlock.rightColor = new Color(.06f, .54f, .90f, .96f);
-        waveLabel = Label("Wave count", header, new Vector2(.5f, .5f), new Vector2(-130f, 0f), new Vector2(158f, 32f), 18, OwWhite, TextAnchor.MiddleCenter, false, true);
+        waveLabel = Label("Wave count", header, new Vector2(.5f, .5f), new Vector2(-135f, 0f), new Vector2(180f, 34f), 19, OwWhite, TextAnchor.MiddleCenter, false, true);
         waveLabel.fontStyle = FontStyle.BoldAndItalic;
-
-        // 右：クリムゾン斜めブロック（撃破進捗 KILLS）
-        var rightBlock = Slant("Kill Slant", header, new Vector2(128f, 0f), new Vector2(180f, 36f), -10f, 12f, OwRed);
-        rightBlock.useHorizontalGradient = true;
-        rightBlock.rightColor = new Color(.74f, .10f, .24f, .96f);
-        killsLabel = Label("Kills count", header, new Vector2(.5f, .5f), new Vector2(130f, 0f), new Vector2(158f, 32f), 17, OwWhite, TextAnchor.MiddleCenter, false, true);
-        killsLabel.fontStyle = FontStyle.BoldAndItalic;
-
-        // 中央：暗い斜めタイマーコア（00:00）
-        Slant("Center Core", header, Vector2.zero, new Vector2(96f, 40f), -10f, -10f, new Color(.04f, .06f, .11f, .96f));
-        Slant("Center Rim", header, Vector2.zero, new Vector2(96f, 40f), -10f, -10f, new Color(1f, 1f, 1f, .42f), true, 1.5f);
-        timerLabel = Label("Timer", header, new Vector2(.5f, .5f), Vector2.zero, new Vector2(84f, 30f), 17, OwWhite, TextAnchor.MiddleCenter, false, true);
-        timerLabel.fontStyle = FontStyle.BoldAndItalic;
-        timerLabel.text = "00:00";
-
-        // 細い進捗バー
-        objectiveFill = Bar("Stage progress", header, new Vector2(.5f, .5f), new Vector2(0f, -24f), new Vector2(360f, 4f), OwCyan);
+        objectiveLabel = Label("Current goal", header, new Vector2(.5f, .5f), new Vector2(100f, 0f), new Vector2(242f, 32f), 18, OwWhite, TextAnchor.MiddleCenter, false);
+        objectiveLabel.fontStyle = FontStyle.Bold;
+        objectiveFill = Bar("Stage progress", header, new Vector2(.5f, .5f), new Vector2(0f, -25f), new Vector2(456f, 4f), OwCyan);
 
         // チュートリアル専用の超ミニマル上部ピル（重複STEPや不要なKOを一切出さない）
         var trPill = Rect("Training Pill", root, new Vector2(.5f, 1f), new Vector2(0f, -36f), new Vector2(228f, 30f));
@@ -424,8 +405,8 @@ public class HUD : MonoBehaviour
 
         // 戦術ガイド帯（視界を遮らないスリム幅 600px）
         var guideBox = Rect("Tactical guide", root, new Vector2(.5f, 1f), new Vector2(0f, -96f), new Vector2(600f, 32f));
-        Slant("Guide bg", guideBox, Vector2.zero, new Vector2(600f, 32f), 10f, 10f, new Color(.04f, .07f, .12f, .86f));
-        Slant("Guide left", guideBox, new Vector2(-294f, 0f), new Vector2(7f, 32f), 10f, 10f, OwCyan);
+        guideBackground = Slant("Guide bg", guideBox, Vector2.zero, new Vector2(600f, 32f), 10f, 10f, new Color(.04f, .07f, .12f, .86f)).rectTransform;
+        guideStripe = Slant("Guide left", guideBox, new Vector2(-294f, 0f), new Vector2(7f, 32f), 10f, 10f, OwCyan).rectTransform;
         guideGroup = guideBox.gameObject.AddComponent<CanvasGroup>();
         guideGroup.alpha = 0f;
         guideGroup.blocksRaycasts = false;
@@ -435,36 +416,48 @@ public class HUD : MonoBehaviour
         banner.fontStyle = FontStyle.BoldAndItalic;
     }
 
-    // ② 左下：ポートレート紋章＋数値＋10分割白セグメントHPバー＋勢いゲージ＋コンボランク
+    // ② 左下：HPは数値ではなく、残量とダメージの軌跡で見せる。
     void BuildBottomLeftHealthUnit()
     {
         hpPanelRoot = Rect("Health", root, new Vector2(0f, 0f), new Vector2(42f, 52f), new Vector2(430f, 108f));
         hpPanelRoot.pivot = new Vector2(0f, 0f);
 
-        // 左端の円形ヒロイン紋章（炎アイコン重複を避け、剣×メダリオン専用クレスト＋属性オーラ枠）
+        // 戦闘モデルの顔を事前に撮影したもの。視点設定に依存せず、描画用カメラも不要。
         var port = Rect("Portrait", hpPanelRoot, new Vector2(0f, .5f), new Vector2(54f, 0f), new Vector2(94f, 94f));
         portraitAuraRing = Ring("Portrait Aura", port, 104f, new Color(.14f, .80f, .98f, .42f), .10f);
-        Ring("Portrait Disc", port, 90f, new Color(.05f, .08f, .14f, .95f), 1f);
+        var disc = Ring("Portrait Disc", port, 90f, new Color(.05f, .08f, .14f, .95f), 1f);
+        var portrait = string.IsNullOrEmpty(portraitResource) ? null : Resources.Load<Texture2D>(portraitResource);
+        if (portrait != null)
+        {
+            disc.gameObject.AddComponent<Mask>();
+            var face = Rect("Hero Face", disc.transform, new Vector2(.5f, .5f), Vector2.zero, disc.rectTransform.sizeDelta);
+            var image = face.gameObject.AddComponent<RawImage>();
+            image.texture = portrait;
+            image.raycastTarget = false;
+        }
+        else
+        {
+            Label("Health fallback", port, new Vector2(.5f, .5f), Vector2.zero, new Vector2(70f, 36f), 23,
+                OwWhite, TextAnchor.MiddleCenter, false, true).text = "HP";
+        }
         portraitOuterRing = Ring("Portrait Rim", port, 94f, OwCyan, .065f);
-        Crest("Portrait Seal", port, Vector2.zero, 62f, ElementCrestGraphic.ShapeKind.MedallionSeal, new Color(1f, 1f, 1f, .24f));
-        portraitCrest = Crest("Portrait Crest", port, Vector2.zero, 40f, ElementCrestGraphic.ShapeKind.SwordSlashIcon, OwWhite);
 
-        // HP数値（明るい床でも埋もれない強シャドウ付き）
-        hpCurrentLabel = Label("HP Current", hpPanelRoot, new Vector2(0f, .5f), new Vector2(174f, 24f), new Vector2(126f, 44f), 36, OwWhite, TextAnchor.MiddleLeft, true, true);
-        hpCurrentLabel.fontStyle = FontStyle.BoldAndItalic;
-        hpMaxLabel = Label("HP Max", hpPanelRoot, new Vector2(0f, .5f), new Vector2(246f, 18f), new Vector2(96f, 26f), 18, new Color(.90f, .94f, .98f, 1f), TextAnchor.MiddleLeft, true, true);
-        hpMaxLabel.fontStyle = FontStyle.Italic;
-
-        // 10分割斜めカット・純白セグメントHPバー（参考画像①の中核パーツ！）
-        var segGo = Rect("Segmented HP", hpPanelRoot, new Vector2(0f, .5f), new Vector2(256f, -9f), new Vector2(288f, 19f));
+        // 明るい床でも空きスロットと残りHPを見分けられるよう、細い紺色の台を敷く。
+        var barPos = new Vector2(256f, 5f);
+        var rail = Slant("HP rail", hpPanelRoot, Vector2.zero, new Vector2(298f, 31f), -9f, -9f, OwDark).rectTransform;
+        rail.anchorMin = rail.anchorMax = new Vector2(0f, .5f);
+        rail.anchoredPosition = barPos;
+        var segGo = Rect("Segmented HP", hpPanelRoot, new Vector2(0f, .5f), barPos, new Vector2(288f, 24f));
         hpSegmentedBar = segGo.gameObject.AddComponent<SegmentedHpBarGraphic>();
         hpSegmentedBar.segments = 10;
         hpSegmentedBar.gap = 4.2f;
         hpSegmentedBar.slant = 7.5f;
         hpSegmentedBar.raycastTarget = false;
+        hpSegmentedBar.emptyColor = new Color(.18f, .21f, .28f, .95f);
+        hpSegmentedBar.trailColor = new Color(.41f, .49f, .60f, .90f);
 
         // 下段の細いシアン／エメラルド勢いバー（風領域やコンボの熱量バー）
-        momentumFill = Bar("Momentum Bar", hpPanelRoot, new Vector2(0f, .5f), new Vector2(248f, -28f), new Vector2(272f, 5f), OwCyan);
+        momentumFill = Bar("Momentum Bar", hpPanelRoot, new Vector2(0f, .5f), new Vector2(248f, -16f), new Vector2(272f, 5f), OwCyan);
 
         // 風領域強化バッジ（HPユニットの上）
         buffsBg = Box("Wind buff", root, new Vector2(0f, 0f), new Vector2(44f, 174f), new Vector2(430f, 30f), new Color(.04f, .10f, .12f, .82f));
@@ -506,43 +499,42 @@ public class HUD : MonoBehaviour
         ultChargeRing.fill = 0f;
         ultInnerRing = Ring("Ult inner ring", ultBtnRoot, 70f, new Color(1f, 1f, 1f, .38f), .035f);
 
-        // 必殺専用メダリオン紋章（炎アイコン重複を解消）
-        ultElementCrest = Crest("Ult Nova Crest", ultBtnRoot, new Vector2(0f, 22f), 22f, ElementCrestGraphic.ShapeKind.MedallionSeal, OwGold);
-        ultChargeLabel = Label("Ult percent", ultBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, -4f), new Vector2(78f, 34f), 25, OwWhite, TextAnchor.MiddleCenter, false, true);
-        ultChargeLabel.fontStyle = FontStyle.BoldAndItalic;
-
-        // 役割を明示する極小キャプション（○ボタンバッジは右下PSダイヤモンドへ1本化！）
-        ultKeyLabel = Label("Ult Sub", ultBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, -26f), new Vector2(74f, 16f), 10, OwSilver, TextAnchor.MiddleCenter, false, true);
-        ultKeyLabel.text = "ULTIMATE";
+        // 蓄積量は円弧だけで示し、満タン時には色に加えて文字も切り替える。
+        ultElementCrest = ActionIcon("Ult Nova Crest", ultBtnRoot, new Vector2(0f, 9f), actionIcons != null ? 36f : 32f, ActionGlyph.Ultimate, OwGold);
+        ultKeyLabel = Label("Ult status", ultBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, -15f), new Vector2(56f, 20f), 14, OwWhite, TextAnchor.MiddleCenter, false);
+        ultKeyLabel.fontStyle = FontStyle.Bold;
     }
 
     // ④ 右下：PSコントローラーのダイヤモンド配置（△上・□左・×下・○右）＋ L1・R1 2属性オーブ（四辺42px安全余白）
     void BuildBottomRightSkillDeck()
     {
         // PSダイヤモンド中心 (-184, 166)、半径 76px で4ボタンを美しく菱形配置（下端・右端42px以上の安全余白確保）
-        // 上：△ 属性強攻撃（固有の衝撃ダイヤ枠＋現在属性カラーで他ボタンと明確に差別化）
+        // △ 強攻撃：装備中の属性色で表示。代替の属性紋章には識別用の菱形枠を付ける。
         heavyBtnRoot = BuildPsCircleButton("Action Heavy", new Vector2(-184f, 242f), 80f,
-            ElementCrestGraphic.ShapeKind.Fire, OwWhite, "△", PsTriangle,
+            ActionGlyph.Heavy, OwWhite, "△", PsTriangle,
             out heavyRing, out _, out heavyElementCrest, out heavyBtnGroup);
-        var heavyDiamondFrame = Rect("Heavy Core Frame", heavyBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, 2f), new Vector2(46f, 46f));
-        heavyDiamondFrame.localEulerAngles = new Vector3(0f, 0f, 45f);
-        var hRim = heavyDiamondFrame.gameObject.AddComponent<ElementCrestGraphic>();
-        hRim.shape = ElementCrestGraphic.ShapeKind.ChamferOutline;
-        hRim.cut = 4f; hRim.stroke = 2f; hRim.color = new Color(1f, 1f, 1f, .55f); hRim.raycastTarget = false;
+        if (heavyElementCrest is ElementCrestGraphic)
+        {
+            var heavyDiamondFrame = Rect("Heavy Core Frame", heavyBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, 2f), new Vector2(46f, 46f));
+            heavyDiamondFrame.localEulerAngles = new Vector3(0f, 0f, 45f);
+            var hRim = heavyDiamondFrame.gameObject.AddComponent<ElementCrestGraphic>();
+            hRim.shape = ElementCrestGraphic.ShapeKind.ChamferOutline;
+            hRim.cut = 4f; hRim.stroke = 2f; hRim.color = new Color(1f, 1f, 1f, .55f); hRim.raycastTarget = false;
+        }
 
         // 左：□ 通常攻撃（剣アイコン）
         lightBtnRoot = BuildPsCircleButton("Action Light", new Vector2(-262f, 166f), 84f,
-            ElementCrestGraphic.ShapeKind.SwordSlashIcon, OwWhite, "□", PsSquare,
+            ActionGlyph.Light, OwWhite, "□", PsSquare,
             out lightRing, out _, out _, out lightBtnGroup);
 
-        // 下：× 回避 / ダッシュ（>> アイコン）
+        // × 回避：再使用までアイコンと外周を暗くする。
         dodgeBtnRoot = BuildPsCircleButton("Action Dodge", new Vector2(-184f, 90f), 74f,
-            ElementCrestGraphic.ShapeKind.DodgeDashIcon, OwSilver, "×", PsCross,
-            out dodgeRing, out dodgeDisc, out _, out dodgeBtnGroup);
+            ActionGlyph.Dodge, OwSilver, "×", PsCross,
+            out dodgeRing, out dodgeDisc, out dodgeIcon, out dodgeBtnGroup);
 
-        // 右：○ 必殺技トリガー（固有の超新星メダリオン紋章＋未満タン時は暗転し、100%で発光解放！）
+        // ○ 必殺：中央ゲージと同じ紋章を使う。
         diamondUltRoot = BuildPsCircleButton("Action Ult Link", new Vector2(-106f, 166f), 78f,
-            ElementCrestGraphic.ShapeKind.MedallionSeal, OwGold, "○", PsCircle,
+            ActionGlyph.Ultimate, OwGold, "○", PsCircle,
             out diamondUltRing, out _, out diamondUltCrest, out diamondUltGroup);
         diamondUltChargeRing = Ring("Diamond Ult Fill", diamondUltRoot, 74f, OwAmber, .095f);
         diamondUltChargeRing.fill = 0f;
@@ -592,16 +584,16 @@ public class HUD : MonoBehaviour
         spotlightRoot.gameObject.SetActive(false);
     }
 
-    RectTransform BuildPsCircleButton(string name, Vector2 pos, float diameter, ElementCrestGraphic.ShapeKind iconKind,
+    RectTransform BuildPsCircleButton(string name, Vector2 pos, float diameter, ActionGlyph glyph,
         Color iconTint, string psGlyph, Color badgeColor, out BattleRingGraphic outerRing, out BattleRingGraphic disc,
-        out ElementCrestGraphic icon, out CanvasGroup group)
+        out Graphic icon, out CanvasGroup group)
     {
         var r = Rect(name, root, new Vector2(1f, 0f), pos, new Vector2(diameter, diameter));
         group = r.gameObject.AddComponent<CanvasGroup>();
         disc = Ring("Disc", r, diameter - 4f, new Color(.04f, .06f, .105f, .90f), 1f);
         outerRing = Ring("Outer Ring", r, diameter, Color.Lerp(badgeColor, OwWhite, .25f), .06f);
         Ring("Inner Rim", r, diameter - 12f, new Color(1f, 1f, 1f, .16f), .022f);
-        icon = Crest("Icon", r, new Vector2(0f, 2f), diameter * .46f, iconKind, iconTint);
+        icon = ActionIcon("Icon", r, new Vector2(0f, 2f), diameter * (actionIcons != null ? .60f : .46f), glyph, iconTint);
 
         float offset = diameter * .35f;
         var badge = Rect("PS Badge " + psGlyph, r, new Vector2(.5f, .5f), new Vector2(offset, -offset), new Vector2(29f, 29f));
@@ -622,7 +614,7 @@ public class HUD : MonoBehaviour
         txt.text = glyph;
     }
 
-    // ⑤ 右上：斜めコインバー＋Overwatch風キル＆属性反応フィード
+    // ⑤ 取得直後のコインと、重要な戦闘通知
     void BuildTopRightCoinAndFeed()
     {
         coinRoot = Rect("Coin Counter", root, new Vector2(1f, 1f), new Vector2(-116f, -42f), new Vector2(174f, 38f));
@@ -634,31 +626,26 @@ public class HUD : MonoBehaviour
         coinCountLabel.text = "0";
         coinGainLabel = Label("Coin Gain Pop", coinRoot, new Vector2(.5f, .5f), new Vector2(-114f, 0f), new Vector2(60f, 26f), 18, new Color(1f, .96f, .58f, 0f), TextAnchor.MiddleRight, false, true);
         coinGainLabel.text = "+1";
+        coinRoot.gameObject.SetActive(false);
 
-        feedRoot = Rect("KillFeed", root, new Vector2(1f, 1f), new Vector2(-28f, -86f), new Vector2(320f, 120f));
-        feedRoot.pivot = new Vector2(1f, 1f);
+        var feedback = Rect("KillFeed", root, new Vector2(1f, 1f), new Vector2(-136f, -92f), new Vector2(212f, 34f));
+        eventGroup = feedback.gameObject.AddComponent<CanvasGroup>();
+        eventGroup.alpha = 0f;
+        eventGroup.blocksRaycasts = false;
+        Slant("Event backing", feedback, Vector2.zero, feedback.sizeDelta, 8f, 8f, OwDark);
+        eventLabel = Label("Event", feedback, new Vector2(.5f, .5f), Vector2.zero, new Vector2(190f, 30f), 17, OwWhite, TextAnchor.MiddleCenter, false);
+        eventLabel.fontStyle = FontStyle.Bold;
     }
 
-    // ⑥ 左中段：高コントラスト＆スリムな操作ガイド（左安全余白 36px 統一）
     void BuildSlimComboGuide()
     {
-        var panel = Rect("Combo Guide", root, new Vector2(0f, .5f), new Vector2(36f, 52f), new Vector2(264f, 184f));
+        var panel = Rect("Combo Guide", root, new Vector2(0f, 0f), new Vector2(178f, 306f), new Vector2(268f, 38f));
+        Slant("Hint backing", panel, Vector2.zero, panel.sizeDelta, 10f, 10f, OwDark);
+        comboHint = Label("Next action", panel, new Vector2(.5f, .5f), Vector2.zero, new Vector2(248f, 32f), 17, OwGold, TextAnchor.MiddleCenter, false);
+        comboHint.fontStyle = FontStyle.Bold;
+        comboHint.font = UiLanguage.JapaneseFont; // パッドの □ / △ も表示可能なフォント
         comboGuideRoot = panel.gameObject;
-        panel.pivot = new Vector2(0f, .5f);
-        Slant("Guide Bg", panel, Vector2.zero, new Vector2(264f, 184f), 8f, -8f, new Color(.035f, .055f, .095f, .88f));
-        Box("Guide Spine", panel, new Vector2(0f, .5f), new Vector2(6f, 0f), new Vector2(3f, 166f), OwCyan);
-
-        comboGuideHeader = Label("Combo Header", panel, new Vector2(.5f, 1f), new Vector2(8f, -15f), new Vector2(236f, 20f), 13, OwCyan, TextAnchor.MiddleLeft, false, true);
-        comboGuideHeader.fontStyle = FontStyle.BoldAndItalic;
-
-        float[] rowY = { 44f, 15f, -14f, -43f, -72f };
-        for (int i = 0; i < 5; i++)
-        {
-            guideRowBgs[i] = Box("Row Highlight " + i, panel, new Vector2(.5f, .5f), new Vector2(4f, rowY[i]), new Vector2(244f, 25f), Color.clear);
-            guideKeys[i] = Label("Row Key " + i, panel, new Vector2(.5f, .5f), new Vector2(-58f, rowY[i]), new Vector2(114f, 24f), 13, OwWhite, TextAnchor.MiddleLeft, true);
-            guideKeys[i].fontStyle = FontStyle.Bold;
-            guideDescs[i] = Label("Row Desc " + i, panel, new Vector2(.5f, .5f), new Vector2(64f, rowY[i]), new Vector2(132f, 24f), 13, OwWhite, TextAnchor.MiddleLeft, true);
-        }
+        comboGuideRoot.SetActive(false);
     }
 
     void BuildResultPanel()
@@ -682,7 +669,14 @@ public class HUD : MonoBehaviour
         rankLetterLabel = Label("Rank Letter", rankStampRoot, new Vector2(.5f, .5f), new Vector2(0f, -6f), new Vector2(96f, 76f), 58, OwGold, TextAnchor.MiddleCenter, false, true);
         rankLetterLabel.fontStyle = FontStyle.BoldAndItalic;
 
-        clearStats = Label("Stage stats", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, -12f), new Vector2(548f, 272f), 20, OwWhite, TextAnchor.MiddleLeft, false);
+        resultScore = Label("Final score", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, 86f), new Vector2(548f, 64f), 44, OwWhite, TextAnchor.MiddleCenter, false, true);
+        resultScore.fontStyle = FontStyle.BoldAndItalic;
+        resultRecord = Label("Personal best", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, 32f), new Vector2(548f, 38f), 22, OwGold, TextAnchor.MiddleCenter, false);
+        resultRecord.fontStyle = FontStyle.Bold;
+        clearStats = Label("Stage stats", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, -45f), new Vector2(548f, 100f), 19, OwSilver, TextAnchor.MiddleCenter, false);
+        clearStats.lineSpacing = 1.2f;
+        resultTip = Label("Next run tip", clearPanel, new Vector2(.5f, .5f), new Vector2(0f, -127f), new Vector2(548f, 32f), 18, OwEmerald, TextAnchor.MiddleCenter, false);
+        resultTip.fontStyle = FontStyle.Bold;
         retryButton = ResultButton("Retry", new Vector2(-140f, -196f), "PLAY AGAIN  /  R", () => GameManager.Instance?.RestartBattle());
         ResultButton("Title", new Vector2(140f, -196f), "BACK TO TITLE", () => GameManager.Instance?.ReturnToTitle());
         clearPanel.gameObject.SetActive(false);
@@ -707,16 +701,18 @@ public class HUD : MonoBehaviour
 
         // 左下 HP ユニット更新（10分割斜め白セグメント＋被弾シェイク）
         UpdateHealthUnit(gm, dt, blend);
-        UpdateCoinCounter(gm, dt, blend);
+        UpdateCoinCounter(gm, dt);
         UpdateComboCounter(gm, dt);
         UpdateObjectiveBar(gm);
         UpdateUltAndSkillDeck(dt, blend);
-        UpdateComboGuide();
-        UpdateFeedCleanup();
+        UpdateComboGuide(gm);
+        eventGroup.alpha = Mathf.Clamp01((eventUntil - Time.unscaledTime) / .3f);
         UpdateReactionStrip();
         UpdateTacticalGuide(dt);
 
         string bannerTxt = gm.BannerRemaining > 0f ? gm.BannerText : "";
+        // 通常のウェーブ番号だけは上部に集約し、ボスやクリア演出は残す。
+        if (!gm.IsEndless && !BattleLoadout.IsTutorial && bannerTxt == currentWaveBanner) bannerTxt = "";
         if (bannerTxt != lastBannerShown)
         {
             lastBannerShown = bannerTxt;
@@ -735,14 +731,15 @@ public class HUD : MonoBehaviour
         if (lastPlayerHp >= 0f && player.Hp < lastPlayerHp - 0.5f && hpPanelRoot != null)
         {
             hpPanelRoot.DOKill(true);
-            hpPanelRoot.anchoredPosition = new Vector2(38f, 58f);
+            hpPanelRoot.anchoredPosition = new Vector2(42f, 52f);
             hpPanelRoot.DOShakeAnchorPos(.28f, new Vector2(14f, 5f), 26, 90f, false, true).SetUpdate(true);
         }
         lastPlayerHp = player.Hp;
 
         float hp = Mathf.Clamp01(player.Hp / Mathf.Max(1f, player.maxHp));
-        displayedHp = Mathf.Lerp(displayedHp, hp, blend);
-        trailingHp = Mathf.MoveTowards(trailingHp, hp, dt * .26f);
+        // 被弾は即時反映。失った分だけを別色で最大0.65秒残す。
+        displayedHp = hp < displayedHp ? hp : Mathf.Lerp(displayedHp, hp, blend);
+        trailingHp = Mathf.MoveTowards(trailingHp, hp, dt * 1.55f);
 
         bool lowHp = !player.IsDead && hp <= .35f;
         float dangerPulse = lowHp ? (.5f + .5f * Mathf.Sin(Time.unscaledTime * 8.5f)) : 0f;
@@ -751,14 +748,9 @@ public class HUD : MonoBehaviour
             : OwWhite;
         hpSegmentedBar.SetValues(displayedHp, trailingHp, segCol);
 
-        hpCurrentLabel.color = lowHp ? Color.Lerp(OwWhite, OwRed, dangerPulse) : OwWhite;
-        hpCurrentLabel.text = Mathf.CeilToInt(player.Hp).ToString();
-        hpMaxLabel.text = "/ " + Mathf.CeilToInt(player.maxHp);
-
-        // ポートレート枠を装備属性色＋オンファイア脈動で演出（炎アイコンは重複させず剣紋章を維持）
+        // 残り35%以下ではポートレートの縁もHPバーと同じ色で脈動させる。
         Color elemCol = ElementUtil.GetColor(player.CurrentElement);
-        portraitCrest.color = Color.Lerp(OwWhite, elemCol, .30f);
-        portraitOuterRing.color = player.InWindDomain ? OwEmerald : elemCol;
+        portraitOuterRing.color = lowHp ? segCol : player.InWindDomain ? OwEmerald : elemCol;
         float auraHeat = player.InWindDomain ? 1f : Mathf.Clamp01(gm.Combo / 25f);
         float auraPulse = .35f + .35f * Mathf.Sin(Time.unscaledTime * 6f);
         Color auraCol = player.InWindDomain ? OwEmerald : Color.Lerp(OwCyan, elemCol, .5f);
@@ -826,36 +818,15 @@ public class HUD : MonoBehaviour
         comboLabel.text = gm.Combo + " <size=18>HIT</size>";
     }
 
-    void UpdateFeedCleanup()
+    void UpdateCoinCounter(GameManager gm, float dt)
     {
-        float now = Time.unscaledTime;
-        bool removed = false;
-        for (int i = feedItems.Count - 1; i >= 0; i--)
-        {
-            var item = feedItems[i];
-            float age = now - item.createdAt;
-            if (age > 2.4f)
-            {
-                if (item.root != null) Destroy(item.root.gameObject);
-                feedItems.RemoveAt(i);
-                removed = true;
-            }
-            else if (age > 1.9f && item.group != null)
-            {
-                item.group.alpha = Mathf.Clamp01(1f - (age - 1.9f) / .5f);
-            }
-        }
-        if (removed) LayoutFeedRows();
-    }
-
-    void UpdateCoinCounter(GameManager gm, float dt, float blend)
-    {
-        if (coinRoot == null) return;
+        bool showCoins = !BattleLoadout.IsTutorial && Time.unscaledTime - gm.LastCoinAt < 1.7f;
+        if (coinRoot.gameObject.activeSelf != showCoins) coinRoot.gameObject.SetActive(showCoins);
+        if (!showCoins) return;
         if (gm.Coins != lastCoins)
         {
             if (lastCoins >= 0 && gm.Coins > lastCoins)
             {
-                coinPopScale = 1.22f;
                 coinGainAlpha = 1f;
                 coinGainLabel.text = "+" + (gm.Coins - lastCoins);
                 coinRoot.DOKill(true);
@@ -865,7 +836,6 @@ public class HUD : MonoBehaviour
             lastCoins = gm.Coins;
             coinCountLabel.text = gm.Coins.ToString("N0");
         }
-        coinPopScale = Mathf.Lerp(coinPopScale, 1f, blend);
         if (coinGainAlpha > 0f)
         {
             coinGainAlpha = Mathf.MoveTowards(coinGainAlpha, 0f, dt * 1.9f);
@@ -879,36 +849,40 @@ public class HUD : MonoBehaviour
         var boss = Enemy.Boss;
         bool hasBoss = boss != null && !boss.IsDead;
         bool isTut = BattleLoadout.IsTutorial;
-        if (stageObjectiveRoot != null && stageObjectiveRoot.activeSelf == isTut) stageObjectiveRoot.SetActive(!isTut);
+        bool showObjective = !isTut && gm.State == GameManager.GameState.Playing;
+        if (stageObjectiveRoot.activeSelf != showObjective) stageObjectiveRoot.SetActive(showObjective);
         if (trainingPillRoot != null && trainingPillRoot.activeSelf != isTut) trainingPillRoot.SetActive(isTut);
-        if (coinRoot != null && coinRoot.gameObject.activeSelf == isTut) coinRoot.gameObject.SetActive(!isTut);
-        if (comboGuideRoot != null && comboGuideRoot.activeSelf == isTut) comboGuideRoot.SetActive(!isTut);
-
-        if (isTut)
+        if (!showObjective)
         {
             bossPanel.gameObject.SetActive(false);
             return;
         }
 
-        string timeStr = System.TimeSpan.FromSeconds(gm.ElapsedTime).ToString(@"mm\:ss");
-        timerLabel.text = timeStr;
-
-        if (gm.IsEndless)
+        // タイマーや毎フレームの書式化を避け、表示に関わる値の変化だけ拾う。
+        int wave = spawner == null ? 1 : Mathf.Max(1, gm.IsEndless ? spawner.EndlessPhase : spawner.Wave);
+        int score = gm.IsEndless ? gm.LiveScore : 0;
+        // 最終ウェーブ終了からボス出現までは撃破数が変わらない。
+        var objective = (wave, gm.Kills, score, UiLanguage.English, hasBoss);
+        if (lastObjective != objective)
         {
-            int phase = spawner != null ? spawner.EndlessPhase : 1;
-            waveLabel.text = $"∞ PHASE {phase}";
-            killsLabel.text = $"{gm.Kills} KILLS";
-            float phaseProg = (gm.Kills % EnemySpawner.KillsPerEndlessPhase) / (float)EnemySpawner.KillsPerEndlessPhase;
-            objectiveFill.color = OwCyan;
-            SetBar(objectiveFill, phaseProg, 360f);
-        }
-        else
-        {
-            int wave = spawner != null ? Mathf.Max(1, spawner.Wave) : 1;
-            waveLabel.text = hasBoss ? "FINAL BOSS" : $"WAVE {wave} / {EnemySpawner.WaveCount}";
-            killsLabel.text = $"{gm.Kills} / {GameManager.KillGoal}";
-            objectiveFill.color = hasBoss ? OwRed : OwCyan;
-            SetBar(objectiveFill, gm.Kills / (float)GameManager.KillGoal, 360f);
+            lastObjective = objective;
+            objectiveLabel.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
+            if (gm.IsEndless)
+            {
+                int best = gm.PreviousBestScore;
+                bool ahead = best > 0 && score > best;
+                waveLabel.text = $"SCORE  {score:N0}";
+                string target = best == 0 ? UiLanguage.Pick("初記録に挑戦", "SET A BEST")
+                    : ahead ? UiLanguage.Pick("自己ベスト超え", "AHEAD OF BEST")
+                    : UiLanguage.Pick($"ベスト {best:N0}", $"BEST {best:N0}");
+                objectiveLabel.text = $"PHASE {wave}   /   {target}";
+                objectiveLabel.color = ahead ? OwGold : OwWhite;
+                SetBar(objectiveFill, (gm.Kills % EnemySpawner.KillsPerEndlessPhase) / (float)EnemySpawner.KillsPerEndlessPhase, 456f);
+            }
+            else
+            {
+                UpdateWaveObjective(wave, gm.Kills, hasBoss);
+            }
         }
 
         bossPanel.gameObject.SetActive(hasBoss);
@@ -917,6 +891,36 @@ public class HUD : MonoBehaviour
             bossLabel.text = boss.IsBroken ? "BREAK! — CHANCE!" : "STONE GUARDIAN";
             SetBar(bossFill, boss.Hp / Mathf.Max(1f, boss.maxHp), 466f);
         }
+    }
+
+    void UpdateWaveObjective(int wave, int kills, bool hasBoss)
+    {
+        objectiveFill.transform.parent.gameObject.SetActive(!hasBoss);
+        if (hasBoss)
+        {
+            waveLabel.text = "FINAL BOSS";
+            objectiveLabel.text = UiLanguage.Pick("ボスを倒せ", "DEFEAT THE BOSS");
+            objectiveLabel.color = OwGold;
+            return;
+        }
+
+        // 撃破数だけで次のウェーブを先取りせず、実際の出現まで突破を示す。
+        const int size = EnemySpawner.EnemiesPerWave;
+        int remaining = Mathf.Clamp(wave * size - kills, 0, size);
+        bool cleared = remaining == 0;
+        currentWaveBanner = $"WAVE {wave} / {EnemySpawner.WaveCount}";
+        waveLabel.text = cleared ? $"WAVE {wave} CLEAR" : currentWaveBanner;
+        if (!cleared)
+            objectiveLabel.text = UiLanguage.Pick($"敵を倒せ　残り{remaining}体",
+                remaining == 1 ? "1 ENEMY LEFT" : $"{remaining} ENEMIES LEFT");
+        else
+            objectiveLabel.text = wave < EnemySpawner.WaveCount
+                ? UiLanguage.Pick($"次は WAVE {wave + 1}", $"NEXT: WAVE {wave + 1}")
+                : UiLanguage.Pick("次はボス戦", "NEXT: FINAL BOSS");
+
+        objectiveLabel.color = cleared ? OwEmerald : OwWhite;
+        objectiveFill.color = cleared ? OwEmerald : OwCyan;
+        SetBar(objectiveFill, (size - remaining) / (float)size, 456f);
     }
 
     void UpdateUltAndSkillDeck(float dt, float blend)
@@ -948,8 +952,8 @@ public class HUD : MonoBehaviour
         if (!DOTween.IsTweening(ultBtnRoot))
             ultBtnRoot.localScale = Vector3.Lerp(ultBtnRoot.localScale, Vector3.one * (ready ? 1f + Mathf.Sin(Time.unscaledTime * 5.5f) * .035f : 1f), blend);
         ultReadyGlow.color = new Color(OwAmber.r, OwAmber.g, OwAmber.b, ready ? .48f + Mathf.Sin(Time.unscaledTime * 5.5f) * .18f : 0f);
-        ultChargeLabel.text = ready ? "ULT!" : Mathf.FloorToInt(gauge * 100f) + "%";
-        ultChargeLabel.color = ready ? OwGold : OwWhite;
+        ultKeyLabel.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
+        ultKeyLabel.text = ready ? UiLanguage.Pick("発動可", "READY") : UiLanguage.Pick("必殺", "ULT");
         ultKeyLabel.color = ready ? OwGold : OwWhite;
 
         // 右下 PSダイヤモンド配置（△属性強 / □通常 / ×回避 / ○必殺リンク）＋ L1・R1 2属性オーブ
@@ -968,18 +972,24 @@ public class HUD : MonoBehaviour
             heavyBtnRoot.DOPunchScale(Vector3.one * .22f, .20f, 6, .55f).SetUpdate(true);
         }
         heavyRing.color = counterReady ? OwGold : Color.Lerp(activeElemColor, PsTriangle, .35f);
-        heavyElementCrest.SetElement(player.CurrentElement, Color.Lerp(activeElemColor, OwWhite, .28f));
+        Color heavyTint = Color.Lerp(activeElemColor, OwWhite, .28f);
+        if (heavyElementCrest is ElementCrestGraphic fallback)
+            fallback.SetElement(player.CurrentElement, heavyTint);
+        else
+            heavyElementCrest.color = heavyTint;
 
         bool dodgeReady = player.DodgeReadyNow;
         dodgeBtnRoot.localScale = Vector3.Lerp(dodgeBtnRoot.localScale, Vector3.one * (player.IsDodgingNow ? 1.12f : 1f), blend);
         dodgeDisc.color = dodgeReady ? new Color(.04f, .06f, .105f, .90f) : new Color(.14f, .17f, .22f, .62f);
         dodgeRing.color = dodgeReady ? PsCross : new Color(.4f, .45f, .52f, .4f);
+        dodgeIcon.color = dodgeReady ? OwSilver : new Color(.60f, .66f, .74f, .55f);
 
         // PSダイヤモンド右端の ○ 必殺トリガー：100%未満は半透過ロック状態で直感的に判別可能、100%で黄金発光解放
         diamondUltChargeRing.fill = displayedCharge;
         diamondUltChargeRing.color = ready ? OwAmber : new Color(PsCircle.r, PsCircle.g, PsCircle.b, .72f);
         diamondUltRing.color = ready ? OwGold : new Color(PsCircle.r, PsCircle.g, PsCircle.b, .42f);
-        diamondUltCrest.color = ready ? OwGold : new Color(.72f, .76f, .82f, .52f);
+        // ロック中の減光は親のCanvasGroupで一度だけ行い、形は残す。
+        diamondUltCrest.color = ready ? OwGold : OwSilver;
 
         // 左隣 L1 / R1 円形2属性オーブ（装備中 1.14x 強調 / 待機中 0.88x 暗転で瞬時に判別）
         if (player.LastSwitchAt > lastSwitchFlashAt + .01f)
@@ -994,20 +1004,20 @@ public class HUD : MonoBehaviour
         }
         bool shiftReady = player.IsShiftSlashReady;
         float shiftPulse = shiftReady ? (.55f + .45f * Mathf.Sin(Time.unscaledTime * 16f)) : 0f;
-        Element[] slots = { player.FirstElement, player.SecondElement };
         for (int i = 0; i < 2; i++)
         {
             bool active = i == player.ActiveSlot;
             bool shiftCue = shiftReady && !active;
-            Color c = ElementUtil.GetColor(slots[i]);
-            orbCrests[i].SetElement(slots[i], (active || shiftCue) ? Color.Lerp(c, OwWhite, shiftCue ? shiftPulse * .5f : .28f) : new Color(c.r, c.g, c.b, .65f));
+            Element element = i == 0 ? player.FirstElement : player.SecondElement;
+            Color c = ElementUtil.GetColor(element);
+            orbCrests[i].SetElement(element, (active || shiftCue) ? Color.Lerp(c, OwWhite, shiftCue ? shiftPulse * .5f : .28f) : new Color(c.r, c.g, c.b, .65f));
             orbRings[i].color = shiftCue ? Color.Lerp(OwGold, OwWhite, shiftPulse * .5f) : (active ? Color.Lerp(c, OwWhite, .55f) : new Color(c.r, c.g, c.b, .35f));
             orbDiscs[i].color = active ? Color.Lerp(new Color(.04f, .06f, .10f, .94f), c, .34f) : (shiftCue ? Color.Lerp(new Color(.04f, .06f, .10f, .92f), OwAmber, .28f * shiftPulse) : new Color(.035f, .05f, .085f, .72f));
             float targetScale = active ? 1.14f : (shiftCue ? 1.04f + shiftPulse * .08f : .88f);
             if (!DOTween.IsTweening(orbRoots[i]))
                 orbRoots[i].localScale = Vector3.Lerp(orbRoots[i].localScale, Vector3.one * targetScale, blend);
             orbNameLabels[i].font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-            orbNameLabels[i].text = shiftCue ? UiLanguage.Pick("切替斬!", "SHIFT!") : UiLanguage.Translate(ElementUtil.GetLabel(slots[i]));
+            orbNameLabels[i].text = UiLanguage.Translate(ElementUtil.GetLabel(element));
             orbNameLabels[i].color = shiftCue ? OwGold : (active ? OwWhite : new Color(.68f, .74f, .82f, .82f));
         }
 
@@ -1073,51 +1083,20 @@ public class HUD : MonoBehaviour
         if (cg != null) cg.alpha = Mathf.Lerp(cg.alpha, target, blend);
     }
 
-    void UpdateComboGuide()
+    void UpdateComboGuide(GameManager gm)
     {
-        Font bodyFont = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-        comboGuideHeader.font = UiLanguage.DisplayFont;
-        comboGuideHeader.text = UiLanguage.Pick("COMBO & REACTION", "COMBO & REACTION");
-
-        Element cur = player.CurrentElement;
-        Element other = player.ActiveSlot == 0 ? player.SecondElement : player.FirstElement;
-        bool sameBuild = player.FirstElement == player.SecondElement;
-        string reactionTitle = ElementReactions.Name(cur, other);
-
-        bool anyPrimed = false;
-        for (int i = 0; i < Enemy.All.Count; i++)
-            if (Enemy.All[i] != null && Enemy.All[i].PrimedElement.HasValue) { anyPrimed = true; break; }
-
-        bool counterReady = player.IsCounterReady;
-        string[] keys = { "□ → □ → □", "□ → □ → △", "□×3 → L1/R1", sameBuild ? "△ → △" : "△ → L1/R1", counterReady ? "□ / △" : "×回避 → □/△" };
-        string[] descs =
+        string hint = null;
+        if (!BattleLoadout.IsTutorial && !player.IsDead && gm.State == GameManager.GameState.Playing)
         {
-            UiLanguage.Pick("3段連撃（打上げ）", "3-Hit Launch"),
-            UiLanguage.Pick("属性フィニッシュ", "Element Finisher"),
-            UiLanguage.Pick("特殊切替斬り！", "Shift Slash!"),
-            sameBuild ? $"{reactionTitle} (+35%)" : UiLanguage.Pick($"反応：{reactionTitle}", $"React: {reactionTitle}"),
-            counterReady ? UiLanguage.Pick("★ カウンター反撃！", "★ COUNTER!") : UiLanguage.Pick("回避反撃 / ○必殺", "Counter / ○ ULT")
-        };
-
-        int step = player.LightComboStep;
-        bool shiftReady = player.IsShiftSlashReady;
-        Color elemCol = ElementUtil.GetColor(cur);
-        for (int i = 0; i < 5; i++)
-        {
-            guideKeys[i].font = bodyFont;
-            guideDescs[i].font = bodyFont;
-            guideKeys[i].text = keys[i];
-            guideDescs[i].text = descs[i];
-            bool highlight = (i == 0 && (step == 1 || step == 2))
-                || (i == 1 && step == 2)
-                || (i == 2 && shiftReady)
-                || (i == 3 && anyPrimed)
-                || (i == 4 && (counterReady || player.Gauge >= player.maxGauge));
-            guideRowBgs[i].color = highlight ? new Color(elemCol.r, elemCol.g, elemCol.b, .34f) : Color.clear;
-            Color psKeyCol = i == 0 ? PsSquare : i == 1 ? PsTriangle : i == 2 ? OwGold : i == 3 ? OwCyan : PsCross;
-            guideKeys[i].color = highlight ? OwWhite : Color.Lerp(psKeyCol, OwWhite, .42f);
-            guideDescs[i].color = highlight ? OwGold : OwWhite;
+            if (player.IsCounterReady)
+                hint = UiLanguage.Pick("反撃  ·  F / G  または  □ / △", "COUNTER   F / G   or   □ / △");
+            else if (player.IsShiftSlashReady)
+                hint = UiLanguage.Pick("切替斬り  ·  Q / E  または  L1 / R1", "SHIFT SLASH   Q / E   or   L1 / R1");
+            else if (player.LightComboStep == 2)
+                hint = UiLanguage.Pick("属性フィニッシュ  ·  G / △", "FINISHER   G / △");
         }
+        if (comboGuideRoot.activeSelf != (hint != null)) comboGuideRoot.SetActive(hint != null);
+        if (hint != null) comboHint.text = hint;
     }
 
     void UpdateReactionStrip()
@@ -1139,29 +1118,39 @@ public class HUD : MonoBehaviour
     void UpdateTacticalGuide(float dt)
     {
         if (guideGroup == null) return;
-        bool hasBoss = Enemy.Boss != null && !Enemy.Boss.IsDead;
+        if (Enemy.Boss != null && !Enemy.Boss.IsDead)
+        {
+            // 同じ位置にボスHPが出るので、フェードを待たず案内を終了する。
+            guideGroup.alpha = 0f;
+            guideUntil = float.NegativeInfinity;
+            return;
+        }
         float remaining = guideUntil - Time.unscaledTime;
-        float target = (!hasBoss && remaining > 0f && !string.IsNullOrEmpty(guideJa)) ? 1f : 0f;
+        float target = (remaining > 0f && !string.IsNullOrEmpty(guideJa)) ? 1f : 0f;
         guideGroup.alpha = Mathf.MoveTowards(guideGroup.alpha, target, dt * 4.5f);
         if (guideGroup.alpha <= .01f) return;
-        guideLabel.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-        guideLabel.text = UiLanguage.Pick(guideJa, guideEn);
+        string text = UiLanguage.Pick(guideJa, guideEn);
+        Font body = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
+        if (guideLabel.text == text && guideLabel.font == body) return;
+        guideLabel.font = body;
+        guideLabel.text = text;
+        // 雷嵐の城塞など、説明が折り返すときだけ背景を広げる。
+        float height = Mathf.Max(32f, Mathf.Ceil(guideLabel.preferredHeight) + 8f);
+        guideBackground.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        guideStripe.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
     }
 
     void UpdateResultPanel(GameManager gm)
     {
-        for (int i = 0; i < root.childCount; i++)
-        {
-            var child = root.GetChild(i);
-            if (child != clearPanel) child.gameObject.SetActive(false);
-        }
         if (!clearPanel.gameObject.activeSelf)
         {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var child = root.GetChild(i);
+                if (child != clearPanel) child.gameObject.SetActive(false);
+            }
             bool cleared = gm.State == GameManager.GameState.Cleared;
             clearPanel.anchorMin = clearPanel.anchorMax = new Vector2(cleared ? .74f : .5f, .5f);
-            resultHeading.text = gm.IsEndless
-                ? UiLanguage.Pick("エンドレス記録", "ENDLESS RESULT")
-                : (cleared ? "STAGE CLEAR" : "GAME OVER");
             clearPanel.gameObject.SetActive(true);
             clearGroup.blocksRaycasts = true;
             UiSfx.Play(UiSfx.Kind.Open);
@@ -1186,22 +1175,36 @@ public class HUD : MonoBehaviour
             }
         }
         clearGroup.alpha = Mathf.MoveTowards(clearGroup.alpha, 1f, Time.unscaledDeltaTime * 5f);
-        clearStats.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-        string timeText = System.TimeSpan.FromSeconds(gm.ClearTime).ToString(@"mm\:ss");
-        string killsLine = gm.IsEndless
-            ? UiLanguage.Pick($"撃破数　　　　　 {gm.Kills}（PHASE {(spawner != null ? spawner.EndlessPhase : 1)}）",
-                              $"ENEMIES DEFEATED   {gm.Kills} (PHASE {(spawner != null ? spawner.EndlessPhase : 1)})")
-            : UiLanguage.Pick($"撃破数　　　　　 {gm.Kills} / {GameManager.KillGoal}",
-                              $"ENEMIES DEFEATED   {gm.Kills} / {GameManager.KillGoal}");
+        if (resultEnglish == UiLanguage.English) return;
+        resultEnglish = UiLanguage.English;
+
+        resultHeading.text = gm.IsEndless
+            ? UiLanguage.Pick("エンドレス記録", "ENDLESS RESULT")
+            : (gm.State == GameManager.GameState.Cleared ? "STAGE CLEAR" : "GAME OVER");
+        resultScore.text = $"{gm.FinalScore:N0} pts";
+        resultTip.font = resultRecord.font = clearStats.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
+        resultTip.text = gm.NextRunTip();
+        resultRecord.color = gm.IsNewBestScore ? OwGold : OwCyan;
+        int best = gm.PreviousBestScore;
+        if (BattleLoadout.IsTutorial)
+            resultRecord.text = "";
+        else if (best == 0)
+            resultRecord.text = gm.IsNewBestScore ? UiLanguage.Pick("初記録！", "FIRST RECORD!") : UiLanguage.Pick("次はスコア獲得を目指そう", "SCORE YOUR FIRST POINTS");
+        else if (gm.IsNewBestScore)
+            resultRecord.text = UiLanguage.Pick($"自己ベスト更新！  +{gm.FinalScore - best:N0} 点", $"NEW BEST!   +{gm.FinalScore - best:N0} pts");
+        else
+            resultRecord.text = UiLanguage.Pick($"自己ベスト {best:N0}   /   更新まであと {best - gm.FinalScore + 1:N0} 点",
+                $"BEST {best:N0}   /   {best - gm.FinalScore + 1:N0} pts TO BEAT IT");
+
+        string timeText = System.TimeSpan.FromSeconds(gm.ClearTime).ToString(gm.ClearTime >= 3600f ? @"h\:mm\:ss" : @"mm\:ss");
+        string progress = gm.IsEndless
+            ? $"PHASE {(spawner != null ? spawner.EndlessPhase : 1)}"
+            : gm.State == GameManager.GameState.Cleared ? UiLanguage.Pick("ボス撃破", "BOSS DEFEATED")
+            : gm.Kills >= GameManager.KillGoal ? UiLanguage.Pick("ボス到達", "BOSS REACHED")
+            : $"WAVE {(spawner != null ? spawner.Wave : 1)} / {EnemySpawner.WaveCount}";
         int totalCoins = gm.Coins + gm.RankBonusCoins;
-        clearStats.text =
-            UiLanguage.Pick($"総合スコア　　　 {gm.FinalScore:N0} pts（ランク {gm.FinalRank}）",
-                            $"TOTAL SCORE        {gm.FinalScore:N0} pts (RANK {gm.FinalRank})") + "\n\n" +
-            UiLanguage.Pick($"クリア時間　　　 {timeText}", $"TIME               {timeText}") + "\n" +
-            killsLine + "\n" +
-            UiLanguage.Pick($"最大コンボ　　　 {gm.MaxCombo}　　ジャスト回避：{gm.PerfectDodges}回",
-                            $"MAX COMBO          {gm.MaxCombo}     PERFECT DODGE: {gm.PerfectDodges}") + "\n\n" +
-            UiLanguage.Pick($"獲得コイン　　　 {gm.Coins} ＋ ランク報酬 {gm.RankBonusCoins} ＝ 計 +{totalCoins}（魔剣強化へ貯蓄）",
-                            $"COINS EARNED       {gm.Coins} + Rank Bonus {gm.RankBonusCoins} = +{totalCoins} (Banked)");
+        clearStats.text = UiLanguage.Pick(
+            $"{progress}　　撃破 {gm.Kills}体　　{timeText}\n最大コンボ {gm.MaxCombo}　　ジャスト回避 {gm.PerfectDodges}回\n獲得コイン +{totalCoins}",
+            $"{progress}      {gm.Kills} KILLS      {timeText}\nMAX COMBO  {gm.MaxCombo}      PERFECT DODGES  {gm.PerfectDodges}\n+{totalCoins} COINS");
     }
 }

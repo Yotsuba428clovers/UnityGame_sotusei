@@ -21,8 +21,8 @@ public sealed class EnemyStatusVisual : MonoBehaviour
     readonly List<Renderer> models=new List<Renderer>();
     Enemy enemy;
     GameObject status;
-    GameObject wardShieldFx;
-    TripoIcePrison icePrison;
+    float nextStatusSpark;
+    float statusPhase;
     Text sigil;
     Text wardTag;
     Image timer;
@@ -137,8 +137,14 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         Element? primed = enemy.PrimedElement;
         bool resolved = Time.time - enemy.LastReactionAt < .24f;
         bool hasWard = !enemy.IsDead && enemy.WardRemaining > 0;
-        UpdateWardShieldVisual(hasWard);
-        UpdateIcePrisonVisual(!enemy.IsDead && enemy.IsFrozen);
+        // Keep ward pips/label and the model's ice tint visible instead of enclosing it in a shell.
+        bool frozen = !enemy.IsDead && enemy.IsFrozen;
+        if ((hasWard || frozen) && Time.time >= nextStatusSpark)
+        {
+            nextStatusSpark = Time.time + .14f;
+            statusPhase += 2.39996f;
+            EnemySparks.Status(transform.position, Mathf.Clamp(enemy.Radius + .25f, .62f, 2.4f), frozen, statusPhase);
+        }
 
         bool show = !enemy.IsDead && (primed.HasValue || hasWard || resolved);
         if (status.activeSelf != show) status.SetActive(show);
@@ -232,55 +238,8 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         hasPreviousColor=false;
         if(status!=null)status.SetActive(false);
     }
-    void UpdateWardShieldVisual(bool active)
-    {
-        if (active)
-        {
-            if (wardShieldFx == null)
-            {
-                var cat = BattleVfxAudioCatalog.Load();
-                if (cat != null && cat.wardShieldLoop != null)
-                {
-                    wardShieldFx = Instantiate(cat.wardShieldLoop, transform, false);
-                    wardShieldFx.transform.localPosition = Vector3.up * 1.0f;
-                    wardShieldFx.transform.localScale = Vector3.one * .78f;
-                    EnemyCutInVisibility.Track(wardShieldFx);
-                }
-            }
-            if (wardShieldFx != null && !wardShieldFx.activeSelf) wardShieldFx.SetActive(true);
-        }
-        else if (wardShieldFx != null)
-        {
-            Destroy(wardShieldFx);
-            wardShieldFx = null;
-        }
-    }
-
-    void UpdateIcePrisonVisual(bool frozen)
-    {
-        if (frozen)
-        {
-            if (icePrison == null)
-            {
-                float prisonScale = enemy != null && enemy.isBoss ? 1.42f : .84f;
-                icePrison = CustomCombatVfx.AttachIcePrison(transform, prisonScale);
-            }
-        }
-        else if (icePrison != null)
-        {
-            icePrison.ShatterAndDestroy();
-            icePrison = null;
-        }
-    }
-
     void OnDestroy()
     {
-        if (icePrison != null)
-        {
-            icePrison.ShatterAndDestroy();
-            icePrison = null;
-        }
-        if (wardShieldFx != null) Destroy(wardShieldFx);
         foreach(var slot in slots)if(slot.material!=null)Destroy(slot.material);
     }
 }

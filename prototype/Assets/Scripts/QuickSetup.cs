@@ -22,21 +22,8 @@ public class QuickSetup : MonoBehaviour
     public Material groundMaterial;
     [Min(.5f)] public float groundTileWorldSize = 8f;
 
-    [Header("エフェクト(Epic Toon FXのPrefabを割り当て)")]
-    public ElementFx[] elementFx = new ElementFx[]
-    {
-        new ElementFx { name = "Fire (炎)" },
-        new ElementFx { name = "Ice (氷)" },
-        new ElementFx { name = "Lightning (雷)" },
-        new ElementFx { name = "Wind (風)" }
-    };
-    public GameObject enemyDeathFx;
-    public float fxScale = 1f;
     [Header("UI")]
     public Font hudFont;   // HUDとダメージ数字のフォント
-    public Vector3 fxRotation = new Vector3(0f, 0f, 90f);
-    public Vector3 specialRotation = new Vector3(0f, 0f, 90f);
-    public Vector3 switchRotation = new Vector3(0f, 0f, 90f);
 
     void Awake()
     {
@@ -74,16 +61,12 @@ public class QuickSetup : MonoBehaviour
         cc.center = Vector3.up;
         var controller = player.AddComponent<PlayerController>();
         var combat = player.AddComponent<PlayerCombat>();
-        combat.elementFx = elementFx;
-        combat.enemyDeathFx = enemyDeathFx;
-        combat.fxScale = fxScale;
-        combat.fxRotation = fxRotation;
-        combat.specialRotation = specialRotation;
-        combat.switchRotation = switchRotation;
 
+        bool hasNativeSword = false;
         if (playerModelPrefab != null)
         {
-            Instantiate(playerModelPrefab, player.transform);
+            var model = Instantiate(playerModelPrefab, player.transform);
+            hasNativeSword = model.GetComponentInChildren<AstellSwordGrip>() != null;
         }
         else
         {
@@ -94,7 +77,8 @@ public class QuickSetup : MonoBehaviour
             body.GetComponent<Renderer>().material.color = new Color(0.85f, 0.9f, 1f);
         }
 
-        if (createPlaceholderSword)
+        // Astell owns the blade mesh, grip and elemental arc. No placeholder geometry or trails.
+        if (createPlaceholderSword && !hasNativeSword)
         {
             var sword = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sword.name = "MagicSword";
@@ -137,6 +121,7 @@ public class QuickSetup : MonoBehaviour
         var hud = sys.AddComponent<HUD>();
         sys.AddComponent<SettingsMenu>();
         hud.font = hudFont;
+        hud.portraitResource = hasNativeSword ? "UI/AstellPortrait" : null;
         DamagePopup.CustomFont = hudFont;
     }
 }

@@ -79,6 +79,22 @@ public sealed class BladeContactSparks : MonoBehaviour
         return particles;
     }
 
+    // Billboards turn clockwise in screen space. Keep the glint aligned with the
+    // projected strike, even off-centre; use a diagonal for head-on contacts.
+    static float GlintAngle(Vector3 point, Vector3 direction, float phase)
+    {
+        var view = Camera.main;
+        if (view)
+        {
+            Vector3 a = view.WorldToScreenPoint(point);
+            Vector3 b = view.WorldToScreenPoint(point + direction);
+            Vector2 axis = b - a;
+            if (a.z > 0f && b.z > 0f && axis.sqrMagnitude > 1f)
+                return Mathf.Atan2(-axis.y, axis.x) * Mathf.Rad2Deg;
+        }
+        return Mathf.Lerp(-34f, 34f, phase);
+    }
+
     void Burst(Vector3 point, Vector3 direction, Element? element, bool accent, float scale)
     {
         direction.y = 0f;
@@ -92,25 +108,61 @@ public sealed class BladeContactSparks : MonoBehaviour
         {
             float fan = Mathf.Repeat(phase + i * .618034f, 1f);
             float rise = Mathf.Repeat(phase + i * .414214f, 1f);
-            Vector3 heading = (direction * .72f + side * (fan * 2f - 1f) + Vector3.up * (rise * 1.22f - .12f)).normalized;
+            float spread = fan * 2f - 1f;
+            float speed = (accent ? 8.5f : 6.2f) + fan * 6.2f;
+            float size = .12f + rise * .10f;
+            float life = .14f + rise * .15f;
+            // Shape the same six/thirteen chips instead of stacking more prefabs.
+            Vector3 heading;
+            switch (element)
+            {
+                case Element.Fire: // Rising embers.
+                    heading = direction * .52f + side * spread * .76f + Vector3.up * (.57f + rise);
+                    speed *= .85f;
+                    break;
+                case Element.Ice: // Two fans of broad, splitting shards.
+                    float split = (i % 2 == 0 ? 1f : -1f) * (.65f + fan * .65f);
+                    heading = direction * .56f + side * split + Vector3.up * (rise * 1.34f - .22f);
+                    size *= 1.18f;
+                    break;
+                case Element.Lightning: // A quick central spike and two narrow forks.
+                    int fork = i % 3 - 1;
+                    heading = direction * .74f + side * (fork + spread * .17f)
+                        + Vector3.up * ((fork == 0 ? 1f : .1f) + rise * .32f);
+                    speed *= 1.4f;
+                    life *= .55f;
+                    size *= .78f;
+                    break;
+                case Element.Wind: // A low, sweeping arc.
+                    heading = direction * .68f + side * spread * 1.65f + Vector3.up * (.05f + fan * .32f);
+                    size *= .76f;
+                    break;
+                default:
+                    heading = direction * .72f + side * spread + Vector3.up * (rise * 1.22f - .12f);
+                    break;
+            }
+
+            // White-hot fragments die out first, leaving the element colour visible.
+            bool hot = i % 3 == 0;
             var chip = new ParticleSystem.EmitParams {
-                position = point, velocity = heading * ((accent ? 8.5f : 6.2f) + fan * 6.2f) * scale,
-                startSize = (.12f + rise * .10f) * scale, startLifetime = .14f + rise * .15f,
-                startColor = i % 2 == 0 ? tint : Color.Lerp(tint, hotCore, .35f + rise * .55f)
+                position = point, velocity = heading.normalized * (speed * scale),
+                startSize = size * scale, startLifetime = hot ? life * .60f : life,
+                startColor = hot ? hotCore : tint
             };
             sparks.Emit(chip, 1);
         }
 
         float length = (accent ? 1.6f : .96f) * scale;
         var blade = new ParticleSystem.EmitParams {
-            position = point, velocity = Vector3.zero, startLifetime = accent ? .10f : .075f,
+            position = point, velocity = Vector3.zero, startLifetime = accent ? .085f : .06f,
             startSize3D = new Vector3(length, .21f * scale, 1f),
-            rotation = Mathf.Lerp(-34f, 34f, phase), startColor = Color.white
+            rotation = GlintAngle(point, direction, phase), startColor = Color.white
         };
         flash.Emit(blade, 1);
         blade.rotation += 83f;
         blade.startSize3D *= .65f;
-        blade.startColor = Color.Lerp(tint, Color.white, .64f);
+        blade.startLifetime = accent ? .14f : .10f;
+        blade.startColor = tint;
         flash.Emit(blade, 1);
     }
 

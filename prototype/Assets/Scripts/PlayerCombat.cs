@@ -7,7 +7,6 @@ public class PlayerCombat : MonoBehaviour
 {
     enum Move { None, Light1, Light2, Light3, Strong, Branch, ShiftSlash, CounterSlash, Special }
     enum Command { None, Light, Strong, Special }
-    enum FxKind { Heavy, Special, Switch, Hit }
 
     readonly struct Timing
     {
@@ -44,13 +43,6 @@ public class PlayerCombat : MonoBehaviour
     const float WindSpecialRadius = 7f;
     const float LightningSpecialRange = 7f;
     public Renderer[] swordRenderers;
-    public ElementFx[] elementFx;
-    public GameObject enemyDeathFx;
-    public float fxScale = 1f;
-    public Vector3 fxOffset = new Vector3(0f, 1f, 1.2f);
-    public Vector3 fxRotation = new Vector3(0f, 0f, 90f);
-    public Vector3 specialRotation = new Vector3(0f, 0f, 90f);
-    public Vector3 switchRotation = new Vector3(0f, 0f, 90f);
 
     public Element CurrentElement { get; private set; } = Element.Fire;
     public int ActiveSlot { get; private set; }
@@ -67,7 +59,9 @@ public class PlayerCombat : MonoBehaviour
     public bool HasWindDomain => WindDomainField.HasActive;
     public float WindDomainRemaining => WindDomainField.Remaining;
     public float AttackSpeed => (WindBuffRemaining > 0f ? 1.25f : 1f) * (InWindDomain ? 1.35f : 1f) * PermanentUpgrades.SpeedMultiplier;
+    public bool IsAttackActive => move != Move.None && !IsDead;
     public bool IsAttackPaused => Time.unscaledTime < impactPauseUntil;
+    public bool HasBufferedDodge => Time.unscaledTime < dodgeQueueUntil;
     public bool IsUltimateWindup => move == Move.Special && frame < timing.HitStart && !IsDead;
     public float UltimateWindupProgress => timing.HitStart > 0f ? Mathf.Clamp01(frame / timing.HitStart) : 1f;
     public Element UltimateElement => attackElement;
@@ -113,9 +107,11 @@ public class PlayerCombat : MonoBehaviour
     Element attackElement;
     Command queued;
     int queuedShiftSlot = -1;
+    float dodgeQueueUntil;
     float queueUntil, shiftQueueUntil, frame, speed, invincibleUntil, windBuffUntil, impactPauseUntil, shiftWindowUntil;
     float counterWindowUntil, lastJustDodgeStarted = -100f;
     int hits;
+    bool counterConfirmed;
     Vector3 attackOrigin, attackForward;
     readonly List<Enemy> candidates = new List<Enemy>(20);
     readonly HashSet<Enemy> hitSet = new HashSet<Enemy>();
@@ -201,16 +197,36 @@ public class PlayerCombat : MonoBehaviour
         anim.SetLayerWeight(comboLayer, enter * exit);
     }
 
+    bool CombatBlocked => IsDead || SettingsMenu.BlocksGameplay || Time.timeScale <= 0f ||
+        (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing);
+
+    void ClearBufferedInputs()
+    {
+        queued = Command.None;
+        queuedShiftSlot = -1;
+        dodgeQueueUntil = 0f;
+    }
+
     void UpdateAttack()
     {
-        if (SettingsMenu.BlocksGameplay || IsDead || controller.IsStaggered ||
-            (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing))
+        if (CombatBlocked || controller.IsStaggered)
         {
-            queued = Command.None;
+            ClearBufferedInputs();
             return;
         }
 
         bool canReadInput = Application.isFocused;
+        if (!canReadInput) ClearBufferedInputs();
+        if (!controller.DodgeReady) dodgeQueueUntil = 0f;
+
+        // The attack clock freezes on contact, but Time.time keeps advancing.
+        // Count only active attack ticks against already buffered commands.
+        if (IsAttackPaused)
+        {
+            if (queued != Command.None) queueUntil += Time.deltaTime;
+            if (queuedShiftSlot >= 0) shiftQueueUntil += Time.deltaTime;
+        }
+
         int elementStep = canReadInput ? input.ElementStep : 0;
         if (elementStep != 0)
         {
@@ -232,7 +248,7 @@ public class PlayerCombat : MonoBehaviour
                 CurrentElement = ActiveSlot == 0 ? FirstElement : SecondElement;
                 LastSwitchAt = Time.unscaledTime;
                 if (move == Move.None) ApplySwordColor();
-                PlayEffect(FxKind.Switch, CurrentElement, transform.position, transform.forward);
+                CustomCombatVfx.PlayElementChange(transform.position, transform.forward, CurrentElement);
             }
         }
         if (queuedShiftSlot >= 0)
@@ -258,7 +274,8 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
-        if (controller.IsDodging || (input.Dodge && controller.DodgeReady && CanDodge))
+        bool dodgePressed = canReadInput && input.Dodge && controller.DodgeReady;
+        if (controller.IsDodging || ((dodgePressed || HasBufferedDodge) && CanDodge))
             return;
 
         if (move == Move.None)
@@ -284,7 +301,21 @@ public class PlayerCombat : MonoBehaviour
         {
             if (previousFrame < timing.HitStart)
                 BeginImpact();
+            int previousHits = hits;
             ResolveImpact();
+            // Boss defeat can start the result sequence inside ResolveImpact.
+            if (CombatBlocked) return;
+            PlayStrikeFeedback(previousHits);
+        }
+
+        // Capture Space / gamepad South even on the frame the stop starts.
+        // Do not cancel early: wait for this move's existing DodgeStart.
+        if (dodgePressed && IsAttackPaused)
+        {
+            queued = Command.None;
+            queuedShiftSlot = -1;
+            // The longest contact-to-cancel gap is 9 attack frames at 30 Hz.
+            dodgeQueueUntil = impactPauseUntil + .34f;
         }
 
         if (queued != Command.None && frame >= timing.ChainStart && previousFrame < timing.ChainEnd)
@@ -346,7 +377,7 @@ public class PlayerCombat : MonoBehaviour
         LastShiftSlashAt = Time.unscaledTime;
         shiftWindowUntil = 0f;
         ApplySwordColor();
-        PlayEffect(FxKind.Switch, CurrentElement, transform.position, transform.forward);
+        CustomCombatVfx.PlayElementChange(transform.position, transform.forward, CurrentElement);
         Begin(Move.ShiftSlash);
     }
 
@@ -370,6 +401,7 @@ public class PlayerCombat : MonoBehaviour
         attackForward = transform.forward;
         frame = 0f;
         hits = 0;
+        counterConfirmed = false;
         hitSet.Clear();
 
         if (next == Move.Light2) controller.StepForward(.95f);
@@ -410,7 +442,7 @@ public class PlayerCombat : MonoBehaviour
 
     public bool TryCancelForDodge()
     {
-        if (!CanDodge || IsDead) return false;
+        if (!CanDodge || CombatBlocked) return false;
         FinishAttack();
         return true;
     }
@@ -419,7 +451,7 @@ public class PlayerCombat : MonoBehaviour
     {
         if (move != Move.None) controller.SlowFor(0f, 1f);
         move = Move.None;
-        impactPauseUntil = 0f;
+        impactPauseUntil = dodgeQueueUntil = 0f;
         if (anim != null && !IsDead) anim.speed = 1f;
         queued = Command.None;
         ApplySwordColor();
@@ -451,7 +483,6 @@ public class PlayerCombat : MonoBehaviour
                 // 風ULT：エメラルドの風領域を展開し、エリア内の自己強化を発動
                 WindDomainField.Deploy(attackOrigin, this, 10f, 8.5f);
                 windBuffUntil = Time.time + 5f;
-                PlayEffect(FxKind.Special, attackElement, attackOrigin, attackForward);
                 squash?.Stretch(.22f, 3f);
                 CameraFollow.ShakeDirectional(attackForward, .38f, .26f);
                 Rumble.Play(.55f, .68f, .24f);
@@ -460,7 +491,6 @@ public class PlayerCombat : MonoBehaviour
 
             // 炎ULT：従来の紅蓮カットインそのまま＋炸裂はAAA複合フレアバースト
             center = attackOrigin;
-            PlayEffect(FxKind.Special, attackElement, center, attackForward);
             CombatPresentation.FireUltImpact(center, attackForward);
             squash?.Stretch(.22f, 3f);
             CameraFollow.ShakeDirectional(attackForward, .40f, .28f);
@@ -472,7 +502,7 @@ public class PlayerCombat : MonoBehaviour
         if (move == Move.CounterSlash)
         {
             squash?.Stretch(.22f, 3.5f);
-            CombatPresentation.CounterSlashImpact(center, attackForward, attackElement);
+            CombatPresentation.CounterSlashSwing(center, attackForward, attackElement);
             return;
         }
         if (move == Move.ShiftSlash)
@@ -704,13 +734,20 @@ public class PlayerCombat : MonoBehaviour
         bool special = move == Move.Special;
         bool finisher = move == Move.Light3;
         bool heavy = !IsLight || finisher;
-        if (hits <= 8)
+        // A ward can accept a hit without taking damage. Wait for the first
+        // unguarded contact, even if it arrives on a later frame of the sweep.
+        if (move == Move.CounterSlash && !counterConfirmed && enemy.WardRemaining == 0 && !CombatBlocked)
+        {
+            counterConfirmed = true;
+            CombatPresentation.CounterSlashConfirmed(hitPosition, displayElem);
+        }
+        if (hits <= 8 && (move != Move.CounterSlash || enemy.WardRemaining == 0))
         {
             // One prominent burst per move; the rest use small contact flashes.
             bool accent = first && (heavy || enemy.IsDead);
             float scale = accent ? (special ? .95f : .72f) : heavy ? .62f : .48f;
             CombatPresentation.StrikeImpact(hitPosition, element, accent, scale,
-                GetFx(FxKind.Hit, displayElem), displayElem);
+                null, displayElem);
             if (enemy.WardRemaining == 0)
             {
                 Vector3 strikeDirection = Vector3.ProjectOnPlane(hitPosition - transform.position, Vector3.up);
@@ -722,51 +759,57 @@ public class PlayerCombat : MonoBehaviour
                     displayElem, accent, scale);
             }
         }
+    }
 
-        if (first)
+    void PlayStrikeFeedback(int previousHits)
+    {
+        if (hits == previousHits) return;
+        bool special = move == Move.Special;
+        bool crowd = hits >= 4;
+        if (previousHits > 0)
         {
-            CombatPresentation.StrikeSound(heavy || enemy.IsDead, heavy ? .98f : .74f);
-            if (!special)
-            {
-                // 攻撃種別ごとのメリハリある Hit Stop・方向性Screen Shake・FOVパンチ
-                bool isCounter = move == Move.CounterSlash;
-                bool isShift = move == Move.ShiftSlash;
-                float pause = isCounter ? .105f : isShift ? .082f : heavy ? .068f : finisher ? .062f : enemy.IsDead ? .045f : .032f;
-                impactPauseUntil = Time.unscaledTime + pause;
-                if (isCounter)
-                {
-                    CameraFollow.Punch(4.0f, .26f);
-                    CameraFollow.ShakeDirectional(attackForward, .36f, .22f);
-                }
-                else if (isShift)
-                {
-                    CameraFollow.Punch(3.0f, .22f);
-                    CameraFollow.ShakeDirectional(attackForward, .30f, .18f);
-                }
-                else if (heavy)
-                {
-                    CameraFollow.Punch(finisher ? 1.8f : 2.3f, .18f);
-                    CameraFollow.ShakeDirectional(attackForward, finisher ? .22f : .27f, .16f);
-                }
-                else
-                {
-                    CameraFollow.ShakeDirectional(attackForward, .085f, .09f);
-                }
-                Rumble.Play(isCounter ? .32f : .14f, isCounter ? .78f : (heavy ? .58f : .26f), isCounter ? .14f : .09f);
-            }
+            // A late fourth contact can add weight, never restart a stop or camera kick.
+            if (!special && previousHits < 4 && crowd) Rumble.Play(.24f, .36f, .08f);
+            return;
         }
-        else if (hits == 4 && !special)
+        if (special)
         {
-            CameraFollow.ShakeDirectional(attackForward, heavy ? .26f : .14f, .13f);
-            CombatPresentation.StrikeSound(true, .30f);
+            CombatPresentation.StrikeSound(true, .98f);
+            return;
         }
-        if (IsAttackPaused) enemy.PauseOnHit(impactPauseUntil);
+
+        // Resolve the whole swing's first contact frame before choosing one shared
+        // deadline. Hitting a crowd must not multiply hit-stop, sound or shake.
+        bool kill = false;
+        foreach (var target in hitSet)
+            if (target != null && target.IsDead) { kill = true; break; }
+
+        bool counter = move == Move.CounterSlash;
+        bool shift = move == Move.ShiftSlash;
+        bool finisher = move == Move.Light3;
+        bool heavy = !IsLight || finisher;
+        float pause = counter ? .095f : shift ? .082f : finisher ? .062f :
+            heavy ? .068f : move == Move.Light2 ? .038f : .032f;
+        float accent = (kill ? .012f : 0f) + (crowd ? .014f : 0f);
+        impactPauseUntil = Time.unscaledTime + Mathf.Min(.105f, pause + accent);
+        foreach (var target in hitSet)
+            if (target != null) target.PauseOnHit(impactPauseUntil);
+
+        // Counters resolve with their own chord, or just the existing ward deflection.
+        if (!counter) CombatPresentation.StrikeSound(heavy || kill || crowd, heavy ? .98f : crowd ? .88f : .74f);
+        float punch = counter ? 4f : shift ? 3f : finisher ? 1.8f : heavy ? 2.3f : 0f;
+        if (crowd) punch = Mathf.Min(4f, punch + .65f);
+        if (punch > 0f) CameraFollow.Punch(punch, counter ? .26f : shift ? .22f : .18f);
+        float shake = counter ? .36f : shift ? .30f : finisher ? .22f : heavy ? .27f : .085f;
+        CameraFollow.ShakeDirectional(attackForward, Mathf.Min(.36f, shake + (crowd ? .055f : 0f)),
+            counter ? .22f : shift ? .18f : heavy ? .16f : .09f);
+        Rumble.Play(counter ? .32f : crowd ? .26f : .14f,
+            counter ? .78f : heavy ? .58f : crowd ? .38f : .26f, counter ? .14f : .09f);
     }
 
     public void TakeDamage(float damage)
     {
-        if (SettingsMenu.BlocksGameplay || IsDead || damage <= 0f || Time.time < invincibleUntil ||
-            (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)) return;
+        if (CombatBlocked || damage <= 0f || Time.time < invincibleUntil) return;
         if (controller.IsDodging)
         {
             if (Time.time - controller.DodgeStarted <= .24f && lastJustDodgeStarted != controller.DodgeStarted)
@@ -776,7 +819,7 @@ public class PlayerCombat : MonoBehaviour
                 AddGauge(14f);
                 GameManager.Instance?.RecordPerfectDodge();
                 GetComponent<PlayerBuild>()?.JustDodge(controller.DodgeStarted);
-                CombatPresentation.JustDodge(transform.position, CurrentElement);
+                if (!CombatBlocked) CombatPresentation.JustDodge(transform.position, CurrentElement);
             }
             return;
         }
@@ -868,31 +911,5 @@ public class PlayerCombat : MonoBehaviour
                 material.SetColor("_EmissionColor", color * 2f);
             }
         }
-    }
-
-    GameObject GetFx(FxKind kind, Element element)
-    {
-        int index = (int)element;
-        if (elementFx == null || index >= elementFx.Length || elementFx[index] == null) return null;
-        ElementFx effects = elementFx[index];
-        switch (kind)
-        {
-            case FxKind.Heavy: return effects.heavy != null ? effects.heavy : effects.slash;
-            case FxKind.Special: return effects.special != null ? effects.special : effects.heavy;
-            case FxKind.Switch: return effects.switchFx;
-            default: return effects.hit;
-        }
-    }
-
-    void PlayEffect(FxKind kind, Element element, Vector3 center, Vector3 forward)
-    {
-        GameObject prefab = GetFx(kind, element);
-        if (prefab == null) return;
-        Quaternion facing = Quaternion.LookRotation(forward);
-        Vector3 offset = kind == FxKind.Heavy ? facing * fxOffset : Vector3.up * .25f;
-        // シーンの fxScale=3 で視界を塞がないよう適正スケールへ正規化
-        float normalizedScale = Mathf.Clamp(fxScale * .38f, .75f, 1.15f);
-        Quaternion rot = kind == FxKind.Special ? facing : kind == FxKind.Switch ? facing : facing * Quaternion.Euler(90f, 0f, 0f);
-        Fx.Play(prefab, center + offset, rot, normalizedScale, .90f);
     }
 }

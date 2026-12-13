@@ -4,8 +4,6 @@ using UnityEngine;
 
 public static class BattlePolishSetup
 {
-    const string Vfx="Assets/AssetStore/Epic Toon FX/Prefabs/Combat/Sword/";
-    static GameObject Load(string path){return AssetDatabase.LoadAssetAtPath<GameObject>(Vfx+path+".prefab");}
     public static string Apply()
     {
         var stone=PrefabUtility.LoadPrefabContents("Assets/Resources/Stone_Prefab.prefab");
@@ -29,7 +27,6 @@ public static class BattlePolishSetup
         try
         {
             var e=skeleton.GetComponent<Enemy>();e.attackStyle=Enemy.AttackStyle.Melee;e.moveSpeed=3.5f;e.attackRange=1.9f;e.showAttackWarning=true;
-            if(e.attackFx==null){e.attackFx=Load("Slash/SwordSlashMini/SwordSlashMiniWhite");e.attackFxOffset=new Vector3(0,1,1);e.attackFxRotation=new Vector3(0,0,90);}
             PrefabUtility.SaveAsPrefabAsset(skeleton,"Assets/Prefabs/Skeleton_Prefab.prefab");
         }
         finally{PrefabUtility.UnloadPrefabContents(skeleton);}
@@ -40,17 +37,6 @@ public static class BattlePolishSetup
         {
             var setup=root.GetComponentInChildren<QuickSetup>(true);if(setup==null)continue;
             setup.enhanceBattlePresentation=true;
-            if(setup.elementFx==null||setup.elementFx.Length<4)setup.elementFx=new ElementFx[4];
-            string[] colors={"Red","Blue","Yellow","Green"};
-            for(int i=0;i<4;i++)
-            {
-                if(setup.elementFx[i]==null)setup.elementFx[i]=new ElementFx{name=((Element)i).ToString()};
-                var f=setup.elementFx[i];string color=colors[i];
-                if(f.slash==null)f.slash=Load("Slash/SwordSlashThin/SwordSlashThin"+color);
-                if(f.heavy==null)f.heavy=Load("Slash/SwordSlashThick/SwordSlashThick"+(i==2?"White":color));
-                if(f.hit==null)f.hit=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/SwordHitMini"+color+".prefab");
-                if(f.special==null)f.special=Load("Whirlwind/SwordWhirlwind"+(i==2?"White":color));
-            }
             EditorUtility.SetDirty(setup);
         }
         EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);

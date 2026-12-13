@@ -4,6 +4,7 @@ using UnityEngine;
 sealed class AttackPose
 {
     readonly Transform root, chest, arm, forearm, hand, sword;
+    readonly AstellSwordGrip nativeGrip;
     readonly TrailRenderer trail;
     readonly BladeSweep sweepVisual;
     Quaternion chestRest, armRest, forearmRest;
@@ -20,7 +21,8 @@ sealed class AttackPose
     {
         linkedSwing = linked;
         entryPose = lastSwing;
-        if (sword != null) entryBlade = root.InverseTransformDirection(sword.forward);
+        if (nativeGrip) entryBlade = root.InverseTransformDirection(nativeGrip.Direction);
+        else if (sword != null) entryBlade = root.InverseTransformDirection(sword.forward);
     }
 
     public AttackPose(Transform root, Animator animator, Renderer[] swords)
@@ -46,6 +48,9 @@ sealed class AttackPose
                 }
             }
         }
+
+        nativeGrip = root.GetComponentInChildren<AstellSwordGrip>();
+        if (nativeGrip) return;
 
         if (swords == null || swords.Length != 1 || swords[0] == null || swords[0].name != "MagicSword")
             return;
@@ -87,8 +92,9 @@ sealed class AttackPose
     {
         sweepVisual?.Hide();
         if (trail != null) trail.emitting = false;
-        if (sword == null || hand == null) return;
-        SetSword(hand.position, (root.forward + root.up * .25f).normalized);
+        Vector3 direction = (root.forward + root.up * .25f).normalized;
+        if (nativeGrip) nativeGrip.Rest(direction);
+        else if (sword && hand) SetSword(hand.position, direction);
     }
 
     public void Dodge(float progress)
@@ -157,6 +163,11 @@ sealed class AttackPose
             }
             lastSwing.arm = arm.localRotation;
             lastSwing.forearm = forearm.localRotation;
+        }
+        if (nativeGrip)
+        {
+            nativeGrip.Swing(blade, progress - impact, color, heavy || rising || special);
+            return;
         }
         if (sword != null)
         {

@@ -1,0 +1,703 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c002566d91814843a630a1f7ce81a22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  paths:
+  - rig
+  - rig/jnt_org
+  - rig/jnt_org/blade_C0_0_jnt
+  - rig/jnt_org/blade_C0_0_jnt/blade_C0_1_jnt
+  - rig/jnt_org/blade_C0_0_jnt/blade_C0_1_jnt/blade_C0_2_jnt
+  - rig/jnt_org/blade_C0_0_jnt/blade_C0_1_jnt/blade_C0_2_jnt/blade_C0_3_jnt
+  - rig/jnt_org/blade_C0_0_jnt/blade_C0_1_jnt/blade_C0_2_jnt/blade_C0_3_jnt/blade_C0_4_jnt
+  - rig/jnt_org/blade_C0_0_jnt/blade_C0_1_jnt/blade_C0_2_jnt/blade_C0_3_jnt/blade_C0_4_jnt/blade_C0_5_jnt
+  - rig/jnt_org/spine_C0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt/Hem_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt/Hem_L0_1_jnt/Hem_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt/Hem_L0_1_jnt/Hem_L0_2_jnt/Hem_L0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt/Hem_L0_1_jnt/Hem_L0_2_jnt/Hem_L0_3_jnt/Hem_L0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt/Hem_L0_1_jnt/Hem_L0_2_jnt/Hem_L0_3_jnt/Hem_L0_4_jnt/Hem_L0_5_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L0_0_jnt/Hem_L0_1_jnt/Hem_L0_2_jnt/Hem_L0_3_jnt/Hem_L0_4_jnt/Hem_L0_5_jnt/Hem_L0_6_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt/Hem_L3_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt/Hem_L3_1_jnt/Hem_L3_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt/Hem_L3_1_jnt/Hem_L3_2_jnt/Hem_L3_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt/Hem_L3_1_jnt/Hem_L3_2_jnt/Hem_L3_3_jnt/Hem_L3_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt/Hem_L3_1_jnt/Hem_L3_2_jnt/Hem_L3_3_jnt/Hem_L3_4_jnt/Hem_L3_5_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L3_0_jnt/Hem_L3_1_jnt/Hem_L3_2_jnt/Hem_L3_3_jnt/Hem_L3_4_jnt/Hem_L3_5_jnt/Hem_L3_6_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt/Hem_L4_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt/Hem_L4_1_jnt/Hem_L4_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt/Hem_L4_1_jnt/Hem_L4_2_jnt/Hem_L4_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt/Hem_L4_1_jnt/Hem_L4_2_jnt/Hem_L4_3_jnt/Hem_L4_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt/Hem_L4_1_jnt/Hem_L4_2_jnt/Hem_L4_3_jnt/Hem_L4_4_jnt/Hem_L4_5_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_L4_0_jnt/Hem_L4_1_jnt/Hem_L4_2_jnt/Hem_L4_3_jnt/Hem_L4_4_jnt/Hem_L4_5_jnt/Hem_L4_6_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R5_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R5_0_jnt/Hem_R5_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R5_0_jnt/Hem_R5_1_jnt/Hem_R5_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R5_0_jnt/Hem_R5_1_jnt/Hem_R5_2_jnt/Hem_R5_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R5_0_jnt/Hem_R5_1_jnt/Hem_R5_2_jnt/Hem_R5_3_jnt/Hem_R5_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R6_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R6_0_jnt/Hem_R6_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R6_0_jnt/Hem_R6_1_jnt/Hem_R6_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R6_0_jnt/Hem_R6_1_jnt/Hem_R6_2_jnt/Hem_R6_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R6_0_jnt/Hem_R6_1_jnt/Hem_R6_2_jnt/Hem_R6_3_jnt/Hem_R6_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R7_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R7_0_jnt/Hem_R7_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R7_0_jnt/Hem_R7_1_jnt/Hem_R7_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R7_0_jnt/Hem_R7_1_jnt/Hem_R7_2_jnt/Hem_R7_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R7_0_jnt/Hem_R7_1_jnt/Hem_R7_2_jnt/Hem_R7_3_jnt/Hem_R7_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R8_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R8_0_jnt/Hem_R8_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R8_0_jnt/Hem_R8_1_jnt/Hem_R8_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R8_0_jnt/Hem_R8_1_jnt/Hem_R8_2_jnt/Hem_R8_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/Hem_R8_0_jnt/Hem_R8_1_jnt/Hem_R8_2_jnt/Hem_R8_3_jnt/Hem_R8_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_L0_0_jnt/leg_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_L0_0_jnt/leg_L0_1_jnt/leg_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_L0_0_jnt/leg_L0_1_jnt/leg_L0_2_jnt/leg_L0_end_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_L0_0_jnt/leg_L0_1_jnt/leg_L0_2_jnt/leg_L0_end_jnt/foot_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_L0_0_jnt/leg_L0_1_jnt/leg_L0_2_jnt/leg_L0_end_jnt/foot_L0_0_jnt/foot_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_R0_0_jnt/leg_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_R0_0_jnt/leg_R0_1_jnt/leg_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_R0_0_jnt/leg_R0_1_jnt/leg_R0_2_jnt/leg_R0_end_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_R0_0_jnt/leg_R0_1_jnt/leg_R0_2_jnt/leg_R0_end_jnt/foot_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/leg_R0_0_jnt/leg_R0_1_jnt/leg_R0_2_jnt/leg_R0_end_jnt/foot_R0_0_jnt/foot_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backHair_C0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backHair_C0_0_jnt/backHair_C0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backHair_C0_0_jnt/backHair_C0_1_jnt/backHair_C0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backHair_C0_0_jnt/backHair_C0_1_jnt/backHair_C0_2_jnt/backHair_C0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backHair_C0_0_jnt/backHair_C0_1_jnt/backHair_C0_2_jnt/backHair_C0_3_jnt/backHair_C0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_L0_0_jnt/backsideHair_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_L0_0_jnt/backsideHair_L0_1_jnt/backsideHair_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_L0_0_jnt/backsideHair_L0_1_jnt/backsideHair_L0_2_jnt/backsideHair_L0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_L0_0_jnt/backsideHair_L0_1_jnt/backsideHair_L0_2_jnt/backsideHair_L0_3_jnt/backsideHair_L0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_R0_0_jnt/backsideHair_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_R0_0_jnt/backsideHair_R0_1_jnt/backsideHair_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_R0_0_jnt/backsideHair_R0_1_jnt/backsideHair_R0_2_jnt/backsideHair_R0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/backsideHair_R0_0_jnt/backsideHair_R0_1_jnt/backsideHair_R0_2_jnt/backsideHair_R0_3_jnt/backsideHair_R0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/cowlick_C0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/cowlick_C0_0_jnt/cowlick_C0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/cowlick_C0_0_jnt/cowlick_C0_1_jnt/cowlick_C0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/cowlick_C0_0_jnt/cowlick_C0_1_jnt/cowlick_C0_2_jnt/cowlick_C0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/cowlick_C0_0_jnt/cowlick_C0_1_jnt/cowlick_C0_2_jnt/cowlick_C0_3_jnt/cowlick_C0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/eye_L0_eyeOver_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/eye_L0_eye_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/eye_R0_eyeOver_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/eye_R0_eye_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_C0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_C0_0_jnt/flontHair_C0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_C0_0_jnt/flontHair_C0_1_jnt/flontHair_C0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_C0_0_jnt/flontHair_C0_1_jnt/flontHair_C0_2_jnt/flontHair_C0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_C0_0_jnt/flontHair_C0_1_jnt/flontHair_C0_2_jnt/flontHair_C0_3_jnt/flontHair_C0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_L0_0_jnt/flontHair_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_L0_0_jnt/flontHair_L0_1_jnt/flontHair_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_L0_0_jnt/flontHair_L0_1_jnt/flontHair_L0_2_jnt/flontHair_L0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_L0_0_jnt/flontHair_L0_1_jnt/flontHair_L0_2_jnt/flontHair_L0_3_jnt/flontHair_L0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_R0_0_jnt/flontHair_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_R0_0_jnt/flontHair_R0_1_jnt/flontHair_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_R0_0_jnt/flontHair_R0_1_jnt/flontHair_R0_2_jnt/flontHair_R0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontHair_R0_0_jnt/flontHair_R0_1_jnt/flontHair_R0_2_jnt/flontHair_R0_3_jnt/flontHair_R0_4_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_L0_0_jnt/flontside_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_L0_0_jnt/flontside_L0_1_jnt/flontside_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_L0_0_jnt/flontside_L0_1_jnt/flontside_L0_2_jnt/flontside_L0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_R0_0_jnt/flontside_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_R0_0_jnt/flontside_R0_1_jnt/flontside_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/flontside_R0_0_jnt/flontside_R0_1_jnt/flontside_R0_2_jnt/flontside_R0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/sidehair01_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/sidehair01_L0_0_jnt/sidehair01_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/sidehair01_L0_0_jnt/sidehair01_L0_1_jnt/sidehair01_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/sidehair01_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/sidehair01_R0_0_jnt/sidehair01_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/neck_C0_0_jnt/neck_C0_1_jnt/neck_C0_2_jnt/neck_C0_head_jnt/sidehair01_R0_0_jnt/sidehair01_R0_1_jnt/sidehair01_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/finger_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/finger_L0_0_jnt/finger_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/finger_L0_0_jnt/finger_L0_1_jnt/finger_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/finger_L1_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/finger_L1_0_jnt/finger_L1_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/finger_L1_0_jnt/finger_L1_1_jnt/finger_L1_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/finger_L2_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/finger_L2_0_jnt/finger_L2_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/finger_L2_0_jnt/finger_L2_1_jnt/finger_L2_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/meta_L0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/meta_L0_3_jnt/finger_L3_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/meta_L0_3_jnt/finger_L3_0_jnt/finger_L3_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/meta_L0_1_jnt/meta_L0_2_jnt/meta_L0_3_jnt/finger_L3_0_jnt/finger_L3_1_jnt/finger_L3_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/thumb_L0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/thumb_L0_0_jnt/thumb_L0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_L0_shoulder_jnt/arm_L0_0_jnt/arm_L0_1_jnt/arm_L0_2_jnt/arm_L0_end_jnt/meta_L0_0_jnt/thumb_L0_0_jnt/thumb_L0_1_jnt/thumb_L0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/finger_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/finger_R0_0_jnt/finger_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/finger_R0_0_jnt/finger_R0_1_jnt/finger_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/finger_R1_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/finger_R1_0_jnt/finger_R1_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/finger_R1_0_jnt/finger_R1_1_jnt/finger_R1_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/finger_R2_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/finger_R2_0_jnt/finger_R2_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/finger_R2_0_jnt/finger_R2_1_jnt/finger_R2_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/meta_R0_3_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/meta_R0_3_jnt/finger_R3_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/meta_R0_3_jnt/finger_R3_0_jnt/finger_R3_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/meta_R0_1_jnt/meta_R0_2_jnt/meta_R0_3_jnt/finger_R3_0_jnt/finger_R3_1_jnt/finger_R3_2_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/thumb_R0_0_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/thumb_R0_0_jnt/thumb_R0_1_jnt
+  - rig/jnt_org/spine_C0_0_jnt/spine_C0_1_jnt/spine_C0_2_jnt/spine_C0_3_jnt/spine_C0_4_jnt/shoulder_R0_shoulder_jnt/arm_R0_0_jnt/arm_R0_1_jnt/arm_R0_2_jnt/arm_R0_end_jnt/meta_R0_0_jnt/thumb_R0_0_jnt/thumb_R0_1_jnt/thumb_R0_2_jnt
+  samples:
+  - position: {x: -0, y: 0, z: 0}
+    rotation: {x: 0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0, y: 0, z: 0}
+    rotation: {x: 0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.112152986, y: 0.8412599, z: 0.2660752}
+    rotation: {x: -0.08607613, y: 0.3771152, z: 0.2788903, w: 0.87897396}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.093702056, y: 2.131628e-15, z: -3.5527135e-16}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.093702056, y: 4.2632563e-16, z: -2.842171e-16}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.093702056, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.093702056, y: 7.105427e-16, z: -2.1316282e-16}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.093702056, y: 5.684342e-16, z: -2.1316282e-16}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014769362, y: 0.63145924, z: -0.022787325}
+    rotation: {x: 4.628193e-16, y: 0.344193, z: 1.6966593e-16, w: 0.9388989}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.056168374, y: 0.023698874, z: 0.043441787}
+    rotation: {x: 0.1542343, y: 0.8175571, z: -0.55329186, w: -0.04099095}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.00041157907, y: -0.018368648, z: 0.033618253}
+    rotation: {x: 0.0602063, y: 0.65000224, z: 0.25749254, w: 0.7124394}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.038311403, y: 1.7763568e-17, z: -3.5527136e-17}
+    rotation: {x: -8.4210997e-17, y: -4.6017536e-17, z: -0.02014821, w: 0.999797}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.038311403, y: -1.7763568e-17, z: -3.5527136e-17}
+    rotation: {x: 2.140784e-18, y: 1.0623024e-16, z: -0.02014821, w: 0.999797}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.038311403, y: -3.5527136e-17, z: -7.105427e-17}
+    rotation: {x: 1.0886772e-16, y: -1.08033553e-16, z: -0.02014821, w: 0.999797}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.038311403, y: -1.7763568e-17, z: -3.5527136e-17}
+    rotation: {x: 5.780669e-17, y: 1.1335005e-16, z: -0.02014821, w: 0.999797}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.038311403, y: -3.5527136e-17, z: -3.5527136e-17}
+    rotation: {x: 5.7527076e-17, y: 9.9475086e-17, z: -0.02014821, w: 0.999797}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.07415552, y: 0.031314045, z: -0.004428256}
+    rotation: {x: 0.19068764, y: 0.9176594, z: 0.3064054, w: -0.16629891}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.010716657, y: -0.058203466, z: -0.01079591}
+    rotation: {x: -0.2938462, y: -0.35663676, z: 0.52600914, w: 0.7139881}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.060158473, y: 7.105427e-17, z: -5.3290704e-17}
+    rotation: {x: -5.550587e-17, y: 7.6568004e-19, z: -0.013793265, w: 0.9999049}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.057268903, y: 0, z: -1.7763567e-16}
+    rotation: {x: 1.6820633e-16, y: 1.3674548e-16, z: -0.0121427905, w: 0.99992627}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.060158473, y: -1.4210854e-16, z: 5.3290704e-17}
+    rotation: {x: -5.586643e-17, y: -2.7033372e-17, z: -0.012968033, w: 0.99991596}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.060158473, y: 0, z: -1.2434498e-16}
+    rotation: {x: 2.6673438e-17, y: -8.361967e-17, z: -0.012968033, w: 0.99991596}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.060158473, y: -3.5527136e-17, z: -7.105427e-17}
+    rotation: {x: -2.6673438e-17, y: 8.361967e-17, z: -0.012968033, w: 0.99991596}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.046110038, y: 0.02908616, z: -0.031305667}
+    rotation: {x: 0.22133237, y: 0.78593475, z: 0.49349988, w: -0.29962736}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.024963582, y: -0.04079368, z: -0.021704115}
+    rotation: {x: -0.47475028, y: -0.46274957, z: 0.20793453, w: 0.7191928}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.052520216, y: -7.105427e-17, z: -7.105427e-17}
+    rotation: {x: 0.0011656298, y: 0.010155521, z: -0.0330163, w: 0.9994025}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.049630217, y: 7.105427e-17, z: -1.0658141e-16}
+    rotation: {x: 0.0018453548, y: 0.010391373, z: -0.03145726, w: 0.9994494}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.052520216, y: -7.105427e-17, z: -3.5527136e-17}
+    rotation: {x: 0.0026541154, y: 0.010083714, z: -0.032296047, w: 0.999424}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.052520216, y: -2.1316282e-16, z: -2.1316282e-16}
+    rotation: {x: 0.0034018906, y: 0.009891977, z: -0.03235529, w: 0.9994217}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.052520216, y: 0, z: 3.5527136e-17}
+    rotation: {x: 0.0041410136, y: 0.009651656, z: -0.032427788, w: 0.9994189}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.057292003, y: 0.033088215, z: -0.02822751}
+    rotation: {x: 0.7744167, y: 0.26363543, z: -0.18534642, w: 0.5444464}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.023878481, y: -0.0064897165, z: 0.06808102}
+    rotation: {x: 0.38208175, y: -0.544738, z: 0.2705957, w: 0.6957385}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.07243841, y: -7.105427e-17, z: 1.7763568e-17}
+    rotation: {x: 1.6760496e-16, y: -2.0306144e-17, z: 0.044566743, w: 0.9990064}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.07243841, y: 7.105427e-17, z: -6.661338e-17}
+    rotation: {x: -6.6588774e-17, y: 2.4707803e-16, z: 0.044566743, w: 0.9990064}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.07243841, y: 7.105427e-17, z: -8.8817837e-17}
+    rotation: {x: -0.011330262, y: 0.04191281, z: 0.15250497, w: 0.98734856}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.06261303, y: 0.031629167, z: -0.023785857}
+    rotation: {x: -0.39504072, y: 0.11946576, z: 0.34725672, w: 0.842071}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0139399525, y: -0.023571124, z: -0.055221483}
+    rotation: {x: 0.32774115, y: 0.41859302, z: -0.48065156, w: 0.6973806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.061638724, y: 0, z: -4.4408918e-17}
+    rotation: {x: 1.3937939e-16, y: 5.0277787e-18, z: -0.06356878, w: 0.99797744}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.061601747, y: 0, z: -7.105427e-17}
+    rotation: {x: -2.7748535e-17, y: -6.25161e-19, z: 0.022523798, w: 0.9997463}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.061638724, y: 0, z: -8.881784e-18}
+    rotation: {x: -0.007895038, y: -0.038889956, z: -0.12550218, w: 0.9912994}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.05578186, y: 0.03264748, z: 0.035544537}
+    rotation: {x: 0.38414752, y: 0.012926787, z: 0.1652619, w: 0.90826875}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.00050112186, y: -0.029565921, z: 0.036263227}
+    rotation: {x: -0.07016228, y: -0.4968883, z: -0.50245875, w: 0.7040699}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0467912, y: -3.5527136e-17, z: -1.5987211e-16}
+    rotation: {x: -5.5741776e-17, y: -3.7826275e-17, z: -0.006069794, w: 0.9999816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0467912, y: -3.5527136e-17, z: 0}
+    rotation: {x: -1.6798345e-16, y: -2.383766e-16, z: -0.006069794, w: 0.9999816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0467912, y: 0, z: -1.7763568e-17}
+    rotation: {x: -5.6078716e-17, y: -9.33364e-17, z: -0.006069794, w: 0.9999816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.06832855, y: 0.033962317, z: 0.015424705}
+    rotation: {x: -0.10719693, y: 0.054908667, z: 0.300111, w: 0.94627017}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0012293303, y: -0.04092108, z: -0.01447241}
+    rotation: {x: 0.11629043, y: 0.12275164, z: -0.7020635, w: 0.6917481}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.043422308, y: 0, z: -8.8817837e-17}
+    rotation: {x: -6.998585e-17, y: -2.6214073e-17, z: -0.022117555, w: 0.9997554}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.043422308, y: 0, z: 7.9936054e-17}
+    rotation: {x: -9.865547e-17, y: -6.722337e-17, z: -0.022117555, w: 0.9997554}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.043422308, y: -2.1316282e-16, z: 6.217249e-17}
+    rotation: {x: -6.967891e-17, y: -1.2339679e-17, z: -0.022117555, w: 0.9997554}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.044631116, y: -0.018445188, z: -0.019257762}
+    rotation: {x: 0.3984632, y: 0.5798428, z: 0.40111706, w: 0.58661276}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.27080637, y: -0.00022630044, z: 0.000007697389}
+    rotation: {x: -0.0168998, y: 0.0039172377, z: 0.23581882, w: 0.9716422}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.23556207, y: -0.00010146075, z: -0.00000026741242}
+    rotation: {x: -0.19047043, y: -0.00004098766, z: 0.00019532115, w: 0.9816929}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.004817216, y: 0.0000003024802, z: 0.00000009071593}
+    rotation: {x: -0.0041810926, y: 0.015774457, z: -0.051713046, w: 0.99852866}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.07894919, y: 0.048608907, z: -0.0027435024}
+    rotation: {x: -0.051027328, y: -0.023918753, z: -0.47819072, w: 0.8764461}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.035726156, y: 0, z: -3.5527136e-17}
+    rotation: {x: -0.0010883072, y: 0.009757778, z: 0.11083964, w: 0.9937898}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.044646125, y: -0.018479776, z: -0.01941192}
+    rotation: {x: 0.5375869, y: -0.48322415, z: 0.4997561, w: -0.47721976}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.2708062, y: 0.00018794586, z: -0.00012666768}
+    rotation: {x: -0.28367645, y: 0.06905577, z: 0.22580507, w: 0.9293928}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.23552392, y: 0.000096321004, z: 0.00000029498815}
+    rotation: {x: 0.1311451, y: 0.000010448384, z: 0.000119005694, w: 0.9913632}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.00481644, y: -0.0000010787884, z: 0.00000034701463}
+    rotation: {x: 0.0008318643, y: -0.060410246, z: -0.18730381, w: 0.98044235}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.07895437, y: -0.048756726, z: 0.0024950164}
+    rotation: {x: -0.039687276, y: -0.01773193, z: -0.47846007, w: 0.8770328}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.035726156, y: -5.7731595e-17, z: 2.2204459e-17}
+    rotation: {x: -0.0010883072, y: 0.009757778, z: 0.11083964, w: 0.9937898}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -2.7731605e-11, y: 0.027115868, z: -0.0015288943}
+    rotation: {x: -0.06793563, y: 0, z: 0, w: 0.9976897}
+    scale: {x: 0.9974753, y: 1, z: 0.9974753}
+  - position: {x: -7.216449e-18, y: 0.02716108, z: -0.00002135611}
+    rotation: {x: -0.016585235, y: 0, z: 0, w: 0.9998625}
+    scale: {x: 0.997469, y: 1.0000027, z: 0.9974662}
+  - position: {x: 1.6098233e-17, y: 0.027101042, z: 0.0015015692}
+    rotation: {x: 0.041280586, y: 0, z: 0, w: 0.9991476}
+    scale: {x: 1.0025374, y: 1.0000343, z: 1.002503}
+  - position: {x: -1.1657341e-17, y: 0.027006004, z: 0.0025574123}
+    rotation: {x: 0.113603674, y: 0, z: 0, w: 0.99352616}
+    scale: {x: 1.002531, y: 1.0001285, z: 1.0024022}
+  - position: {x: -3.5527136e-17, y: 0.10350252, z: -0.038097337}
+    rotation: {x: 0.09737276, y: 0, z: 0, w: 0.995248}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -3.1086245e-17, y: 0.035033535, z: 0.00059954415}
+    rotation: {x: 0.03268273, y: -0.100420006, z: 0.042151894, w: 0.9935144}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 3.469447e-18, y: 0.034822784, z: -0.0030249944}
+    rotation: {x: -0.1595928, y: 0, z: 0, w: 0.987183}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 2.151057e-17, y: 0.0033859964, z: 0.00039591047}
+    rotation: {x: -0.018497853, y: 0.030586166, z: 0.010724732, w: 0.9993034}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.00017322214, y: 0.090228505, z: -0.053337827}
+    rotation: {x: 0.63289154, y: 0.33014134, z: 0.6259215, w: 0.31412962}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.022646261, y: 0, z: 2.6645352e-17}
+    rotation: {x: 1.3727042e-16, y: -1.5495981e-16, z: -0.116513535, w: 0.99318916}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.022646261, y: -7.105427e-17, z: 0}
+    rotation: {x: -1.6341456e-17, y: -1.5418706e-16, z: -0.116513535, w: 0.99318916}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.022646261, y: 3.5527136e-17, z: -2.6645352e-17}
+    rotation: {x: -6.415315e-17, y: 1.2313036e-16, z: -0.116513535, w: 0.99318916}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.022646261, y: 0, z: -1.7763568e-17}
+    rotation: {x: 5.441586e-17, y: 1.7195704e-17, z: -0.116513535, w: 0.99318916}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.032278232, y: 0.088842705, z: -0.047217082}
+    rotation: {x: 0.7016927, y: 0.4497261, z: 0.45396328, w: 0.31510496}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.01734898, y: 2.842171e-16, z: 4.1078252e-17}
+    rotation: {x: 7.528014e-17, y: -1.9752083e-16, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.01734898, y: -1.4210854e-16, z: -4.9960035e-17}
+    rotation: {x: -4.7547615e-17, y: 1.9638976e-16, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.01734898, y: 0, z: 7.771561e-18}
+    rotation: {x: -5.7303016e-17, y: -4.2803225e-17, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.01734898, y: -3.5527136e-17, z: -9.103829e-17}
+    rotation: {x: 3.6759472e-18, y: 9.013069e-17, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.032278232, y: 0.088842705, z: -0.047217082}
+    rotation: {x: -0.31510496, y: 0.45396328, z: -0.4497261, w: 0.7016927}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.01734898, y: 0, z: -2.6645352e-17}
+    rotation: {x: -1.1149561e-16, y: -9.342018e-18, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.01734898, y: 0, z: -2.2204459e-17}
+    rotation: {x: -1.0329542e-16, y: 1.9171876e-16, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.01734898, y: 7.105427e-17, z: 6.217249e-17}
+    rotation: {x: 4.825453e-17, y: -1.7905694e-16, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.01734898, y: 0, z: 2.6645352e-17}
+    rotation: {x: -7.069129e-20, y: -1.7332825e-18, z: -0.040750753, w: 0.99916935}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0013602866, y: 0.10327836, z: 0.034380205}
+    rotation: {x: 0.3721526, y: -0.27842423, z: -0.70897293, w: 0.5304147}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.009883277, y: -7.105427e-17, z: 2.6645352e-17}
+    rotation: {x: 1.1515716e-16, y: -3.3151814e-17, z: 0.10538289, w: 0.99443173}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.013509371, y: -5.3290704e-17, z: 1.7763568e-17}
+    rotation: {x: -1.3420137e-16, y: 3.5345312e-17, z: 0.37646183, w: 0.92643213}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.015373417, y: 1.4210854e-16, z: -2.6645352e-17}
+    rotation: {x: 8.796225e-17, y: -2.0493851e-16, z: 0.3069216, w: 0.95173484}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.016995158, y: 1.4210854e-16, z: -1.687539e-16}
+    rotation: {x: 1.083341e-16, y: -1.6365305e-16, z: 0.42851615, w: 0.9035341}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.022102335, y: 0.01958112, z: 0.034524996}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.022102335, y: 0.01958112, z: 0.034524996}
+    rotation: {x: 0.015470208, y: -0.2184572, z: 0.003463684, w: 0.9757178}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.022102335, y: 0.01958112, z: 0.034524996}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.022102335, y: 0.01958112, z: 0.034524996}
+    rotation: {x: 0.017342864, y: -0.064540565, z: 0.0011218268, w: 0.99776375}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.00029190863, y: 0.08094857, z: 0.061489962}
+    rotation: {x: 0.58927894, y: 0.39083296, z: -0.58927894, w: -0.39083296}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014419111, y: 7.105427e-17, z: -3.9968027e-17}
+    rotation: {x: 0.014302619, y: 0.04523131, z: -0.09053045, w: 0.9947632}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014419111, y: 3.5527136e-17, z: 2.6645352e-17}
+    rotation: {x: 0.014302619, y: 0.04523131, z: -0.09053045, w: 0.9947632}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014419111, y: 2.2204459e-17, z: 1.7763568e-17}
+    rotation: {x: 0.014302619, y: 0.04523131, z: -0.09053045, w: 0.9947632}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014419111, y: -3.5527136e-17, z: -1.0658141e-16}
+    rotation: {x: 0.014302619, y: 0.04523131, z: -0.09053045, w: 0.9947632}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0357428, y: 0.09554086, z: 0.042399734}
+    rotation: {x: 0.8523717, y: 0.46770495, z: -0.1640394, w: -0.16675016}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.017840968, y: 0, z: 0}
+    rotation: {x: 0.000030471429, y: 0.00020180762, z: -0.102997564, w: 0.9946816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.017840968, y: 7.105427e-17, z: 0}
+    rotation: {x: 0.00015047826, y: 0.00059299346, z: -0.10299606, w: 0.9946816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.017840968, y: -1.7763568e-17, z: 0}
+    rotation: {x: 0.00038309296, y: 0.00094765896, z: -0.10299341, w: 0.99468154}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.017840968, y: 4.4408918e-17, z: 3.5527136e-17}
+    rotation: {x: 0.00071398326, y: 0.0012439674, z: -0.102990255, w: 0.99468136}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0357428, y: 0.09554086, z: 0.042399734}
+    rotation: {x: 0.16675022, y: -0.16403943, z: -0.46770495, w: 0.8523717}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.017840968, y: -7.105427e-17, z: 3.5527136e-17}
+    rotation: {x: 0.000030471429, y: 0.00020180762, z: -0.102997564, w: 0.9946816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.017840968, y: -1.4210854e-16, z: -3.5527136e-17}
+    rotation: {x: 0.00015047826, y: 0.00059299346, z: -0.10299606, w: 0.9946816}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.017840968, y: 1.4210854e-16, z: 7.105427e-17}
+    rotation: {x: 0.00038309296, y: 0.00094765896, z: -0.10299341, w: 0.99468154}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.017840968, y: -3.1086245e-17, z: -3.5527136e-17}
+    rotation: {x: 0.00071398326, y: 0.0012439674, z: -0.102990255, w: 0.99468136}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.021884514, y: 0.08456971, z: 0.054179266}
+    rotation: {x: 0.72108257, y: 0.42764646, z: -0.41901344, w: -0.34869227}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014828571, y: 0, z: 0}
+    rotation: {x: -6.329932e-17, y: -7.7511495e-17, z: -0.096654125, w: 0.99531806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014828571, y: 0, z: -1.2434498e-16}
+    rotation: {x: -1.9870513e-16, y: 2.5109953e-16, z: -0.096654125, w: 0.99531806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014828571, y: -5.884182e-17, z: -3.5527136e-17}
+    rotation: {x: -8.22062e-17, y: 1.495448e-17, z: -0.096654125, w: 0.99531806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.021884514, y: 0.08456971, z: 0.054179266}
+    rotation: {x: 0.34869224, y: -0.41901344, z: -0.42764643, w: 0.72108257}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.014828571, y: 7.105427e-17, z: -3.5527136e-17}
+    rotation: {x: 2.9302307e-17, y: 1.4583325e-17, z: -0.096654125, w: 0.99531806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.014828571, y: -3.5527136e-17, z: 3.5527136e-17}
+    rotation: {x: -9.226629e-17, y: -8.8641614e-17, z: -0.096654125, w: 0.99531806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.014828571, y: 0, z: -1.0658141e-16}
+    rotation: {x: -1.6843645e-16, y: -1.152948e-17, z: -0.096654125, w: 0.99531806}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.054105002, y: 0.082491085, z: -0.01626695}
+    rotation: {x: 0.78932804, y: 0.6003235, z: 0.1141758, w: -0.059471983}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.03271902, y: 1.7763567e-16, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.03271902, y: -3.5527136e-17, z: 7.105427e-17}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.054105002, y: 0.082491085, z: -0.01626695}
+    rotation: {x: 0.059471935, y: 0.11417583, z: -0.60032356, w: 0.789328}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.03271902, y: 7.105427e-17, z: -3.5527136e-17}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.03271902, y: 2.1316282e-16, z: -3.5527136e-17}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.017823992, y: 0.098266825, z: -0.022991717}
+    rotation: {x: -0.68094534, y: -0.077300794, z: -0.0047627776, w: 0.72822756}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.062643655, y: 0.0012184072, z: -0.016093751}
+    rotation: {x: -0.47340804, y: -0.32610092, z: 0.4917804, w: 0.65398407}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.15429202, y: -0.000174468, z: -0.000099590725}
+    rotation: {x: -0.30065438, y: -0.2672315, z: 0.22381255, w: 0.8877512}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.1364403, y: 0.00011329543, z: 0.000025138643}
+    rotation: {x: 0.13639994, y: -0.000034362107, z: -0.00036756982, w: 0.9906538}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0027901882, y: -0.00000059303267, z: -0.00000040936098}
+    rotation: {x: 0.009915475, y: -0.069117665, z: 0.102671735, w: 0.9922615}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.015102832, y: -0.0030726034, z: -0.020330627}
+    rotation: {x: -0.6896512, y: 0.1487006, z: 0.6927375, w: -0.14961305}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.003220248, y: -0.0037849748, z: 0.06218752}
+    rotation: {x: 0.6001295, y: 0.38406897, z: -0.5955202, w: -0.3710678}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0125316465, y: 4.2632563e-16, z: -1.0658141e-16}
+    rotation: {x: 0, y: 0, z: -0.57096577, w: 0.8209739}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.013901623, y: 4.3298696e-16, z: 3.5527136e-17}
+    rotation: {x: 0, y: 0, z: -0.49097666, w: 0.8711727}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.010604597, y: 7.105427e-16, z: 0}
+    rotation: {x: 0.010897299, y: 0.0140737565, z: -0.00015339023, w: 0.99984163}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0014691792, y: -0.0024886255, z: 0.063398406}
+    rotation: {x: 0.57928616, y: 0.44649732, z: -0.56888217, w: -0.37608612}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.017427364, y: 1.4210854e-16, z: -2.1316282e-16}
+    rotation: {x: 0, y: 0, z: -0.6693213, w: 0.7429731}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014816931, y: 4.973799e-16, z: 3.5527136e-17}
+    rotation: {x: 0, y: 0, z: -0.23763527, w: 0.9713545}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.010600396, y: -0.0000065055356, z: -0.00029841028}
+    rotation: {x: 0.010897299, y: 0.01406707, z: -0.0004600978, w: 0.99984163}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0037586968, y: -0.0035871547, z: 0.06021428}
+    rotation: {x: -0.5291294, y: -0.48184383, z: 0.58599454, w: 0.38007766}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.01786178, y: 1.4210854e-16, z: 1.4210854e-16}
+    rotation: {x: 0, y: 0, z: -0.69058245, w: 0.72325367}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.014318294, y: 1.4210854e-16, z: -3.5527136e-17}
+    rotation: {x: 0, y: 0, z: -0.33148423, w: 0.9434608}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.010587796, y: -0.000026005653, z: -0.0005961589}
+    rotation: {x: 0.010897299, y: 0.0140537, z: -0.00076658675, w: 0.99984163}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0051336866, y: -0.004970341, z: 0.055415764}
+    rotation: {x: 0.6492328, y: 0.41026765, z: -0.5966698, w: -0.23272844}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.009027419, y: 1.4210854e-16, z: 1.7763567e-16}
+    rotation: {x: 0, y: 0, z: -0.44991764, w: 0.8930701}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.012075847, y: -4.6185276e-16, z: -3.5527136e-17}
+    rotation: {x: 0, y: 0, z: -0.57283086, w: 0.8196736}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0049010958, y: -0.0046774764, z: 0.021215124}
+    rotation: {x: -0.014541536, y: 0.540243, z: 0.6830159, w: 0.49134037}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.020653937, y: 7.105427e-17, z: 4.2632563e-16}
+    rotation: {x: 0.0702371, y: 0.035442147, z: -0.21924873, w: 0.972492}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.015900988, y: 0, z: 2.842171e-16}
+    rotation: {x: -0.004030336, y: 0.0028430382, z: -0.4176019, w: 0.9086167}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.017823992, y: 0.098266825, z: -0.022991717}
+    rotation: {x: 0.70851606, y: 0.08059264, z: -0.17326972, w: 0.6793287}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.06372786, y: 0.00017879668, z: 0.00025985003}
+    rotation: {x: -0.4356322, y: -0.43691573, z: -0.28861493, w: 0.73214114}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.15413533, y: 0.00011320034, z: 0.00026712744}
+    rotation: {x: 0.057463594, y: -0.5694792, z: 0.28131786, w: 0.7702284}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.1364401, y: 0.00005882108, z: 0.00025382993}
+    rotation: {x: 0.19062103, y: -0.0007675202, z: 0.00039075993, w: 0.98166335}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0027901905, y: -0.00000031119984, z: -0.0000009745194}
+    rotation: {x: 0.013510141, y: 0.16827573, z: -0.0565344, w: 0.9840247}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.015102832, y: 0.0030726034, z: 0.020330627}
+    rotation: {x: -0.6896512, y: 0.1487006, z: 0.6927375, w: -0.14961305}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.004513115, y: 0.0037693745, z: -0.06220734}
+    rotation: {x: -0.6326188, y: -0.076468065, z: 0.7542747, w: 0.15816377}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.0125316465, y: -7.105427e-16, z: 0}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.013901623, y: 1.4210854e-16, z: -2.3092638e-16}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.010604597, y: -3.5527135e-16, z: 0}
+    rotation: {x: 0.04355228, y: 0, z: 0, w: 0.99905115}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0005961695, y: 0.001293755, z: -0.064946115}
+    rotation: {x: -0.66288155, y: -0.09851675, z: 0.7277124, w: 0.14600414}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.017427364, y: -7.105427e-17, z: -8.8817837e-17}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.014816931, y: -1.4210854e-16, z: -1.7763567e-16}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.010604597, y: 1.4210854e-16, z: -5.684342e-16}
+    rotation: {x: 0.04355228, y: 0, z: 0, w: 0.99905115}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.002827863, y: 0.0032666193, z: -0.062783405}
+    rotation: {x: -0.6938526, y: -0.17527118, z: 0.6959894, w: 0.058714524}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.01786178, y: -7.105427e-17, z: 2.1316282e-16}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.014318294, y: -8.5265126e-16, z: 3.5527135e-16}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.010604597, y: 5.684342e-16, z: 4.973799e-16}
+    rotation: {x: 0.04355228, y: 0, z: 0, w: 0.99905115}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.004824621, y: 0.007992272, z: -0.0589067}
+    rotation: {x: 0.7503779, y: 0.16357166, z: -0.6402821, w: -0.01470279}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.009027419, y: 4.973799e-16, z: 2.1316282e-16}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.012075847, y: 2.842171e-16, z: 6.5725204e-16}
+    rotation: {x: 0, y: 0, z: -0.11746451, w: 0.9930771}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: -0.0049355095, y: 0.004598314, z: -0.021231724}
+    rotation: {x: -0.13309354, y: 0.5662181, z: 0.71906424, w: 0.3803023}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.020653937, y: -7.105427e-17, z: 7.105427e-17}
+    rotation: {x: 0.0018032208, y: 0.022967175, z: -0.06123102, w: 0.99785775}
+    scale: {x: 1, y: 1, z: 1}
+  - position: {x: 0.015900988, y: -1.0658141e-16, z: 4.973799e-16}
+    rotation: {x: -0.002311718, y: 0.0043568835, z: 0.037810437, w: 0.99927276}
+    scale: {x: 1, y: 1, z: 1}
+  frameRate: 24
+  wristInBlade: {x: 0.19105612, y: -0.2003597, z: -0.32945693}
+  bladeInHand: {x: -0.18320444, y: 0.38161588, z: 0.53204006, w: 0.73330706}

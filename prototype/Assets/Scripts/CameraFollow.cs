@@ -7,7 +7,7 @@ public class CameraFollow : MonoBehaviour
     public bool firstPerson;
     public float eyeHeight = 1.65f;
     public float distance = 7.5f;
-    public float height = 1.35f;
+    public float height = 1.22f;
     public float sensitivity = 140f;
     public float minPitch = -10f;
     public float maxPitch = 55f;
@@ -30,6 +30,7 @@ public class CameraFollow : MonoBehaviour
     Vector3 victoryPosition;
     Vector3 victorySmoothedPosition;
     float resultOffset;
+    float crowdDistance, crowdTarget, nextCrowdCheck;
     Quaternion victoryRotation;
     Renderer[] playerRenderers;
     UnityEngine.Rendering.ShadowCastingMode[] originalShadows;
@@ -208,12 +209,26 @@ public class CameraFollow : MonoBehaviour
         smoothed = Vector3.Lerp(smoothed, focus, 1f - Mathf.Exp(-followSmooth * dt));
 
         Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 pos = firstPerson ? target.position + Vector3.up * eyeHeight : smoothed - rot * Vector3.forward * distance;
+        Vector3 pos = target.position + Vector3.up * eyeHeight;
         if (!firstPerson)
         {
+            if (Time.unscaledTime >= nextCrowdCheck)
+            {
+                nextCrowdCheck = Time.unscaledTime + .20f;
+                int close = 0;
+                foreach (var enemy in Enemy.All)
+                {
+                    if (!enemy || enemy.IsDead || !enemy.isActiveAndEnabled) continue;
+                    if ((enemy.transform.position - target.position).sqrMagnitude < 28f && ++close >= 8) break;
+                }
+                // The closer default shows the costume. Only dense packs widen it.
+                crowdTarget = Mathf.InverseLerp(4f, 8f, close) * .90f;
+            }
+            crowdDistance = Mathf.Lerp(crowdDistance, crowdTarget, 1f - Mathf.Exp(-4f * dt));
+            float orbit = distance + crowdDistance;
             Vector3 direction = rot * Vector3.back;
-            float clear = ArenaGeometry.ClearDistance(smoothed, direction, distance, .20f);
-            pos = smoothed + direction * Mathf.Max(0f, clear - (clear < distance ? .12f : 0f));
+            float clear = ArenaGeometry.ClearDistance(smoothed, direction, orbit, .20f);
+            pos = smoothed + direction * Mathf.Max(0f, clear - (clear < orbit ? .12f : 0f));
         }
 
         // 方向性インパクトキックのバネ減衰

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.IO;
-using UnityChan;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -281,7 +280,7 @@ public static class TitleSceneBuilder
         // 石畳テラスと遠景の草原遺構を配置
         BuildSanctuaryScenery(worldRoot.transform, showcase);
 
-        // 主人公（揺れものSpringBone付きUnityChan）と魔剣を配置
+        // Use the same Astell prefab as battle.
         BuildHeroAndMagicSword(worldRoot.transform, showcase);
 
         // 空中に舞う少量の光粒パーティクル
@@ -409,119 +408,23 @@ public static class TitleSceneBuilder
         heroAnchor.SetParent(parent, false);
         showcase.heroRoot = heroAnchor;
         showcase.titleHeroPos = new Vector3(.60f, 0f, -2.65f);
-        showcase.titleHeroYaw = 204f;
+        showcase.titleHeroYaw = 189f;
         showcase.lobbyHeroPos = new Vector3(.48f, 0f, -2.65f);
         showcase.lobbyHeroYaw = 194f;
         heroAnchor.SetPositionAndRotation(showcase.titleHeroPos, Quaternion.Euler(0f, showcase.titleHeroYaw, 0f));
 
-        // 髪・ツインテール・スカートの揺れもの(SpringBone)を備えたUnityChanを配置し、ゲームと同じAnimatorControllerを設定
-        var charPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/UnityChan/Prefabs/unitychan_dynamic.prefab");
-        if (charPrefab == null)
-            charPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/unitychan Variant.prefab");
-
-        if (charPrefab != null)
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Astell/Astell Battle.prefab");
+        if (!prefab) throw new System.InvalidOperationException("Astell battle prefab is missing.");
+        var astell = (GameObject)PrefabUtility.InstantiatePrefab(prefab, heroAnchor);
+        foreach (var bone in astell.GetComponentsInChildren<Transform>(true))
         {
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(charPrefab);
-            model.transform.SetParent(heroAnchor, false);
-            model.transform.localPosition = Vector3.zero;
-            model.transform.localRotation = Quaternion.identity;
-
-            var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/animetors/Sample Animator Controller.controller");
-            var anim = model.GetComponent<Animator>();
-            if (anim != null && controller != null)
-                anim.runtimeAnimatorController = controller;
-
-            // 画面左下にデバッグGUIを描画するサンプルスクリプトを無効化
-            foreach (var mb in model.GetComponentsInChildren<MonoBehaviour>(true))
-            {
-                if (mb == null) continue;
-                string n = mb.GetType().Name;
-                if (n == "RandomWind" || n == "IdleChanger" || n == "FaceUpdate" || n == "IKCtrlRightHand")
-                    mb.enabled = false;
-            }
+            if (bone.name == "blade_C0_0_jnt") showcase.swordRoot = bone;
+            else if (bone.name == "blade_C0_5_jnt") showcase.swordTip = bone;
         }
-
-        // 2つの属性紋章宝玉を備えた魔剣モデルを構築
-        var swordPivot = new GameObject("Elemental Magic Sword").transform;
-        swordPivot.SetParent(parent, false);
-        swordPivot.position = heroAnchor.position + new Vector3(-.28f, 1.02f, -.12f);
-        showcase.swordRoot = swordPivot;
-
-        Mesh taperMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/materials/BattleScenery/Faceted Taper.asset");
-        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-
-        var goldMetal = new Material(urpLit) { name = "Sword Antique Gold", color = new Color(.84f, .68f, .36f) };
-        goldMetal.SetFloat("_Metallic", .72f);
-        goldMetal.SetFloat("_Smoothness", .68f);
-
-        var darkGrip = new Material(urpLit) { name = "Sword Grip", color = new Color(.14f, .16f, .22f) };
-        darkGrip.SetFloat("_Smoothness", .35f);
-
-        var bladeMat = new Material(urpLit) { name = "Sword Crystal Blade", color = new Color(.90f, .95f, 1f) };
-        bladeMat.SetFloat("_Metallic", .35f);
-        bladeMat.SetFloat("_Smoothness", .85f);
-        bladeMat.EnableKeyword("_EMISSION");
-        bladeMat.SetColor("_EmissionColor", new Color(.55f, .85f, .95f) * 1.1f);
-
-        var gemMat1 = new Material(urpLit) { name = "Primary Crest Gem", color = ElementUtil.GetColor(Element.Fire) };
-        gemMat1.EnableKeyword("_EMISSION");
-        gemMat1.SetColor("_EmissionColor", ElementUtil.GetColor(Element.Fire) * 2.5f);
-
-        var gemMat2 = new Material(urpLit) { name = "Secondary Crest Gem", color = ElementUtil.GetColor(Element.Wind) };
-        gemMat2.EnableKeyword("_EMISSION");
-        gemMat2.SetColor("_EmissionColor", ElementUtil.GetColor(Element.Wind) * 2.5f);
-
-        // 柄（グリップ＋ポメル）
-        SwordPart("Grip", swordPivot, PrimitiveType.Cylinder, null, new Vector3(0f, 0f, -.08f), new Vector3(90f, 0f, 0f), new Vector3(.028f, .095f, .028f), darkGrip);
-        SwordPart("Pommel", swordPivot, PrimitiveType.Sphere, taperMesh, new Vector3(0f, 0f, -.19f), new Vector3(-90f, 0f, 0f), new Vector3(.036f, .06f, .036f), goldMetal);
-
-        // 古金属の鍔（クロスガード）
-        SwordPart("Crossguard Center", swordPivot, PrimitiveType.Cube, null, new Vector3(0f, 0f, .03f), new Vector3(0f, 0f, 45f), new Vector3(.065f, .065f, .042f), goldMetal);
-        SwordPart("Crossguard Wing L", swordPivot, PrimitiveType.Cube, taperMesh, new Vector3(-.03f, 0f, .035f), new Vector3(0f, 0f, 90f), new Vector3(.026f, .16f, .022f), goldMetal);
-        SwordPart("Crossguard Wing R", swordPivot, PrimitiveType.Cube, taperMesh, new Vector3(.03f, 0f, .035f), new Vector3(0f, 0f, -90f), new Vector3(.026f, .16f, .022f), goldMetal);
-
-        // 刀身（先細りの多面クリスタルブレード）
-        var blade = SwordPart("Crystal Blade", swordPivot, PrimitiveType.Cube, taperMesh,
-            new Vector3(0f, 0f, .06f), new Vector3(90f, 0f, 0f),
-            taperMesh != null ? new Vector3(.048f, .96f, .016f) : new Vector3(.055f, .016f, .96f), bladeMat);
-        if (taperMesh == null) blade.transform.localPosition = new Vector3(0f, 0f, .54f);
-        showcase.bladeRenderer = blade;
-
-        // 刀身背面のゴールドスパイン
-        SwordPart("Blade Spine", swordPivot, PrimitiveType.Cube, null, new Vector3(0f, 0f, .24f), Vector3.zero, new Vector3(.020f, .022f, .38f), goldMetal);
-
-        // 鍔の左右に輝く「第1属性」「第2属性」二つの紋章コア宝玉
-        showcase.primaryGemRenderer = SwordPart("Primary Element Core", swordPivot, PrimitiveType.Sphere, taperMesh,
-            new Vector3(-.052f, .018f, .05f), new Vector3(90f, 0f, 0f), new Vector3(.026f, .055f, .026f), gemMat1);
-        showcase.secondaryGemRenderer = SwordPart("Secondary Element Core", swordPivot, PrimitiveType.Sphere, taperMesh,
-            new Vector3(.052f, -.018f, .05f), new Vector3(90f, 0f, 0f), new Vector3(.026f, .055f, .026f), gemMat2);
-
-        // 属性変更時に弾ける光の粒子エミッター
-        showcase.swordBurstParticles = BuildSwordBurstParticles(swordPivot);
-    }
-
-    static Renderer SwordPart(string name, Transform parent, PrimitiveType fallback, Mesh customMesh, Vector3 pos, Vector3 euler, Vector3 scale, Material mat)
-    {
-        GameObject go;
-        if (customMesh != null)
-        {
-            go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
-            go.GetComponent<MeshFilter>().sharedMesh = customMesh;
-        }
-        else
-        {
-            go = GameObject.CreatePrimitive(fallback);
-            go.name = name;
-            Object.DestroyImmediate(go.GetComponent<Collider>());
-        }
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = pos;
-        go.transform.localRotation = Quaternion.Euler(euler);
-        go.transform.localScale = scale;
-        var r = go.GetComponent<Renderer>();
-        r.sharedMaterial = mat;
-        r.shadowCastingMode = ShadowCastingMode.Off;
-        return r;
+        if (!showcase.swordRoot || !showcase.swordTip)
+            throw new System.InvalidOperationException("Astell sword joints are missing.");
+        showcase.authoredPose = AssetDatabase.LoadAssetAtPath<AstellNativePose>("Assets/Astell/AstellShowcase.asset");
+        showcase.swordBurstParticles = BuildSwordBurstParticles(showcase.swordRoot);
     }
 
     static ParticleSystem BuildAmbientMotes(Transform parent)

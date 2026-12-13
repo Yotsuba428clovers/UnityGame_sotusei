@@ -164,7 +164,8 @@ public class PlayerController : MonoBehaviour
         bool blocked = Locked || IsStaggered;
         Vector3 dir = blocked ? Vector3.zero : InputDirection();
 
-        if (DodgeReady && input.Dodge && (combat == null || combat.TryCancelForDodge()))
+        if (DodgeReady && (input.Dodge || (combat != null && combat.HasBufferedDodge)) &&
+            (combat == null || combat.TryCancelForDodge()))
         {
             nextDodge = Time.time + dodgeCooldown;
             BeginDodge(dir);

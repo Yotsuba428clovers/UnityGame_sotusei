@@ -26,7 +26,7 @@ public class EnemySpawner : MonoBehaviour
     bool bossReleased;
 
     // エンドレス用の出現管理
-    float nextEndlessSpawnAt;
+    float lastEndlessSpawnAt, nextEndlessSpawnAt;
     int endlessSpawnCounter;
     int lastEndlessBossPhase;
 
@@ -67,7 +67,8 @@ public class EnemySpawner : MonoBehaviour
             "∞ ENDLESS: Enemies surround you from all 360°! Survive and chain reactions as far as you can!",
             6.5f);
         SpawnRingAroundPlayer(12, 0);
-        nextEndlessSpawnAt = Time.time + 2.2f;
+        lastEndlessSpawnAt = Time.time;
+        nextEndlessSpawnAt = lastEndlessSpawnAt + 2.2f;
     }
 
     void Update()
@@ -116,9 +117,15 @@ public class EnemySpawner : MonoBehaviour
         }
 
         int targetAlive = Mathf.Min(28, 15 + (EndlessPhase - 1) * 2);
-        if (Enemy.All.Count >= targetAlive || Time.time < nextEndlessSpawnAt) return;
+        int alive = Enemy.All.Count;
+        if (alive >= targetAlive) return;
 
-        int batch = Mathf.Clamp(targetAlive - Enemy.All.Count, 3, 6);
+        // 大量撃破で残りが目標の1/3以下なら早めに補充。連続出現は最短0.65秒に制限する。
+        bool regroup = alive <= targetAlive / 3;
+        float readyAt = regroup ? lastEndlessSpawnAt + .65f : nextEndlessSpawnAt;
+        if (Time.time < readyAt) return;
+
+        int batch = Mathf.Min(targetAlive - alive, 6);
         int wardedCount = 0;
         if (EndlessPhase >= 2)
         {
@@ -126,14 +133,15 @@ public class EnemySpawner : MonoBehaviour
             for (int i = 0; i < batch; i++)
                 if (Random.value < wardChance) wardedCount++;
         }
-        SpawnRingAroundPlayer(batch, wardedCount);
+        SpawnRingAroundPlayer(batch, wardedCount, regroup);
 
         float interval = Mathf.Max(1.15f, 2.35f - (EndlessPhase - 1) * .16f);
-        nextEndlessSpawnAt = Time.time + interval;
+        lastEndlessSpawnAt = Time.time;
+        nextEndlessSpawnAt = lastEndlessSpawnAt + interval;
     }
 
     // プレイヤー周囲360°の安全な足場へバランスよく包囲スポーンさせる
-    void SpawnRingAroundPlayer(int count, int wardedCount)
+    void SpawnRingAroundPlayer(int count, int wardedCount, bool regroup = false)
     {
         float baseAngle = Random.Range(0f, 360f);
         float step = 360f / Mathf.Max(1, count);
@@ -141,6 +149,7 @@ public class EnemySpawner : MonoBehaviour
         {
             float angleDeg = baseAngle + step * i + Random.Range(-step * .28f, step * .28f);
             Vector3 spawnPos = FindSafeRingPointAroundPlayer(angleDeg, 9.5f, 15.5f);
+            if (regroup) spawnPos = FrontRefillPoint(spawnPos);
             int ward = 0;
             if (i < wardedCount)
                 ward = (EndlessPhase >= 4 && (endlessSpawnCounter % 3 == 0)) ? 2 : 1;
@@ -155,6 +164,23 @@ public class EnemySpawner : MonoBehaviour
             }
             SpawnAtWorldPosition(prefab, spawnPos, false, ward);
         }
+    }
+
+    // 一掃後の正面だけ、次の通常攻撃をコンボ猶予内に届かせやすくする。
+    // 先に通常通り抽選した位置を残し、手前の床・壁・見通しが悪ければ元の位置を使う。
+    Vector3 FrontRefillPoint(Vector3 original)
+    {
+        const float leadDistance = 10f;
+        Vector3 center = player.position;
+        Vector3 offset = Vector3.ProjectOnPlane(original - center, Vector3.up);
+        float distance = offset.magnitude;
+        if (distance <= leadDistance || Vector3.Dot(player.forward, offset) < distance * Mathf.Cos(75f * Mathf.Deg2Rad))
+            return original;
+
+        Vector3 lead = center + offset * (leadDistance / distance);
+        if (!TrySampleFloor(lead, out float y)) return original;
+        lead.y = y;
+        return HasObstacleClearance(lead, .95f) && ArenaGeometry.ClearPath(center, lead) ? lead : original;
     }
 
     void SpawnBossAroundPlayer()
