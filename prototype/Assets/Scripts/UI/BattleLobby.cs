@@ -95,6 +95,7 @@ public sealed class BattleLobby : MonoBehaviour
     Element first = Element.Fire;
     Element second = Element.Wind;
     int activeSlot;
+    bool padPrompts;
     SceneFlowUI flow;
     Font latinFont;
 
@@ -239,7 +240,8 @@ public sealed class BattleLobby : MonoBehaviour
             () => L("5 STEPS ▶", "5 STEPS ▶"), Cyan, null, StartTutorialImmediately);
 
         modeCards[1] = BuildModeCard(1, 48f, "02", "BATTLE",
-            () => L($"{GameManager.KillGoal}体を倒し、最後のボスを討てばクリア", $"Defeat {GameManager.KillGoal} enemies, then beat the boss to clear the stage"),
+            () => L($"{EnemySpawner.EnemiesPerWave}体ずつ{EnemySpawner.WaveCount}ウェーブ。最後にボスを倒せ",
+                $"Clear {EnemySpawner.WaveCount} waves of {EnemySpawner.EnemiesPerWave}, then defeat the boss"),
             () => L("編成へ進む ▶", "LOADOUT ▶"), Gold, meadowThumb, () => EnterPreparation(BattleMode.Standard));
 
         modeCards[2] = BuildModeCard(2, -128f, "03", "ENDLESS",
@@ -300,8 +302,10 @@ public sealed class BattleLobby : MonoBehaviour
         var footer = Rect(modeSelectRoot, "PS Control Footer", 126f, -366f, 488f, 34f);
         Slant(footer, "Bg", 0f, 0f, 488f, 34f, -10f, 0f, new Color(.04f, .06f, .10f, .84f)).raycastTarget = false;
         Slant(footer, "Rim", 0f, 0f, 488f, 34f, -10f, 0f, Hairline, true, 1f).raycastTarget = false;
-        BodyLabel(footer, "Hint", 4f, 0f, 464f, 24f, 13, Silver,
-            () => L("十字キー ↑↓：選択     ×：決定     ○：タイトルへ戻る", "D-PAD ↑↓: SELECT     ×: CONFIRM     ○: TITLE"),
+        BodyLabel(footer, "Hint", 4f, 0f, 464f, 26f, 16, White,
+            () => padPrompts
+                ? L("十字キー ↑↓：選択     ×：決定     ○：戻る", "D-PAD: SELECT     ×: CONFIRM     ○: BACK")
+                : L("↑↓：選択     Enter：決定     Esc：戻る", "↑↓: SELECT     Enter: CONFIRM     Esc: BACK"),
             TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
     }
 
@@ -381,7 +385,7 @@ public sealed class BattleLobby : MonoBehaviour
         var titleTxt = SharpText(root, "Title", -104f, 2f, 456f, 48f, 38, White, () => engTitle, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
         AddShadow(titleTxt.gameObject);
 
-        BodyLabel(root, "Subtitle", -82f, -44f, 504f, 26f, 15, Silver, subtitle, TextAnchor.MiddleLeft);
+        BodyLabel(root, "Subtitle", -8f, -44f, 648f, 30f, 19, White, subtitle, TextAnchor.MiddleLeft);
 
         // 視認性を強化した右側アクションピル（高さ 40px、文字 15px Bold）
         var pill = Rect(root, "Action Pill", 252f, 0f, 162f, 40f);
@@ -486,12 +490,12 @@ public sealed class BattleLobby : MonoBehaviour
 
         Sprite meadowThumb = LoadStageSprite("UI/StageThumb_Meadow");
         Sprite stormThumb = LoadStageSprite("UI/StageThumb_Storm");
-        BuildStageChip(0, -186f, 268f, 372f, 92f, "MEADOW SANCTUARY", L("草原の聖域 / 標準戦場", "Standard Arena"), meadowThumb);
-        BuildStageChip(1, 198f, 268f, 372f, 92f, "STORM CITADEL", L("雷嵐の城塞 / 上級戦場", "Hard Arena"), stormThumb);
+        BuildStageChip(0, -186f, 268f, 372f, 92f, meadowThumb);
+        BuildStageChip(1, 198f, 268f, 372f, 92f, stormThumb);
 
         // ── C. 2属性ビルド（ソケット2枠 + 4属性パレット + 推奨 + 反応プレビュー）
         SharpText(prepRoot, "Build Hdr", -216f, 198f, 340f, 22f, 13, Cyan,
-            () => L("02  ELEMENTS  /  2属性編成（L1・R1）", "02  ELEMENTAL LOADOUT (L1 / R1)"), TextAnchor.MiddleLeft, FontStyle.Bold);
+            () => L("02  ELEMENTS  /  2属性編成", "02  ELEMENTAL LOADOUT"), TextAnchor.MiddleLeft, FontStyle.Bold);
 
         var recRt = Rect(prepRoot, "Auto Rec Btn", 282f, 198f, 204f, 30f);
         var recBg = Slant(recRt, "Bg", 0f, 0f, 204f, 30f, -8f, -8f, new Color(.08f, .24f, .26f, .94f));
@@ -588,10 +592,10 @@ public sealed class BattleLobby : MonoBehaviour
         UiShine.Attach(depRt, new Color(1f, 1f, 1f, .40f), 3.0f);
 
         BuildMiniPsBadge(depRt, -318f, 0f, 34f, "×", PsCross);
-        SharpText(depRt, "Deploy Main", -64f, 10f, 440f, 38f, 31, Ink,
-            () => L("DEPLOY  /  出撃する", "DEPLOY TO BATTLE"), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
-        BodyLabel(depRt, "Deploy Sub", -18f, -22f, 532f, 22f, 14, new Color(.05f, .09f, .14f, .98f),
-            DeploymentGoal, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+        BodyLabel(prepRoot, "Deploy Sub", 6f, -274f, 744f, 30f, 21, Gold,
+            DeploymentGoal, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+        SharpText(depRt, "Deploy Main", 0f, 0f, 560f, 46f, 31, Ink,
+            () => L("出撃する", "DEPLOY TO BATTLE"), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
         SharpText(depRt, "Deploy Arrow", 324f, 0f, 44f, 42f, 28, Ink, () => "▶", TextAnchor.MiddleCenter, FontStyle.Bold);
 
         deployButton = depRt.gameObject.AddComponent<Button>();
@@ -706,7 +710,7 @@ public sealed class BattleLobby : MonoBehaviour
         s.navigation = new Navigation { mode = Navigation.Mode.None };
     }
 
-    void BuildStageChip(int idx, float x, float y, float w, float h, string eng, string sub, Sprite thumb)
+    void BuildStageChip(int idx, float x, float y, float w, float h, Sprite thumb)
     {
         BattleStage opt = (BattleStage)idx;
         var rt = Rect(prepRoot, "Stage " + opt, x, y, w, h);
@@ -741,9 +745,9 @@ public sealed class BattleLobby : MonoBehaviour
         rim.raycastTarget = false;
         stageRims[idx] = rim;
 
-        var tMain = SharpText(rt, "Title", -44f, 14f, 256f, 26f, 16, White, () => eng, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+        var tMain = SharpText(rt, "Title", -44f, 14f, 256f, 26f, 18, White, () => StageTitle(opt), TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
         AddShadow(tMain.gameObject);
-        BodyLabel(rt, "Sub", -44f, -14f, 256f, 22f, 13, Silver, () => sub, TextAnchor.MiddleLeft);
+        BodyLabel(rt, "Sub", -18f, -14f, 308f, 22f, 14, Silver, () => StageSummary(opt), TextAnchor.MiddleLeft);
 
         var btn = rt.gameObject.AddComponent<Button>();
         btn.targetGraphic = bg;
@@ -769,12 +773,12 @@ public sealed class BattleLobby : MonoBehaviour
         socketRings[slotIndex] = ring;
         socketCrests[slotIndex] = CrestIcon(rt, "Crest", -124f, 0f, 36f, Element.Fire);
 
-        // 常に SLOT 1 [L1] / SLOT 2 [R1] を明示し、編集中は「● 編集中」を併記
+        // 選択中の入力機器に合わせて、装備スロットの切替キーを表示する。
         socketBadges[slotIndex] = Box(rt, "Badge", 14f, 24f, 184f, 22f, Cyan);
         var st = BodyLabel(rt, "Slot State", 14f, 24f, 178f, 20f, 12, Ink,
             () =>
             {
-                string id = slotIndex == 0 ? "SLOT 1 [L1]" : "SLOT 2 [R1]";
+                string id = $"SLOT {slotIndex + 1} [{SlotKey(slotIndex)}]";
                 return activeSlot == slotIndex ? id + L("  ● 編集中", "  ● EDIT") : id;
             }, TextAnchor.MiddleCenter);
         st.fontStyle = FontStyle.Bold;
@@ -817,9 +821,9 @@ public sealed class BattleLobby : MonoBehaviour
             () =>
             {
                 bool s1 = first == elem, s2 = second == elem;
-                if (s1 && s2) return "★ L1 & R1";
-                if (s1) return "● SLOT 1 (L1)";
-                if (s2) return "● SLOT 2 (R1)";
+                if (s1 && s2) return "● SLOT 1 & 2";
+                if (s1) return "● SLOT 1";
+                if (s2) return "● SLOT 2";
                 return ElementEn(elem);
             }, TextAnchor.MiddleLeft, FontStyle.Bold);
 
@@ -854,6 +858,7 @@ public sealed class BattleLobby : MonoBehaviour
     // ─────────────────────────────────────────────────────────────────────────────
     public void Open()
     {
+        padPrompts = Gamepad.current != null;
         stage = BattleLoadout.SelectedStage;
         mode = BattleLoadout.SelectedMode == BattleMode.Tutorial ? BattleMode.Standard : BattleLoadout.SelectedMode;
         first = BattleLoadout.Primary;
@@ -883,7 +888,7 @@ public sealed class BattleLobby : MonoBehaviour
         TitleShowcaseStage.Instance?.ApplyLoadoutVisuals(first, second, false);
         Refresh();
         inputReadyAt = Time.unscaledTime + .20f;
-        SetFocusedMode(1, selectUi: true); // デフォルトは 02 BATTLE にフォーカス＆EventSystem選択
+        SetFocusedMode(mode == BattleMode.Endless ? 2 : 1, selectUi: true);
         UiSfx.Suppress(.28f);
 
         for (int i = 0; i < 3; i++)
@@ -1009,6 +1014,16 @@ public sealed class BattleLobby : MonoBehaviour
         if (Time.unscaledTime < inputReadyAt) return;
         var kb = Keyboard.current;
         var pad = Gamepad.current;
+        bool usePad = padPrompts && pad != null;
+        if (kb != null && kb.anyKey.wasPressedThisFrame) usePad = false;
+        else if (pad != null && (pad.dpad.ReadValue().sqrMagnitude > .25f || pad.leftStick.ReadValue().sqrMagnitude > .25f ||
+            pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame ||
+            pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame)) usePad = true;
+        if (padPrompts != usePad)
+        {
+            padPrompts = usePad;
+            Refresh();
+        }
 
         // 十字ボタン（D-Pad）／左スティック／キーボード矢印・WASD を統一読み取り（単発即応＋長押しリピート）
         ReadDirectionalInput(kb, pad, out int dx, out int dy);
@@ -1212,18 +1227,28 @@ public sealed class BattleLobby : MonoBehaviour
     }
 
     static string L(string ja, string en) => UiLanguage.Pick(ja, en);
-    static string StageTitle(BattleStage s) => s == BattleStage.Storm ? L("雷嵐の城塞", "STORM CITADEL") : L("草原の聖域", "MEADOW SANCTUARY");
+    internal static string StageTitle(BattleStage s) => s == BattleStage.Storm ? L("雷嵐の城塞", "STORM COURT") : L("草原遺構", "MEADOW RUINS");
+    string SlotKey(int i) => padPrompts ? (i == 0 ? "L1" : "R1") : (i == 0 ? "Q" : "E");
     static string ElementJa(Element e) => e switch { Element.Fire => "炎", Element.Ice => "氷", Element.Lightning => "雷", _ => "風" };
     static string ElementEn(Element e) => e switch { Element.Fire => "FIRE", Element.Ice => "ICE", Element.Lightning => "THUNDER", _ => "WIND" };
+
+    string StageSummary(BattleStage arena)
+    {
+        bool storm = arena == BattleStage.Storm;
+        string difficulty = storm ? L("上級", "Hard") : L("標準", "Standard");
+        int best = SaveManager.Load().BestScoreFor(arena, mode);
+        if (best > 0) return difficulty + L($"  /  自己ベスト {best:N0}点", $"  /  BEST {best:N0} pts");
+        if (!storm) return difficulty + L("  /  初めての方におすすめ", "  /  Start here");
+        return mode == BattleMode.Endless ? difficulty : difficulty + L("  /  最初から結界兵が出現", "  /  Wards from wave 1");
+    }
 
     string DeploymentGoal()
     {
         string goal = mode == BattleMode.Endless
-            ? L("ハイスコアに挑戦", "Chase a high score")
-            : L($"{GameManager.KillGoal}体撃破 → ボス討伐", $"{GameManager.KillGoal} foes, then the boss");
-        int best = SaveManager.Load().BestScoreFor(stage, mode);
-        string record = best > 0 ? L($"   /   自己ベスト {best:N0}", $"   /   BEST {best:N0}") : "";
-        return $"{StageTitle(stage)}   /   {goal}{record}";
+            ? L("生き延びてハイスコアを狙え", "Survive and beat your best")
+            : L($"{EnemySpawner.EnemiesPerWave}体ずつ{EnemySpawner.WaveCount}ウェーブを突破し、ボスを倒せ",
+                $"Clear {EnemySpawner.WaveCount} waves of {EnemySpawner.EnemiesPerWave}, then defeat the boss");
+        return $"{StageTitle(stage)}   /   {goal}";
     }
 
     static Sprite LoadStageSprite(string resourcePath)
@@ -1285,11 +1310,14 @@ public sealed class BattleLobby : MonoBehaviour
         var txt = new GameObject("Glyph", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
         txt.rectTransform.SetParent(rt, false);
         txt.rectTransform.sizeDelta = new Vector2(size, size);
-        txt.font = UiLanguage.JapaneseFont ?? latinFont;
-        txt.fontSize = Mathf.RoundToInt(size * .58f);
         txt.color = White;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.text = glyph;
+        refreshCallbacks.Add(() =>
+        {
+            txt.font = padPrompts ? (UiLanguage.JapaneseFont ?? latinFont) : latinFont;
+            txt.fontSize = padPrompts ? Mathf.RoundToInt(size * .58f) : (size > 30f ? 11 : 10);
+            txt.text = padPrompts ? glyph : (glyph == "×" ? "Enter" : "Esc");
+        });
         txt.raycastTarget = false;
     }
 

@@ -61,7 +61,8 @@ public class PlayerCombat : MonoBehaviour
     public float AttackSpeed => (WindBuffRemaining > 0f ? 1.25f : 1f) * (InWindDomain ? 1.35f : 1f) * PermanentUpgrades.SpeedMultiplier;
     public bool IsAttackActive => move != Move.None && !IsDead;
     public bool IsAttackPaused => Time.unscaledTime < impactPauseUntil;
-    public bool HasBufferedDodge => Time.unscaledTime < dodgeQueueUntil;
+    public bool HasBufferedDodge { get; private set; }
+    const float RecoveryBufferSeconds = .10f;
     public bool IsUltimateWindup => move == Move.Special && frame < timing.HitStart && !IsDead;
     public float UltimateWindupProgress => timing.HitStart > 0f ? Mathf.Clamp01(frame / timing.HitStart) : 1f;
     public Element UltimateElement => attackElement;
@@ -107,7 +108,6 @@ public class PlayerCombat : MonoBehaviour
     Element attackElement;
     Command queued;
     int queuedShiftSlot = -1;
-    float dodgeQueueUntil;
     float queueUntil, shiftQueueUntil, frame, speed, invincibleUntil, windBuffUntil, impactPauseUntil, shiftWindowUntil;
     float counterWindowUntil, lastJustDodgeStarted = -100f;
     int hits;
@@ -204,7 +204,22 @@ public class PlayerCombat : MonoBehaviour
     {
         queued = Command.None;
         queuedShiftSlot = -1;
-        dodgeQueueUntil = 0f;
+        HasBufferedDodge = false;
+    }
+
+    void OnDisable() => ClearBufferedInputs();
+    void OnApplicationFocus(bool focused)
+    {
+        if (!focused) ClearBufferedInputs();
+    }
+
+    // A defensive tap belongs only to this move, not to a wall-clock timer
+    // that can expire in slow motion. The controller holds the press direction.
+    void BufferDodge()
+    {
+        queued = Command.None;
+        queuedShiftSlot = -1;
+        HasBufferedDodge = true;
     }
 
     void UpdateAttack()
@@ -217,7 +232,18 @@ public class PlayerCombat : MonoBehaviour
 
         bool canReadInput = Application.isFocused;
         if (!canReadInput) ClearBufferedInputs();
-        if (!controller.DodgeReady) dodgeQueueUntil = 0f;
+        if (!controller.DodgeReady) HasBufferedDodge = false;
+
+        bool dodgePressed = canReadInput && input.Dodge && controller.DodgeReady;
+        float bufferFrames = RecoveryBufferSeconds * 30f * speed;
+        if (dodgePressed && !CanDodge && move != Move.Special &&
+            (IsAttackPaused || timing.DodgeStart - frame <= bufferFrames))
+            BufferDodge();
+        if ((dodgePressed || HasBufferedDodge) && CanDodge) return;
+
+        // Do not let an attack mash or shift consume a defensive reservation
+        // before its first legal cancel frame. Keep the attack clock running.
+        bool allowAttack = canReadInput && !HasBufferedDodge;
 
         // The attack clock freezes on contact, but Time.time keeps advancing.
         // Count only active attack ticks against already buffered commands.
@@ -227,7 +253,7 @@ public class PlayerCombat : MonoBehaviour
             if (queuedShiftSlot >= 0) shiftQueueUntil += Time.deltaTime;
         }
 
-        int elementStep = canReadInput ? input.ElementStep : 0;
+        int elementStep = allowAttack ? input.ElementStep : 0;
         if (elementStep != 0)
         {
             int requestedSlot = elementStep > 0 ? 1 : 0;
@@ -263,7 +289,7 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
-        Command command = !canReadInput ? Command.None :
+        Command command = !allowAttack ? Command.None :
             input.Heavy ? Command.Strong : input.Attack ? Command.Light :
             input.Special ? Command.Special : Command.None;
 
@@ -274,12 +300,21 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
-        bool dodgePressed = canReadInput && input.Dodge && controller.DodgeReady;
-        if (controller.IsDodging || ((dodgePressed || HasBufferedDodge) && CanDodge))
+        // Only a fresh basic-attack edge may cross the last 100 ms of recovery.
+        // Counter input above wins. Never spend a special from a stale press.
+        bool basicAttack = command == Command.Light || command == Command.Strong;
+        if (controller.IsDodging)
+        {
+            if (move == Move.None && basicAttack &&
+                (1f - controller.DodgeProgress) * controller.dodgeDuration <= RecoveryBufferSeconds)
+                queued = command;
             return;
+        }
 
         if (move == Move.None)
         {
+            if (command == Command.None) command = queued;
+            queued = Command.None;
             if (command == Command.Light) Begin(Move.Light1);
             else if (command == Command.Strong) Begin(Move.Strong);
             else if (command == Command.Special && Gauge >= maxGauge) Begin(Move.Special);
@@ -296,6 +331,13 @@ public class PlayerCombat : MonoBehaviour
             queued = command;
             queueUntil = Time.time + .27f;
         }
+        else if (basicAttack && move != Move.Special && previousFrame >= timing.ChainEnd &&
+                 timing.Duration - previousFrame <= bufferFrames)
+        {
+            // The chain window is over. Queue a new opener, never a late branch.
+            queued = command;
+            queueUntil = Time.time + RecoveryBufferSeconds + Time.deltaTime;
+        }
 
         if (frame > previousFrame && previousFrame < timing.HitEnd && frame >= timing.HitStart)
         {
@@ -310,13 +352,7 @@ public class PlayerCombat : MonoBehaviour
 
         // Capture Space / gamepad South even on the frame the stop starts.
         // Do not cancel early: wait for this move's existing DodgeStart.
-        if (dodgePressed && IsAttackPaused)
-        {
-            queued = Command.None;
-            queuedShiftSlot = -1;
-            // The longest contact-to-cancel gap is 9 attack frames at 30 Hz.
-            dodgeQueueUntil = impactPauseUntil + .34f;
-        }
+        if (dodgePressed && IsAttackPaused && !HasBufferedDodge) BufferDodge();
 
         if (queued != Command.None && frame >= timing.ChainStart && previousFrame < timing.ChainEnd)
         {
@@ -325,7 +361,9 @@ public class PlayerCombat : MonoBehaviour
         }
         else if (frame >= timing.Duration)
         {
-            FinishAttack();
+            if (queued == Command.Light) Begin(Move.Light1);
+            else if (queued == Command.Strong) Begin(Move.Strong);
+            else FinishAttack();
         }
     }
 
@@ -443,6 +481,7 @@ public class PlayerCombat : MonoBehaviour
     public bool TryCancelForDodge()
     {
         if (!CanDodge || CombatBlocked) return false;
+        ClearBufferedInputs();
         FinishAttack();
         return true;
     }
@@ -451,7 +490,8 @@ public class PlayerCombat : MonoBehaviour
     {
         if (move != Move.None) controller.SlowFor(0f, 1f);
         move = Move.None;
-        impactPauseUntil = dodgeQueueUntil = 0f;
+        impactPauseUntil = 0f;
+        HasBufferedDodge = false;
         if (anim != null && !IsDead) anim.speed = 1f;
         queued = Command.None;
         ApplySwordColor();

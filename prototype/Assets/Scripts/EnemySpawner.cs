@@ -63,8 +63,8 @@ public class EnemySpawner : MonoBehaviour
         lastEndlessBossPhase = 0;
         GameManager.Instance?.ShowBanner(UiLanguage.Pick("∞ エンドレス開始", "∞ ENDLESS START"), 1.35f);
         HUD.ShowTacticalGuide(
-            "∞ エンドレス：プレイヤーの周囲360°から敵が途切れず出現！ 限界まで斬り抜け！",
-            "∞ ENDLESS: Enemies surround you from all 360°! Survive and chain reactions as far as you can!",
+            "全方向から敵が出現。倒し続けてハイスコアを狙え",
+            "Enemies surround you. Keep fighting for a high score.",
             6.5f);
         SpawnRingAroundPlayer(12, 0);
         lastEndlessSpawnAt = Time.time;
@@ -105,8 +105,8 @@ public class EnemySpawner : MonoBehaviour
             if (EndlessPhase == 2)
             {
                 HUD.ShowTacticalGuide(
-                    "PHASE 2：周囲から結界兵が混ざり始めた！ 強攻撃 [△/G] 2回で結界を砕け！",
-                    "PHASE 2: Warded foes join the ambush — shatter them with 2 Strong hits [△/G]!",
+                    "結界兵が出現。強攻撃 [△] を2回当てて結界を破れ",
+                    "Warded foes! Break the ward with 2 heavy hits [△].",
                     6.0f);
             }
             else if (EndlessPhase % 3 == 0 && lastEndlessBossPhase != EndlessPhase && Enemy.Boss == null)
@@ -262,29 +262,30 @@ public class EnemySpawner : MonoBehaviour
         {
             if (Wave == 1)
                 HUD.ShowTacticalGuide(
-                    "WAVE 1：通常攻撃 [□] で一掃！ 強攻撃 [△] を2回当てると「属性反応」発動！",
-                    "WAVE 1: Clear foes with Light [□] — land 2 Strong hits [△] to trigger an Element Reaction!",
+                    "[□] 通常攻撃　[△] 強攻撃を2回当てると属性反応",
+                    "[□] Light attack    [△] 2 heavy hits trigger a reaction",
                     6.5f);
             else if (Wave == 2)
                 HUD.ShowTacticalGuide(
-                    "「結界兵」が出現！ 通常攻撃は無効 — 強攻撃 [△] を2回当てて属性反応で結界を砕け！",
-                    "WARDED FOE APPEARS! Normal hits bounce off — land 2 Strong hits [△] to shatter the ward!",
+                    "結界は通常攻撃を防ぐ。強攻撃 [△] を2回当てろ",
+                    "Wards block light attacks. Land 2 heavy hits [△].",
                     8.0f);
         }
         else if (Wave == 1)
         {
             HUD.ShowTacticalGuide(
-                "雷嵐の城塞：結界兵が最初から出現。強攻撃 [△] の2連撃で属性反応を起こし結界を破れ！",
-                "STORM COURT: Warded foes appear from Wave 1 — trigger Element Reactions with 2 Strong hits [△]!",
+                "結界兵には強攻撃 [△] を2回当てて結界を破れ",
+                "Break each ward with 2 heavy hits [△].",
                 6.5f);
         }
         else if (Wave == 3)
         {
             HUD.ShowTacticalGuide(
-                "警戒：結界を2回破る必要がある強化結界兵が出現！",
-                "ALERT: Elites with 2-segment wards have entered — trigger 2 reactions to shatter them!",
+                "強化結界兵が出現。属性反応を2回起こせ",
+                "Elite ward! Trigger 2 elemental reactions.",
                 6.0f);
         }
+        int vanguard = 0;
         for (int index = 0; index < EnemiesPerWave; index++)
         {
             int row = index / Columns;
@@ -300,7 +301,10 @@ public class EnemySpawner : MonoBehaviour
                     7f + wingIndex / 3 * 1.4f + flankDepth);
             }
             int ward = WardSegments(index);
-            Spawn(PickWaveEnemyPrefab(index, ward), offset, false, ward);
+            var prefab = PickWaveEnemyPrefab(index, ward);
+            int lead = Wave > 1 && slimePrefab != null && prefab == slimePrefab && ward == 0 && vanguard < 3
+                ? vanguard++ : -1;
+            Spawn(prefab, offset, false, ward, lead);
         }
     }
 
@@ -333,9 +337,52 @@ public class EnemySpawner : MonoBehaviour
         CameraFollow.Shake(.2f, .4f);
     }
 
-    void Spawn(GameObject prefab, Vector3 offset, bool boss, int wardSegments)
+    // Keep the authored formation. When the player has moved far away, let three
+    // existing unwarded slimes lead from alternating wings, then a split on Wave 4.
+    // Re-seat any slot that would materialise directly on the player or a neighbour.
+    Vector3 WaveSlot(Vector3 original, int lead)
+    {
+        Vector3 to = Vector3.ProjectOnPlane(original - player.position, Vector3.up);
+        Vector3 forward = Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized;
+        bool behind = Vector3.Dot(to, forward) < 0f;
+        bool tooClose = to.sqrMagnitude < (behind ? 5.5f * 5.5f : 4.5f * 4.5f);
+        bool distantLead = lead >= 0 && (behind || to.sqrMagnitude > 9f * 9f);
+        if (!tooClose && !distantLead && FreeSlot(original)) return original;
+
+        float wing = Wave == 2 ? -28f : Wave == 3 ? 28f : 0f;
+        float bearing = lead >= 0 ? wing + (lead - 1) * (Wave == 4 ? 38f : 16f)
+            : Mathf.Clamp(Vector3.SignedAngle(forward, to, Vector3.up), -60f, 60f);
+        for (int i = 0; i < 21; i++)
+        {
+            int slot = i % 7;
+            int side = slot % 2 == 0 ? 1 : -1;
+            float angle = bearing + side * ((slot + 1) / 2) * 22f;
+            if (Mathf.Abs(angle) > 82f) continue;
+            float radius = lead >= 0 ? 7.8f + (i / 7) * 1.6f : 5.8f + (i / 7) * 1.65f;
+            Vector3 point = player.position + Quaternion.Euler(0f, angle, 0f) * forward * radius;
+            if (!FreeSlot(point) || !TrySampleFloor(point, out float y)) continue;
+            if (Mathf.Abs(y - player.position.y) > 1.3f) continue;
+            point.y = y;
+            if (HasObstacleClearance(point, .95f) && ArenaGeometry.ClearPath(player.position, point))
+                return point;
+        }
+        return original; // retain the existing near-player safety fallback below
+    }
+
+    static bool FreeSlot(Vector3 point)
+    {
+        foreach (var other in Enemy.All)
+        {
+            Vector3 d = other.transform.position - point;
+            if (d.x * d.x + d.z * d.z < 1.3f * 1.3f) return false;
+        }
+        return true;
+    }
+
+    void Spawn(GameObject prefab, Vector3 offset, bool boss, int wardSegments, int lead = -1)
     {
         Vector3 position = stageOrigin + stageRotation * offset;
+        if (!boss && Wave > 1) position = WaveSlot(position, lead);
         if (TrySampleFloor(position, out float y)) position.y = y;
 
         // ゴーレム（ボス）や敵がプレイヤーと重なって出現し、物理押し出しで地面をすり抜けるのを防止

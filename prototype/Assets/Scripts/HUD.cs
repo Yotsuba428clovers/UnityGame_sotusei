@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using DG.Tweening;
 using DgEase = DG.Tweening.Ease;
 
@@ -95,6 +96,57 @@ public class HUD : MonoBehaviour
     static readonly Color PsSquare = new Color(.94f, .52f, .78f, 1f);
     static readonly Color PsCross = new Color(.44f, .74f, 1f, 1f);
     static readonly Color PsCircle = new Color(1f, .46f, .42f, 1f);
+
+    // Show one set of controls, following the last deliberate input. Don't let
+    // pointer-lock movement or a drifting stick flip keyboard hints back and forth.
+    readonly Text[] actionKeys = new Text[4], switchKeys = new Text[2];
+    static readonly string[] keyboardKeys = { "F", "G", "Space", "Z" };
+    static readonly string[] padKeys = { "□", "△", "×", "○" };
+    GameObject spaceBadge;
+    bool padPrompts;
+    string lastGuideText, lastCallout;
+
+
+    void UpdatePrompts(bool force = false)
+    {
+        var keys = Keyboard.current;
+        var pad = Gamepad.current;
+        bool usePad = pad != null && (force || padPrompts || keys == null);
+        if (keys != null && keys.anyKey.wasPressedThisFrame) usePad = false;
+        else if (pad != null && (pad.buttonWest.wasPressedThisFrame || pad.buttonNorth.wasPressedThisFrame ||
+                 pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame ||
+                 pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame ||
+                 pad.leftStick.ReadValue().sqrMagnitude > .25f || pad.rightStick.ReadValue().sqrMagnitude > .25f))
+            usePad = true;
+        if (!force && usePad == padPrompts) return;
+
+        padPrompts = usePad;
+        lastGuideText = lastCallout = null;
+        for (int i = 0; i < actionKeys.Length; i++)
+        {
+            actionKeys[i].text = (usePad ? padKeys : keyboardKeys)[i];
+            actionKeys[i].font = usePad ? UiLanguage.JapaneseFont : latinFont;
+        }
+        actionKeys[(int)ActionGlyph.Dodge].transform.parent.gameObject.SetActive(usePad);
+        spaceBadge.SetActive(!usePad);
+        switchKeys[0].text = usePad ? "L1" : "Q";
+        switchKeys[1].text = usePad ? "R1" : "E";
+    }
+
+    public static string TutorialKey(TutorialFocus action, int inactiveSlot)
+    {
+        bool pad = Instance && Instance.padPrompts;
+        var keys = pad ? padKeys : keyboardKeys;
+        switch (action)
+        {
+            case TutorialFocus.LightSquare: return keys[(int)ActionGlyph.Light];
+            case TutorialFocus.HeavyTriangle: return keys[(int)ActionGlyph.Heavy];
+            case TutorialFocus.DodgeCross: return keys[(int)ActionGlyph.Dodge];
+            case TutorialFocus.UltCircle: return keys[(int)ActionGlyph.Ultimate];
+            case TutorialFocus.SwitchL1R1: return pad ? (inactiveSlot == 0 ? "L1" : "R1") : (inactiveSlot == 0 ? "Q" : "E");
+            default: return "";
+        }
+    }
 
     // 直近反応ストリップ
     CanvasGroup reactionStrip;
@@ -346,6 +398,7 @@ public class HUD : MonoBehaviour
         BuildBottomLeftHealthUnit();
         BuildBottomCenterUltMeter();
         BuildBottomRightSkillDeck();
+        UpdatePrompts(true);
         BuildTopRightCoinAndFeed();
         BuildSlimComboGuide();
         BuildResultPanel();
@@ -378,9 +431,9 @@ public class HUD : MonoBehaviour
         var leftBlock = Slant("Wave Slant", header, new Vector2(-135f, 0f), new Vector2(202f, 42f), 12f, 12f, OwCyan);
         leftBlock.useHorizontalGradient = true;
         leftBlock.rightColor = new Color(.06f, .54f, .90f, .96f);
-        waveLabel = Label("Wave count", header, new Vector2(.5f, .5f), new Vector2(-135f, 0f), new Vector2(180f, 34f), 19, OwWhite, TextAnchor.MiddleCenter, false, true);
+        waveLabel = Label("Wave count", header, new Vector2(.5f, .5f), new Vector2(-135f, 0f), new Vector2(180f, 34f), 21, OwWhite, TextAnchor.MiddleCenter, false, true);
         waveLabel.fontStyle = FontStyle.BoldAndItalic;
-        objectiveLabel = Label("Current goal", header, new Vector2(.5f, .5f), new Vector2(100f, 0f), new Vector2(242f, 32f), 18, OwWhite, TextAnchor.MiddleCenter, false);
+        objectiveLabel = Label("Current goal", header, new Vector2(.5f, .5f), new Vector2(100f, 0f), new Vector2(242f, 34f), 21, OwWhite, TextAnchor.MiddleCenter, false);
         objectiveLabel.fontStyle = FontStyle.Bold;
         objectiveFill = Bar("Stage progress", header, new Vector2(.5f, .5f), new Vector2(0f, -25f), new Vector2(456f, 4f), OwCyan);
 
@@ -404,13 +457,13 @@ public class HUD : MonoBehaviour
         bossPanel.gameObject.SetActive(false);
 
         // 戦術ガイド帯（視界を遮らないスリム幅 600px）
-        var guideBox = Rect("Tactical guide", root, new Vector2(.5f, 1f), new Vector2(0f, -96f), new Vector2(600f, 32f));
+        var guideBox = Rect("Tactical guide", root, new Vector2(.5f, 1f), new Vector2(0f, -103f), new Vector2(600f, 32f));
         guideBackground = Slant("Guide bg", guideBox, Vector2.zero, new Vector2(600f, 32f), 10f, 10f, new Color(.04f, .07f, .12f, .86f)).rectTransform;
         guideStripe = Slant("Guide left", guideBox, new Vector2(-294f, 0f), new Vector2(7f, 32f), 10f, 10f, OwCyan).rectTransform;
         guideGroup = guideBox.gameObject.AddComponent<CanvasGroup>();
         guideGroup.alpha = 0f;
         guideGroup.blocksRaycasts = false;
-        guideLabel = Label("Guide text", guideBox, new Vector2(.5f, .5f), Vector2.zero, new Vector2(560f, 26f), 15, new Color(.94f, .98f, 1f), TextAnchor.MiddleCenter, false);
+        guideLabel = Label("Guide text", guideBox, new Vector2(.5f, .5f), Vector2.zero, new Vector2(564f, 34f), 19, new Color(.94f, .98f, 1f), TextAnchor.MiddleCenter, false);
 
         banner = Label("Battle banner", root, new Vector2(.5f, .5f), new Vector2(0f, 155f), new Vector2(1280f, 92f), 60, OwWhite, TextAnchor.MiddleCenter, true, true);
         banner.fontStyle = FontStyle.BoldAndItalic;
@@ -501,7 +554,7 @@ public class HUD : MonoBehaviour
 
         // 蓄積量は円弧だけで示し、満タン時には色に加えて文字も切り替える。
         ultElementCrest = ActionIcon("Ult Nova Crest", ultBtnRoot, new Vector2(0f, 9f), actionIcons != null ? 36f : 32f, ActionGlyph.Ultimate, OwGold);
-        ultKeyLabel = Label("Ult status", ultBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, -15f), new Vector2(56f, 20f), 14, OwWhite, TextAnchor.MiddleCenter, false);
+        ultKeyLabel = Label("Ult status", ultBtnRoot, new Vector2(.5f, .5f), new Vector2(0f, -15f), new Vector2(60f, 24f), 16, OwWhite, TextAnchor.MiddleCenter, false);
         ultKeyLabel.fontStyle = FontStyle.Bold;
     }
 
@@ -553,8 +606,12 @@ public class HUD : MonoBehaviour
             orbDiscs[slot] = Ring("Orb Disc", orb, 70f, new Color(.04f, .06f, .10f, .92f), 1f);
             orbRings[slot] = Ring("Orb Ring", orb, 72f, tint, .08f);
             orbCrests[slot] = Crest("Orb Crest", orb, new Vector2(0f, 4f), 32f, ElementCrestGraphic.FromElement(elem), tint);
-            orbNameLabels[slot] = Label("Orb Name", orb, new Vector2(.5f, .5f), new Vector2(0f, -66f), new Vector2(76f, 18f), 12, OwWhite, TextAnchor.MiddleCenter, true);
-            BuildPsShoulderBadge(orb, new Vector2(0f, -44f), 46f, 22f, slot == 0 ? "L1" : "R1", OwGold);
+            // Anchor both captions independently of the orb punch/idle scale.
+            var tag = Rect("Element key " + (slot + 1), root, new Vector2(1f, 0f), pos + Vector2.down * 58f, new Vector2(84f, 44f));
+            Slant("Key backing", tag, Vector2.zero, tag.sizeDelta, 4f, 4f, OwDark);
+            switchKeys[slot] = Label("Glyph", tag, new Vector2(.5f, .5f), new Vector2(0, 10f), new Vector2(66f, 24f), 18, OwGold, TextAnchor.MiddleCenter, false);
+            switchKeys[slot].fontStyle = FontStyle.Bold;
+            orbNameLabels[slot] = Label("Orb Name", tag, new Vector2(.5f, .5f), new Vector2(0, -10f), new Vector2(76f, 22f), 16, OwWhite, TextAnchor.MiddleCenter, false);
         }
 
         // 直近の反応記録ストリップ（L1/R1オーブの真上）
@@ -579,7 +636,7 @@ public class HUD : MonoBehaviour
         Slant("CallBg", spotlightCalloutRoot, Vector2.zero, new Vector2(196f, 38f), -10f, -10f, new Color(.035f, .075f, .135f, .96f)).raycastTarget = false;
         Slant("CallRim", spotlightCalloutRoot, Vector2.zero, new Vector2(196f, 38f), -10f, -10f, OwCyan, true, 2.2f).raycastTarget = false;
         Slant("CallTail", spotlightCalloutRoot, new Vector2(0f, -24f), new Vector2(18f, 11f), 9f, 9f, OwCyan).raycastTarget = false;
-        spotlightCalloutText = Label("CallText", spotlightCalloutRoot, new Vector2(.5f, .5f), Vector2.zero, new Vector2(182f, 28f), 17, OwWhite, TextAnchor.MiddleCenter, true, true);
+        spotlightCalloutText = Label("CallText", spotlightCalloutRoot, new Vector2(.5f, .5f), Vector2.zero, new Vector2(182f, 28f), 18, OwWhite, TextAnchor.MiddleCenter, false);
         spotlightCalloutText.fontStyle = FontStyle.Bold;
         spotlightRoot.gameObject.SetActive(false);
     }
@@ -597,21 +654,25 @@ public class HUD : MonoBehaviour
 
         float offset = diameter * .35f;
         var badge = Rect("PS Badge " + psGlyph, r, new Vector2(.5f, .5f), new Vector2(offset, -offset), new Vector2(29f, 29f));
-        Ring("Badge Disc", badge, 28f, new Color(.04f, .06f, .11f, .96f), 1f);
-        Ring("Badge Rim", badge, 30f, badgeColor, .12f);
-        var txt = Label("Glyph", badge, new Vector2(.5f, .5f), Vector2.zero, new Vector2(26f, 26f), 16, OwWhite, TextAnchor.MiddleCenter, false);
+        Ring("Badge Disc", badge, 32f, new Color(.04f, .06f, .11f, .96f), 1f);
+        Ring("Badge Rim", badge, 34f, badgeColor, .12f);
+        var txt = Label("Glyph", badge, new Vector2(.5f, .5f), Vector2.zero, new Vector2(30f, 30f), 20, OwWhite, TextAnchor.MiddleCenter, false);
+        actionKeys[(int)glyph] = txt;
+        txt.fontStyle = FontStyle.Bold;
+        if (glyph == ActionGlyph.Dodge)
+        {
+            // The keyboard's only long key needs a wider backing, not tiny type.
+            var tag = Rect("Space Key", r, new Vector2(.5f, .5f), new Vector2(0f, -36f), new Vector2(74f, 27f));
+            Slant("Backing", tag, Vector2.zero, tag.sizeDelta, 4f, 4f, OwDark);
+            Slant("Rim", tag, Vector2.zero, tag.sizeDelta, 4f, 4f, PsCross, true, 1.5f);
+            var key = Label("Glyph", tag, new Vector2(.5f, .5f), Vector2.zero, tag.sizeDelta, 18, OwWhite, TextAnchor.MiddleCenter, false);
+            key.text = keyboardKeys[(int)glyph];
+            key.fontStyle = FontStyle.Bold;
+            spaceBadge = tag.gameObject;
+        }
         txt.font = UiLanguage.JapaneseFont;
         txt.text = psGlyph;
         return r;
-    }
-
-    void BuildPsShoulderBadge(Transform parent, Vector2 pos, float width, float height, string glyph, Color rimColor)
-    {
-        var r = Rect("Shoulder " + glyph, parent, new Vector2(.5f, .5f), pos, new Vector2(width, height));
-        Slant("Bg", r, Vector2.zero, new Vector2(width, height), -6f, -6f, new Color(.04f, .06f, .11f, .95f));
-        Slant("Rim", r, Vector2.zero, new Vector2(width, height), -6f, -6f, rimColor, true, 1.4f);
-        var txt = Label("Glyph", r, new Vector2(.5f, .5f), Vector2.zero, new Vector2(width - 4f, height - 2f), 13, OwWhite, TextAnchor.MiddleCenter, false, true);
-        txt.text = glyph;
     }
 
     // ⑤ 取得直後のコインと、重要な戦闘通知
@@ -696,6 +757,7 @@ public class HUD : MonoBehaviour
             return;
         }
 
+        UpdatePrompts();
         float dt = Time.unscaledDeltaTime;
         float blend = 1f - Mathf.Exp(-12f * dt);
 
@@ -1018,7 +1080,7 @@ public class HUD : MonoBehaviour
                 orbRoots[i].localScale = Vector3.Lerp(orbRoots[i].localScale, Vector3.one * targetScale, blend);
             orbNameLabels[i].font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
             orbNameLabels[i].text = UiLanguage.Translate(ElementUtil.GetLabel(element));
-            orbNameLabels[i].color = shiftCue ? OwGold : (active ? OwWhite : new Color(.68f, .74f, .82f, .82f));
+            orbNameLabels[i].color = shiftCue ? OwGold : (active ? OwWhite : OwSilver);
         }
 
         UpdateTutorialSpotlight(blend, ready);
@@ -1059,7 +1121,8 @@ public class HUD : MonoBehaviour
         if (target == null) return;
 
         // 対象ボタンの中心へスポットライトを追従し、誘導バッジを発光リング直上（20pxギャップ）へピタリと密着
-        spotlightRoot.position = target.position;
+        spotlightRoot.anchorMin = spotlightRoot.anchorMax = target.anchorMin;
+        spotlightRoot.anchoredPosition = target.anchoredPosition;
         float t = Time.unscaledTime;
         float pulse = .5f + .5f * Mathf.Sin(t * 7.2f);
         float baseDia = Mathf.Max(target.rect.width, target.rect.height);
@@ -1072,10 +1135,12 @@ public class HUD : MonoBehaviour
 
         float bob = Mathf.Sin(t * 8.5f) * 5f;
         spotlightCalloutRoot.anchoredPosition = new Vector2(0f, baseDia * .5f + 44f + bob);
-        spotlightCalloutText.font = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-        spotlightCalloutText.text = string.IsNullOrEmpty(tutorialCallout)
-            ? UiLanguage.Pick("ここを押す！", "PRESS HERE!")
-            : tutorialCallout;
+        if (lastCallout != tutorialCallout)
+        {
+            lastCallout = tutorialCallout;
+            spotlightCalloutText.font = UiLanguage.JapaneseFont;
+            spotlightCalloutText.text = TutorialKey(tutorialFocus, inactiveOrbIdx) + "   " + tutorialCallout;
+        }
     }
 
     static void SetGroupAlpha(CanvasGroup cg, float target, float blend)
@@ -1089,11 +1154,11 @@ public class HUD : MonoBehaviour
         if (!BattleLoadout.IsTutorial && !player.IsDead && gm.State == GameManager.GameState.Playing)
         {
             if (player.IsCounterReady)
-                hint = UiLanguage.Pick("反撃  ·  F / G  または  □ / △", "COUNTER   F / G   or   □ / △");
+                hint = padPrompts ? UiLanguage.Pick("反撃  □ / △", "COUNTER  □ / △") : UiLanguage.Pick("反撃  F / G", "COUNTER  F / G");
             else if (player.IsShiftSlashReady)
-                hint = UiLanguage.Pick("切替斬り  ·  Q / E  または  L1 / R1", "SHIFT SLASH   Q / E   or   L1 / R1");
+                hint = padPrompts ? UiLanguage.Pick("切替斬り  L1 / R1", "SHIFT SLASH  L1 / R1") : UiLanguage.Pick("切替斬り  Q / E", "SHIFT SLASH  Q / E");
             else if (player.LightComboStep == 2)
-                hint = UiLanguage.Pick("属性フィニッシュ  ·  G / △", "FINISHER   G / △");
+                hint = padPrompts ? UiLanguage.Pick("属性フィニッシュ  △", "FINISHER  △") : UiLanguage.Pick("属性フィニッシュ  G", "FINISHER  G");
         }
         if (comboGuideRoot.activeSelf != (hint != null)) comboGuideRoot.SetActive(hint != null);
         if (hint != null) comboHint.text = hint;
@@ -1130,10 +1195,12 @@ public class HUD : MonoBehaviour
         guideGroup.alpha = Mathf.MoveTowards(guideGroup.alpha, target, dt * 4.5f);
         if (guideGroup.alpha <= .01f) return;
         string text = UiLanguage.Pick(guideJa, guideEn);
-        Font body = UiLanguage.English ? latinFont : UiLanguage.JapaneseFont;
-        if (guideLabel.text == text && guideLabel.font == body) return;
-        guideLabel.font = body;
-        guideLabel.text = text;
+        if (lastGuideText == text) return;
+        lastGuideText = text;
+        guideLabel.font = UiLanguage.English && !padPrompts ? latinFont : UiLanguage.JapaneseFont;
+        guideLabel.text = text.Replace("[△/G]", "[△]");
+        if (!padPrompts)
+            guideLabel.text = guideLabel.text.Replace("[□]", "[F]").Replace("[△]", "[G]");
         // 雷嵐の城塞など、説明が折り返すときだけ背景を広げる。
         float height = Mathf.Max(32f, Mathf.Ceil(guideLabel.preferredHeight) + 8f);
         guideBackground.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);

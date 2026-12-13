@@ -113,6 +113,17 @@ public sealed class FieldAtmosphereController : MonoBehaviour
         if (moteMat.HasProperty("_Surface")) moteMat.SetFloat("_Surface", 1f);
         if (moteMat.HasProperty("_Blend")) moteMat.SetFloat("_Blend", 2f);
 
+        // Runtime-created URP materials do not get the inspector's blend setup.
+        // Respect the radial texture's alpha and never write a square into depth.
+        moteMat.SetOverrideTag("RenderType", "Transparent");
+        moteMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        if (moteMat.HasProperty("_SrcBlend"))
+            moteMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (moteMat.HasProperty("_DstBlend"))
+            moteMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+        if (moteMat.HasProperty("_ZWrite")) moteMat.SetFloat("_ZWrite", 0f);
+        moteMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
         var go = new GameObject("Field Ambient Motes");
         go.transform.SetParent(transform, false);
         go.transform.position = new Vector3(0f, 3.2f, 2f);
@@ -157,6 +168,7 @@ public sealed class FieldAtmosphereController : MonoBehaviour
         colLife.color = grad;
 
         var psr = go.GetComponent<ParticleSystemRenderer>();
+        psr.maxParticleSize = .032f; // Limit foreground motes near the lens.
         psr.sharedMaterial = moteMat;
         psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }

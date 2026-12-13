@@ -23,6 +23,8 @@ public static class Fx
     // Cartoon FX Remaster の自動カメラシェイクと突然の Destroy（ClearBehavior）を無効化し、統一フェードアウトへ委ねる
     static void PrepareThirdPartyComponents(GameObject go)
     {
+        // A previous cast can still be alive when slow-motion portraits start.
+        EnemyCutInVisibility.Track(go);
         var comps = go.GetComponentsInChildren<MonoBehaviour>(true);
         for (int i = 0; i < comps.Length; i++)
         {
@@ -214,6 +216,7 @@ public sealed class FxSmoothFadeOut : MonoBehaviour
     float elapsed;
     float fadeElapsed;
     float prevAlpha = 1f;
+    Renderer transientRenderer;
 
     public void RegisterOwnedMaterial(Material m)
     {
@@ -222,6 +225,7 @@ public sealed class FxSmoothFadeOut : MonoBehaviour
 
     public void ScheduleFade(float delaySeconds, float durationSeconds)
     {
+        transientRenderer = GetComponentInChildren<Renderer>(true);
         scheduled = true;
         fadeDelay = Mathf.Max(0.08f, delaySeconds);
         fadeDuration = Mathf.Max(0.22f, durationSeconds);
@@ -279,7 +283,10 @@ public sealed class FxSmoothFadeOut : MonoBehaviour
 
     void Update()
     {
-        float dt = Time.deltaTime;
+        // Hidden one-shots should expire during the next slow-motion portrait,
+        // not reappear over a different element. Pausing still freezes the effect.
+        bool hidden = transientRenderer && transientRenderer.forceRenderingOff;
+        float dt = hidden && Time.timeScale > 0f ? Time.unscaledDeltaTime : Time.deltaTime;
         if (!fading)
         {
             if (!scheduled) return;

@@ -102,7 +102,7 @@ public class Enemy : MonoBehaviour
     static int effectFrame = -1, damagePopups, deathEffects;
     static float nextGlobalEnemySwing;
     CombatPulse activeGlint;
-    float airTime, airHeight, airOffset;
+    float airTime, airHeight, airOffset, lungeGroundY;
     float impactPauseUntil;
     float nextAttack, stunUntil, slowUntil, burnUntil, flashUntil, frozenUntil;
     float nextScorchTick;
@@ -143,7 +143,7 @@ public class Enemy : MonoBehaviour
         if (attack != null) StopCoroutine(attack);
         attack = null;
         IsLungeWindup = false;
-        IsLungeDashing = false;
+        if (IsLungeDashing) LandLunge();
         ClearWarning();
     }
 
@@ -274,7 +274,9 @@ public class Enemy : MonoBehaviour
         Vector3 dir = dist > 0.01f ? to / dist : transform.forward;
         bool stunned = Time.time < stunUntil || airTime > 0f;
 
-        Vector3 move = IsFrozen ? Vector3.zero : knockVel + Separation();
+        // Keep a committed dash on its indicated track instead of drifting with the pack.
+        // A strike can still knock the attacker away or interrupt it.
+        Vector3 move = IsFrozen ? Vector3.zero : knockVel + (IsLungeDashing ? Vector3.zero : Separation());
         // イージング指数減衰（EaseOut）：初速で勢いよく吹き飛び、摩擦で滑らかに減速停止する
         knockVel = Vector3.Lerp(knockVel, Vector3.zero, 1f - Mathf.Exp(-10.5f * Time.deltaTime));
         if (knockVel.sqrMagnitude < .04f) knockVel = Vector3.zero;
@@ -534,6 +536,8 @@ public class Enemy : MonoBehaviour
         }
 
         // 予兆中は低く身を屈めながらターゲット方向へ微追尾
+        Vector3 pathOrigin = transform.position;
+        float pathEnd = lungeDistance;
         for (float t = 0f; t < windup; t += Time.deltaTime)
         {
             if (IsDead || IsFrozen) { CancelAttack(); yield break; }
@@ -548,12 +552,10 @@ public class Enemy : MonoBehaviour
             }
             // Follow the actual aim, including its final locked phase. A wall can stop
             // the wolf before bites activate, in which case the path becomes a disk.
+            pathOrigin = transform.position;
+            pathEnd = ClearLungeDistance(lungeDir, lungeDistance);
             if (activeWarning)
-            {
-                float end = ClearLungeDistance(lungeDir, lungeDistance);
-                float start = Mathf.Min(end, lungeDistance * BiteStart);
-                activeWarning.SetLungePath(transform.position, lungeDir, start, end);
-            }
+                activeWarning.SetLungePath(pathOrigin, lungeDir, Mathf.Min(pathEnd, lungeDistance * BiteStart), pathEnd);
             yield return null;
         }
 
@@ -568,18 +570,21 @@ public class Enemy : MonoBehaviour
         const float dashDuration = .20f;
         float dashSpeed = lungeDistance / dashDuration;
         bool hitPlayer = false;
-        float baseY = transform.position.y;
+        lungeGroundY = transform.position.y;
+        float remaining = pathEnd;
 
         for (float t = 0f; t < dashDuration; t += Time.deltaTime)
         {
             if (IsDead || IsFrozen) break;
             float p = Mathf.Clamp01(t / dashDuration);
-            float stepDist = dashSpeed * Time.deltaTime;
+            // A partial last frame must never extend the bite past the previewed end.
+            float stepDist = Mathf.Min(remaining, dashSpeed * Time.deltaTime);
+            remaining -= stepDist;
             float clear = ClearLungeDistance(lungeDir, stepDist);
             Vector3 nextPos = transform.position + lungeDir * clear;
-            if (ArenaGeometry.SampleMeadowFloor(nextPos, out var floor)) baseY = floor.point.y;
+            if (ArenaGeometry.SampleMeadowFloor(nextPos, out var floor)) lungeGroundY = floor.point.y;
             float jumpArc = Mathf.Sin(p * Mathf.PI) * .48f;
-            nextPos.y = baseY + jumpArc;
+            nextPos.y = lungeGroundY + jumpArc;
             transform.position = nextPos;
 
             // 突進途中の噛みつき当たり判定（1回のみヒット）
@@ -587,7 +592,12 @@ public class Enemy : MonoBehaviour
             {
                 Vector3 toPlayer = player.transform.position - transform.position;
                 toPlayer.y = 0f;
-                if (toPlayer.magnitude <= BiteRadius && ArenaGeometry.ClearPath(transform.position, player.transform.position))
+                // Knockback may displace a wolf, but cannot redirect its bite outside the last warning.
+                Vector3 fromPath = Vector3.ProjectOnPlane(player.transform.position - pathOrigin, Vector3.up);
+                float along = Mathf.Clamp(Vector3.Dot(fromPath, lungeDir), Mathf.Min(pathEnd, lungeDistance * BiteStart), pathEnd);
+                if (toPlayer.sqrMagnitude <= BiteRadius * BiteRadius &&
+                    (fromPath - lungeDir * along).sqrMagnitude <= BiteRadius * BiteRadius &&
+                    ArenaGeometry.ClearPath(transform.position, player.transform.position))
                 {
                     hitPlayer = true;
                     DamagePlayer();
@@ -597,10 +607,7 @@ public class Enemy : MonoBehaviour
         }
 
         // 着地＆牙スラッシュのフィニッシュ表現
-        Vector3 landPos = transform.position;
-        if (ArenaGeometry.SampleMeadowFloor(landPos, out var landFloor)) landPos.y = landFloor.point.y;
-        transform.position = landPos;
-        IsLungeDashing = false;
+        LandLunge();
         squash?.Squash(.16f);
 
         if (!hitPlayer && !IsDead)
@@ -610,6 +617,16 @@ public class Enemy : MonoBehaviour
 
         yield return new WaitForSeconds(attackRecovery);
         attack = null;
+    }
+
+    // Storm Court does not use the MeadowFloor layer; restore the takeoff plane there.
+    // This also runs if a freeze, launch or interruption cancels the coroutine midair.
+    void LandLunge()
+    {
+        Vector3 p = transform.position;
+        p.y = ArenaGeometry.SampleMeadowFloor(p, out var floor) ? floor.point.y : lungeGroundY;
+        transform.position = p;
+        IsLungeDashing = false;
     }
 
     // 凍結: 動けず、攻撃もできない(ボスは凍結時間が短い)

@@ -26,8 +26,9 @@ public sealed class TutorialManager : MonoBehaviour
     Canvas uiCanvas;
     RectTransform cardRoot;
     CanvasGroup cardGroup;
-    Text stepBadgeText, titleText, descText, progressText, keyPrimaryText, keyPcText, psGlyphText;
-    BattleRingGraphic psGlyphRim;
+    Text stepBadgeText, titleText, descText, progressText, keyPrimaryText, keyText;
+    HUD.TutorialFocus focus;
+    bool cardEnglish;
     Image progressFill;
     readonly Image[] stepDots = new Image[TotalSteps];
     readonly BattleRingGraphic[] hitPips = new BattleRingGraphic[3];
@@ -118,8 +119,8 @@ public sealed class TutorialManager : MonoBehaviour
             hitPips[p] = ring;
         }
 
-        titleText = MakeText("Title", cardRoot, new Vector2(0f, 1f), new Vector2(24f, -72f), new Vector2(316f, 34f), 24, White, jpFont, TextAnchor.MiddleLeft, FontStyle.Bold);
-        descText = MakeText("Desc", cardRoot, new Vector2(0f, 1f), new Vector2(24f, -120f), new Vector2(394f, 58f), 16, Silver, jpFont, TextAnchor.UpperLeft, FontStyle.Normal);
+        titleText = MakeText("Title", cardRoot, new Vector2(0f, 1f), new Vector2(24f, -65f), new Vector2(320f, 34f), 23, White, jpFont, TextAnchor.MiddleLeft, FontStyle.Bold);
+        descText = MakeText("Desc", cardRoot, new Vector2(0f, 1f), new Vector2(24f, -109f), new Vector2(394f, 58f), 19, White, jpFont, TextAnchor.UpperLeft, FontStyle.Normal);
         descText.horizontalOverflow = HorizontalWrapMode.Wrap;
 
         // 進捗バー
@@ -128,18 +129,11 @@ public sealed class TutorialManager : MonoBehaviour
         progressFill = MakeBox("Prog Fill", track.transform, new Vector2(0f, .5f), Vector2.zero, new Vector2(0f, 6f), Emerald);
         progressFill.rectTransform.pivot = new Vector2(0f, .5f);
 
-        // 下段のPSボタン強調キーガイド帯（左にPSボタンバッジ＋主操作、右に控えめなPC補助）
-        var keyBar = MakeBox("Key Band", cardRoot, new Vector2(0f, 0f), new Vector2(24f, 26f), new Vector2(384f, 36f), new Color(.06f, .11f, .19f, .94f));
+        // 下段は現在の操作方法と、次に押すキーだけ。
+        var keyBar = MakeBox("Key Band", cardRoot, new Vector2(0f, 0f), new Vector2(24f, 30f), new Vector2(384f, 42f), new Color(.06f, .11f, .19f, .94f));
         keyBar.rectTransform.pivot = new Vector2(0f, .5f);
-        var psCircle = MakeRect("PS Key Badge", keyBar.transform, new Vector2(0f, .5f), new Vector2(24f, 0f), new Vector2(28f, 28f));
-        var psDisc = psCircle.gameObject.AddComponent<BattleRingGraphic>();
-        psDisc.thickness = 1f; psDisc.color = new Color(.03f, .05f, .09f, .98f); psDisc.raycastTarget = false;
-        psGlyphRim = MakeRect("PS Key Rim", psCircle, new Vector2(.5f, .5f), Vector2.zero, new Vector2(30f, 30f)).gameObject.AddComponent<BattleRingGraphic>();
-        psGlyphRim.thickness = .14f; psGlyphRim.color = new Color(.94f, .52f, .78f, 1f); psGlyphRim.raycastTarget = false;
-        psGlyphText = MakeText("PS Glyph", psCircle, new Vector2(.5f, .5f), Vector2.zero, new Vector2(26f, 26f), 15, White, jpFont, TextAnchor.MiddleCenter, FontStyle.Bold);
-
-        keyPrimaryText = MakeText("Key Primary", keyBar.transform, new Vector2(0f, .5f), new Vector2(48f, 0f), new Vector2(190f, 28f), 15, White, jpFont, TextAnchor.MiddleLeft, FontStyle.Bold);
-        keyPcText = MakeText("Key PC", keyBar.transform, new Vector2(1f, .5f), new Vector2(-12f, 0f), new Vector2(144f, 24f), 12, new Color(.58f, .67f, .76f, 1f), jpFont, TextAnchor.MiddleRight, FontStyle.Normal);
+        keyText = MakeText("Current Key", keyBar.transform, new Vector2(0f, .5f), new Vector2(5f, 0f), new Vector2(84f, 36f), 23, Gold, jpFont, TextAnchor.MiddleCenter, FontStyle.Bold);
+        keyPrimaryText = MakeText("Action", keyBar.transform, new Vector2(0f, .5f), new Vector2(98f, 0f), new Vector2(274f, 36f), 20, White, jpFont, TextAnchor.MiddleLeft, FontStyle.Bold);
 
         // 完了オーバーレイ（初期非表示）
         BuildCompleteOverlay(go.transform, dispFont, jpFont);
@@ -236,71 +230,36 @@ public sealed class TutorialManager : MonoBehaviour
         if (step == 1)
         {
             EnsureTrainingEnemies(2, true, 320f, 3.8f);
-            SetCard("STEP 01 / 05",
-                UiLanguage.Pick("基本攻撃（3段連撃）", "LIGHT COMBO ATTACK"),
-                UiLanguage.Pick("通常攻撃を連続で当ててコンボを繋げよう。\nまずは敵に3回ヒットさせよう！", "Strike enemies with Light Attack 3 times to practice your combo!"),
-                "□", new Color(.94f, .52f, .78f, 1f),
-                UiLanguage.Pick("連打で3段コンボ", "3-Hit Combo"),
-                UiLanguage.Pick("PC: 左クリック / J", "PC: LMB / J"),
-                0, 3);
-            HUD.SetTutorialSpotlight(HUD.TutorialFocus.LightSquare, UiLanguage.Pick("□ を連打！", "PRESS □!"), 1, TotalSteps);
         }
         else if (step == 2)
         {
             EnsureTrainingEnemies(2, true, 380f, 3.6f);
-            SetCard("STEP 02 / 05",
-                UiLanguage.Pick("属性強攻撃（元素付着）", "ELEMENTAL HEAVY ATTACK"),
-                UiLanguage.Pick("強攻撃を当てると魔剣の属性を敵へ付与できる。\n△ ボタンで1回ヒットさせよう！", "Heavy Attack imbues enemies with your blade element. Land 1 Heavy hit!"),
-                "△", new Color(.30f, .92f, .68f, 1f),
-                UiLanguage.Pick("属性強攻撃", "Elemental Heavy"),
-                UiLanguage.Pick("PC: 右クリック / K", "PC: RMB / K"),
-                0, 1);
-            HUD.SetTutorialSpotlight(HUD.TutorialFocus.HeavyTriangle, UiLanguage.Pick("△ で属性攻撃！", "PRESS △!"), 2, TotalSteps);
         }
         else if (step == 3)
         {
             EnsureTrainingEnemies(2, true, 440f, 3.6f);
             if (player != null && Enemy.All.Count > 0 && Enemy.All[0] != null && !Enemy.All[0].PrimedElement.HasValue)
                 Enemy.All[0].ApplyElementHit(player.CurrentElement, 1f, Vector3.zero, player, false);
-            SetCard("STEP 03 / 05",
-                UiLanguage.Pick("属性切替 ＆ 属性反応", "ELEMENT SHIFT & REACTION"),
-                UiLanguage.Pick("L1 / R1 で別属性へ切り替え、△ を当てて\n強力な「属性反応」を発動しよう！", "Switch elements with L1 / R1, then strike with △ for an Element Reaction!"),
-                "R1", Gold,
-                UiLanguage.Pick("切替 → △ で反応", "Switch → △ React"),
-                UiLanguage.Pick("PC: Q / E → 右クリック", "PC: Q / E → RMB"),
-                0, 2);
-            HUD.SetTutorialSpotlight(HUD.TutorialFocus.SwitchL1R1, UiLanguage.Pick("まず属性切替！", "SWITCH FIRST!"), 3, TotalSteps);
         }
         else if (step == 4)
         {
             EnsureTrainingEnemies(2, false, 360f, 1.8f);
-            SetCard("STEP 04 / 05",
-                UiLanguage.Pick("回避アクション", "DODGE & EVASION"),
-                UiLanguage.Pick("× ボタンで素早くステップ回避しよう。\n攻撃直前の回避で反撃チャンスが発生！", "Press × to dodge! Dodging right before impact triggers a counter window."),
-                "×", new Color(.44f, .74f, 1f, 1f),
-                UiLanguage.Pick("ステップ回避", "Step Dodge"),
-                UiLanguage.Pick("PC: Space / Shift", "PC: Space / Shift"),
-                0, 2);
-            HUD.SetTutorialSpotlight(HUD.TutorialFocus.DodgeCross, UiLanguage.Pick("× で回避！", "DODGE ×!"), 4, TotalSteps);
         }
         else if (step == 5)
         {
             if (player != null) player.FillGaugeForTutorial();
             SpawnUltTargetCluster();
-            SetCard("STEP 05 / 05",
-                UiLanguage.Pick("必殺技・アルティメット", "ULTIMATE SKILL"),
-                UiLanguage.Pick("ゲージがMAXになった！\n○ ボタンでアルティメットを発動して敵を一掃しよう！", "ULT Gauge is FULL! Press ○ to unleash your Ultimate Skill!"),
-                "○", new Color(1f, .46f, .42f, 1f),
-                UiLanguage.Pick("必殺技を発動！", "Unleash ULT!"),
-                UiLanguage.Pick("PC: R / F", "PC: R / F"),
-                0, 1);
-            HUD.SetTutorialSpotlight(HUD.TutorialFocus.UltCircle, UiLanguage.Pick("○ で必殺技発動！", "UNLEASH ○!"), 5, TotalSteps);
         }
+        RefreshCard();
+        UpdateProgress(0, step == 1 ? 3 : (step == 3 || step == 4 ? 2 : 1));
     }
 
     void Update()
     {
         if (tutorialCompleted || stepAdvancing || player == null || gm == null || SettingsMenu.BlocksGameplay) return;
+
+        if (cardEnglish != UiLanguage.English) RefreshCard();
+        keyText.text = HUD.TutorialKey(focus, 1 - player.ActiveSlot);
 
         // 練習相手が全滅してしまったら即補充（Step 5 は除く）
         if (CurrentStep >= 1 && CurrentStep <= 4 && AliveEnemies() == 0)
@@ -327,7 +286,7 @@ public sealed class TutorialManager : MonoBehaviour
                 if (!switchedInStep3 && player.LastSwitchAt > stepStartTime)
                 {
                     switchedInStep3 = true;
-                    HUD.SetTutorialSpotlight(HUD.TutorialFocus.HeavyTriangle, UiLanguage.Pick("△ で属性反応！", "TRIGGER △!"), 3, TotalSteps);
+                    RefreshCard();
                     UiSfx.Play(UiSfx.Kind.Tab);
                 }
                 int reacts = gm.ReactionsTriggered - stepStartReactions;
@@ -419,16 +378,49 @@ public sealed class TutorialManager : MonoBehaviour
         return n;
     }
 
-    void SetCard(string badge, string title, string desc, string psGlyph, Color psColor, string keyPrimary, string keyPc, int cur, int max)
+    void RefreshCard()
     {
-        if (stepBadgeText != null) stepBadgeText.text = badge;
-        if (titleText != null) titleText.text = title;
-        if (descText != null) descText.text = desc;
-        if (psGlyphText != null) psGlyphText.text = psGlyph;
-        if (psGlyphRim != null) { psGlyphRim.color = psColor; psGlyphRim.SetVerticesDirty(); }
-        if (keyPrimaryText != null) keyPrimaryText.text = keyPrimary;
-        if (keyPcText != null) keyPcText.text = keyPc;
-        UpdateProgress(cur, max);
+        cardEnglish = UiLanguage.English;
+        stepBadgeText.text = $"STEP {CurrentStep:00} / {TotalSteps:00}";
+        switch (CurrentStep)
+        {
+            case 1:
+                SetCard(HUD.TutorialFocus.LightSquare, UiLanguage.Pick("通常攻撃", "Light attack"),
+                    UiLanguage.Pick("敵に近づいて、攻撃を3回当てよう。", "Get close and land 3 light hits."),
+                    UiLanguage.Pick("連続で攻撃", "Attack repeatedly"));
+                break;
+            case 2:
+                SetCard(HUD.TutorialFocus.HeavyTriangle, UiLanguage.Pick("強攻撃", "Heavy attack"),
+                    UiLanguage.Pick("強攻撃を1回当てて、敵に属性を付けよう。", "Land a heavy hit to mark an enemy with your element."),
+                    UiLanguage.Pick("属性を付ける", "Mark an enemy"));
+                break;
+            case 3:
+                SetCard(switchedInStep3 ? HUD.TutorialFocus.HeavyTriangle : HUD.TutorialFocus.SwitchL1R1,
+                    UiLanguage.Pick("属性反応", "Elemental reaction"),
+                    UiLanguage.Pick("別の属性に切り替えて、印のある敵に\n強攻撃を当てよう。", "Switch elements, then hit the marked enemy with a heavy attack."),
+                    switchedInStep3 ? UiLanguage.Pick("強攻撃", "Heavy attack") : UiLanguage.Pick("属性切替", "Switch element"));
+                break;
+            case 4:
+                SetCard(HUD.TutorialFocus.DodgeCross, UiLanguage.Pick("回避", "Dodge"),
+                    UiLanguage.Pick("2回回避しよう。攻撃に合わせた\nジャスト回避なら1回でクリア。", "Dodge twice or land a single perfect dodge just before impact."),
+                    UiLanguage.Pick("回避する", "Dodge"));
+                break;
+            case 5:
+                SetCard(HUD.TutorialFocus.UltCircle, UiLanguage.Pick("必殺技", "Ultimate"),
+                    UiLanguage.Pick("ゲージが満タンになったら、\n必殺技で敵を一掃しよう。", "The gauge is full. Unleash your ultimate to clear the crowd."),
+                    UiLanguage.Pick("必殺技を発動", "Use ultimate"));
+                break;
+        }
+    }
+
+    void SetCard(HUD.TutorialFocus target, string title, string description, string action)
+    {
+        focus = target;
+        titleText.text = title;
+        descText.text = description;
+        keyText.text = HUD.TutorialKey(target, player == null ? 1 : 1 - player.ActiveSlot);
+        keyPrimaryText.text = action;
+        HUD.SetTutorialSpotlight(target, action, CurrentStep, TotalSteps);
     }
 
     void UpdateProgress(int cur, int max)

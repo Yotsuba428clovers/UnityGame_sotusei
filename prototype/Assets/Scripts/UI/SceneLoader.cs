@@ -270,7 +270,7 @@ public sealed class SceneLoader : MonoBehaviour
         }
         else
         {
-            string stageName = isStorm ? UiLanguage.Pick("雷嵐の城塞", "STORM COURT") : UiLanguage.Pick("草原遺構", "MEADOW RUINS");
+            string stageName = BattleLobby.StageTitle(BattleLoadout.StageForScene(sceneName));
             string modeSuffix = BattleLoadout.IsEndless ? UiLanguage.Pick("  ·  ∞ エンドレス", "  ·  ∞ ENDLESS") : "";
             destLabel.text = stageName + modeSuffix;
 
@@ -285,8 +285,27 @@ public sealed class SceneLoader : MonoBehaviour
             loadoutStrip.SetActive(true);
         }
 
-        var tip = Tips[Random.Range(0, Tips.Length)];
-        tipLabel.text = UiLanguage.Pick(tip.ja, tip.en);
+        if (!isTitle && !BattleLoadout.IsTutorial)
+        {
+            if (BattleLoadout.IsEndless)
+            {
+                int best = SaveManager.Load().BestScoreFor(BattleLoadout.StageForScene(sceneName), BattleMode.Endless);
+                tipLabel.text = best > 0
+                    ? UiLanguage.Pick($"目標　コンボをつなぎ、この戦場の自己ベスト {best:N0} 点を超えよう",
+                        $"GOAL   Chain combos to beat your best here: {best:N0} pts")
+                    : UiLanguage.Pick($"目標　生き延びてスコアを伸ばそう。{EnemySpawner.KillsPerEndlessPhase}体撃破ごとに敵が強くなる",
+                        $"GOAL   Survive and score. Enemies get stronger every {EnemySpawner.KillsPerEndlessPhase} kills.");
+            }
+            else
+                tipLabel.text = UiLanguage.Pick(
+                    $"目標　{EnemySpawner.EnemiesPerWave}体 × {EnemySpawner.WaveCount}ウェーブ（計{GameManager.KillGoal}体）を突破して、ボスを倒せ",
+                    $"GOAL   Defeat {EnemySpawner.WaveCount} waves of {EnemySpawner.EnemiesPerWave} ({GameManager.KillGoal} enemies), then beat the boss.");
+        }
+        else
+        {
+            var tip = Tips[Random.Range(0, Tips.Length)];
+            tipLabel.text = UiLanguage.Pick(tip.ja, tip.en);
+        }
     }
 
     void SpinSeal()

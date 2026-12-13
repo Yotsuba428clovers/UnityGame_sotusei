@@ -29,6 +29,56 @@ public class DamagePopup : MonoBehaviour
     TextMesh[] outlines;
     Sequence seq;
 
+    // The per-enemy burst budget spans a frame; this budget spans visible numbers.
+    // Never group, round again, or change damage. Only sample nearby visual duplicates.
+    static readonly DamagePopup[] numbers = new DamagePopup[8];
+    int numberSlot = -1;
+    Vector3 landing;
+    float born;
+    bool emphasized;
+
+    static int ReserveNumber(Camera cam, ref Vector3 start, ref Vector3 end, ref float scale,
+        float em, bool priority)
+    {
+        var point = cam.WorldToViewportPoint(end);
+        if (point.z <= cam.nearClipPlane) return -1;
+
+        // TextMesh uses tenths of a world unit per characterSize per font pixel.
+        // Keep the punch, but prevent a close target from filling the top HUD.
+        float projected = cam.WorldToViewportPoint(end + cam.transform.up * em).y - point.y;
+        if (projected > 0f) scale = Mathf.Min(scale, (priority ? .065f : .052f) / projected);
+        if (point.y > .79f)
+        {
+            point.y = .79f;
+            end = cam.ViewportToWorldPoint(point);
+            var origin = cam.WorldToViewportPoint(start);
+            if (origin.y > .75f)
+            {
+                origin.y = .75f;
+                start = cam.ViewportToWorldPoint(origin);
+            }
+        }
+
+        int free = -1, replace = -1;
+        float oldest = float.MaxValue;
+        for (int i = 0; i < numbers.Length; ++i)
+        {
+            var other = numbers[i];
+            if (!other) { free = i; continue; }
+            var there = cam.WorldToViewportPoint(other.landing);
+            bool outranks = priority && !other.emphasized;
+            bool freshHit = Time.unscaledTime - other.born > .32f && (priority || !other.emphasized);
+            if (Mathf.Abs(there.x - point.x) < .075f && Mathf.Abs(there.y - point.y) < .063f)
+                return outranks || freshHit ? i : -1;
+            if ((outranks || freshHit) && other.born < oldest)
+            {
+                oldest = other.born;
+                replace = i;
+            }
+        }
+        return free >= 0 ? free : replace;
+    }
+
     // 既存呼び出し互換（汎用カラー指定）
     public static void Spawn(Vector3 pos, float damage, Color color, bool weak)
     {
@@ -121,9 +171,21 @@ public class DamagePopup : MonoBehaviour
             font = osFont;
         }
 
-        var go = new GameObject("DamagePopup");
         Vector3 jitter = new Vector3(Random.Range(-0.42f, 0.42f), Random.Range(-0.08f, 0.16f), Random.Range(-0.42f, 0.42f));
-        go.transform.position = pos + jitter;
+        Vector3 start = pos + jitter;
+        Vector3 end = start + new Vector3(jitter.x * 1.45f, height, jitter.z * 1.45f);
+        int slot = -1;
+        // Preserve the random stream and all authored skill / ward messages.
+        var cam = Camera.main;
+        if (!preferUiFont && cam)
+        {
+            slot = ReserveNumber(cam, ref start, ref end, ref scale, charSize * fontSize * .1f, flashWhite);
+            if (slot < 0) return;
+            if (numbers[slot]) Destroy(numbers[slot].gameObject);
+        }
+
+        var go = new GameObject("DamagePopup");
+        go.transform.position = start;
 
         FontStyle style = dramatic ? FontStyle.Bold : FontStyle.Normal;
 
@@ -173,8 +235,15 @@ public class DamagePopup : MonoBehaviour
         var p = go.AddComponent<DamagePopup>();
         p.tm = tm;
         p.outlines = outlines;
-        p.PlayDotween(go.transform.position, new Vector3(jitter.x * 1.45f, height, jitter.z * 1.45f),
-            duration, scale, dramatic, color, outlineCol, flashWhite);
+        if (slot >= 0)
+        {
+            numbers[slot] = p;
+            p.numberSlot = slot;
+            p.landing = end;
+            p.born = Time.unscaledTime;
+            p.emphasized = flashWhite; // weak point, reaction or ultimate
+        }
+        p.PlayDotween(start, end - start, duration, scale, dramatic, color, outlineCol, flashWhite);
         EnemyCutInVisibility.Track(go);
     }
 
@@ -231,6 +300,7 @@ public class DamagePopup : MonoBehaviour
 
     void OnDestroy()
     {
+        if (numberSlot >= 0 && numbers[numberSlot] == this) numbers[numberSlot] = null;
         if (seq != null && seq.IsActive()) seq.Kill();
     }
 }

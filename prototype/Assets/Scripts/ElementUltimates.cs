@@ -33,6 +33,7 @@ public static class ElementUltimates
         core.SetPosition(1, end);
 
         go.AddComponent<LaserFadeRunner>().Init(line, core, lifetime);
+        EnemyCutInVisibility.Track(go);
     }
 
     sealed class LaserFadeRunner : MonoBehaviour
@@ -96,6 +97,7 @@ public sealed class FrostMistOrb : MonoBehaviour
 
         var orb = go.AddComponent<FrostMistOrb>();
         orb.Init(caster, go.transform.position, dir, dist, specialDamage);
+        EnemyCutInVisibility.Track(go);
         return orb;
     }
 
@@ -323,6 +325,7 @@ public sealed class FrostMistOrb : MonoBehaviour
     {
         if (ps == null) return;
         ps.transform.SetParent(null, true);
+        EnemyCutInVisibility.Track(ps.gameObject);
         ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         Destroy(ps.gameObject, destroyAfter);
     }
@@ -594,6 +597,7 @@ public sealed class WindDomainField : MonoBehaviour
         go.transform.position = ground;
         var field = go.AddComponent<WindDomainField>();
         field.Init(ground, owner, duration, radius);
+        EnemyCutInVisibility.Track(go);
         Active = field;
         return field;
     }
@@ -643,9 +647,6 @@ public sealed class WindDomainField : MonoBehaviour
         windMotesPs = CreateWindMotesParticles(transform, radius, windCol);
 
         CombatPulse.Create(ground + Vector3.up * .25f, new Color(.42f, .98f, .70f), radius, .46f);
-        DamagePopup.SpawnText(ground + Vector3.up * 2.2f,
-            UiLanguage.Pick("風領域 展開！", "WIND DOMAIN!"),
-            new Color(.52f, 1f, .76f), true);
         HUD.ShowTacticalGuide(
             "風領域を展開！ エリア内で攻撃力+35%・攻撃速度+35%・移動+25%・HP継続回復！",
             "WIND DOMAIN ACTIVE! Inside: ATK +35%, ATK SPD +35%, Move +25%, HP Regen!",

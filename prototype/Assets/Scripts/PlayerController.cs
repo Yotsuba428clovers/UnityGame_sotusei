@@ -43,6 +43,7 @@ public class PlayerController : MonoBehaviour
     bool hasSpeedParam;
     float vy, dodgeEnd, nextDodge, slowUntil, slowMul = 1f;
     Vector3 dodgeDir;
+    bool turnForDodge;
     float dodgeSpeedNow;
     Vector3 lungeDir;
     float lungeTotal, lungeDuration, lungeElapsed, lungeApplied;
@@ -82,16 +83,14 @@ public class PlayerController : MonoBehaviour
         lungeApplied = 0f;
     }
 
-    void BeginDodge(Vector3 direction)
+    void BeginDodge()
     {
         IsDodging = true;
         lungeTotal = 0f;
         DodgeStarted = Time.time;
         dodgeEnd = Time.time + dodgeDuration;
         dodgeSpeedNow = dodgeSpeed;
-        bool directed = direction.sqrMagnitude > .01f;
-        dodgeDir = directed ? direction.normalized : -transform.forward;
-        if (directed) FaceDirection(dodgeDir);
+        if (turnForDodge) FaceDirection(dodgeDir);
         squash?.Pulse(new Vector3(.88f, .86f, 1.24f));
         AnimHelper.Trigger(anim, "Dodge");
     }
@@ -164,11 +163,19 @@ public class PlayerController : MonoBehaviour
         bool blocked = Locked || IsStaggered;
         Vector3 dir = blocked ? Vector3.zero : InputDirection();
 
+        // Snapshot camera-relative steering on the tap itself. A released stick,
+        // a camera turn or subsequent movement must not redirect a buffered dodge.
+        if (DodgeReady && input.Dodge)
+        {
+            turnForDodge = dir.sqrMagnitude > .01f;
+            dodgeDir = turnForDodge ? dir.normalized : -transform.forward;
+        }
+
         if (DodgeReady && (input.Dodge || (combat != null && combat.HasBufferedDodge)) &&
             (combat == null || combat.TryCancelForDodge()))
         {
             nextDodge = Time.time + dodgeCooldown;
-            BeginDodge(dir);
+            BeginDodge();
         }
 
         Vector3 vel = Vector3.zero;

@@ -176,6 +176,7 @@ public class CameraFollow : MonoBehaviour
             if (!ultimateShot) RestorePlayerModel();
             ultimateShot = true;
             FrameUltimate(combat.UltimateElement, combat.UltimateWindupProgress);
+            if (hideEnemiesForCutIn) FitUltimatePortrait();
             return;
         }
         if (ultimateShot)
@@ -255,6 +256,18 @@ public class CameraFollow : MonoBehaviour
         transform.SetPositionAndRotation(pos, rot);
     }
 
+    // Keep the hair silhouette inside the shot even during a tilted, animated zoom.
+    // Use the actual head pose in camera space, not a fixed character height.
+    void FitUltimatePortrait()
+    {
+        if (!head || !view) return;
+        Vector3 crown = transform.InverseTransformPoint(head.position + Vector3.up * .165f);
+        if (crown.z <= .05f) return;
+        const float halfFrame = .82f; // 9% headroom at the top of the frame.
+        float minimumFov = 2f * Mathf.Atan2(crown.y, crown.z * halfFrame) * Mathf.Rad2Deg;
+        view.fieldOfView = Mathf.Max(view.fieldOfView, Mathf.Min(minimumFov, 58f));
+    }
+
     void FrameUltimate(Element elem, float progress)
     {
         float sweep = Ease.InOutCubic(progress);
@@ -263,9 +276,9 @@ public class CameraFollow : MonoBehaviour
         if (elem == Element.Lightning)
         {
             // 雷ULT（動画1準拠）：冒頭は鋭く顔へ寄り、後半は瞬間移動範囲斬撃全体を激しいFOVモーションブラーで俯瞰
-            if (progress < .26f)
+            if (progress <= .24f)
             {
-                float p = Ease.OutQuint(progress / .26f);
+                float p = Ease.OutQuint(progress / .24f);
                 Vector3 focus = face - Vector3.up * .20f;
                 Vector3 bearing = Quaternion.AngleAxis(Mathf.Lerp(42f, 12f, p), Vector3.up) * target.forward;
                 Vector3 offset = bearing * Mathf.Lerp(1.95f, 1.15f, p) + Vector3.up * .04f;
@@ -275,18 +288,27 @@ public class CameraFollow : MonoBehaviour
             }
             else
             {
-                float p = (progress - .26f) / .74f;
-                Vector3 arenaCenter = combat != null ? combat.UltimateOrigin + Vector3.up * 1.25f : target.position + Vector3.up * 1.25f;
-                float orbit = Mathf.Lerp(-28f, 32f, Ease.OutCubic(p));
+                float p = (progress - .24f) / .76f;
+                // Each blink is a cut. Follow the torso rather than an empty arena
+                // origin, leaving room on the return side for the previous trail.
+                Vector3 center = combat.UltimateOrigin + Vector3.up * .93f;
+                Vector3 actor = target.position + Vector3.up * .93f;
+                // A distant blink can land ten metres from the cast origin.
+                // Bound the composition offset so the actor remains in view.
+                center = actor + Vector3.ClampMagnitude(center - actor, 4.5f);
+                Vector3 focus = Vector3.Lerp(center, actor, .68f);
+                float orbit = Mathf.Lerp(-21f, 23f, Ease.OutCubic(p));
                 Vector3 backDir = Quaternion.AngleAxis(orbit, Vector3.up) * (-combat.UltimateForward);
-                float pullDist = Mathf.Lerp(5.8f, 9.4f, Ease.OutQuad(p));
-                Vector3 camPos = arenaCenter + backDir * pullDist + Vector3.up * Mathf.Lerp(1.6f, 3.1f, p);
+                // Lift over near-side plinths instead of swinging behind them.
+                float pullDist = Mathf.Lerp(3.25f, 3.95f, Ease.OutQuad(p));
+                Vector3 camPos = Vector3.Lerp(center, actor, .90f) + backDir * pullDist
+                               + Vector3.up * Mathf.Lerp(3.50f, 4.05f, p);
                 // 瞬間移動ラッシュに合わせた微細なモーションシェイク＆ダッチロール
-                camPos += new Vector3(Mathf.Sin(Time.unscaledTime * 62f), Mathf.Cos(Time.unscaledTime * 54f), 0f) * .16f;
-                float roll = Mathf.Sin(p * Mathf.PI * 5f) * 4.5f;
-                transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(arenaCenter - camPos) * Quaternion.Euler(0f, 0f, roll));
+                camPos += new Vector3(Mathf.Sin(Time.unscaledTime * 62f), Mathf.Cos(Time.unscaledTime * 54f), 0f) * .085f;
+                float roll = Mathf.Sin(p * Mathf.PI * 5f) * 2.5f;
+                transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(focus - camPos) * Quaternion.Euler(0f, 0f, roll));
                 // 強烈なFOV伸縮でスピード・モーションブラー感を演出
-                view.fieldOfView = Mathf.Lerp(74f, 52f, Ease.OutQuad(p));
+                view.fieldOfView = Mathf.Lerp(56f, 48f, Ease.OutQuad(p));
             }
             return;
         }
