@@ -31,6 +31,10 @@ public class CameraFollow : MonoBehaviour
     Vector3 victorySmoothedPosition;
     float resultOffset;
     float crowdDistance, crowdTarget, nextCrowdCheck;
+    // Hold a clear shoulder through a blink instead of oscillating at a pillar.
+    static readonly float[] ShotSides = { 0f, 32f, -32f, 65f, -65f, 95f, -95f, 135f, -135f, 180f };
+    float lightningSide, portraitSide, wallSide;
+    Vector3 lightningMark;
     Quaternion victoryRotation;
     Renderer[] playerRenderers;
     UnityEngine.Rendering.ShadowCastingMode[] originalShadows;
@@ -173,7 +177,7 @@ public class CameraFollow : MonoBehaviour
         if (target == null) return;
         if (showUltimate)
         {
-            if (!ultimateShot) RestorePlayerModel();
+            if (!ultimateShot) { RestorePlayerModel(); portraitSide = 0f; }
             ultimateShot = true;
             FrameUltimate(combat.UltimateElement, combat.UltimateWindupProgress);
             if (hideEnemiesForCutIn) FitUltimatePortrait();
@@ -206,7 +210,8 @@ public class CameraFollow : MonoBehaviour
         }
 
         Vector3 focus = target.position + Vector3.up * height;
-        if (!init) { smoothed = focus; init = true; }
+        bool anchored = !init;
+        if (anchored) { smoothed = focus; init = true; }
         smoothed = Vector3.Lerp(smoothed, focus, 1f - Mathf.Exp(-followSmooth * dt));
 
         Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
@@ -222,13 +227,35 @@ public class CameraFollow : MonoBehaviour
                     if (!enemy || enemy.IsDead || !enemy.isActiveAndEnabled) continue;
                     if ((enemy.transform.position - target.position).sqrMagnitude < 28f && ++close >= 8) break;
                 }
-                // The closer default shows the costume. Only dense packs widen it.
-                crowdTarget = Mathf.InverseLerp(4f, 8f, close) * .90f;
+                // Preserve the old 5.55 m packed view and the 6 m boss slam's safe margin.
+                float room = Mathf.Max(0f, 4.65f - distance);
+                var boss = Enemy.Boss;
+                float bossWeight = boss && !boss.IsDead
+                    ? Mathf.InverseLerp(144f, 64f, (boss.transform.position - target.position).sqrMagnitude)
+                    : 0f;
+                crowdTarget = Mathf.Lerp(room * bossWeight, room + .90f, Mathf.InverseLerp(4f, 8f, close));
             }
             crowdDistance = Mathf.Lerp(crowdDistance, crowdTarget, 1f - Mathf.Exp(-4f * dt));
             float orbit = distance + crowdDistance;
             Vector3 direction = rot * Vector3.back;
             float clear = ArenaGeometry.ClearDistance(smoothed, direction, orbit, .20f);
+            // A compressed boom at a pillar can put the lens inside Astell on
+            // the very frame a blink returns. Latch a clear shoulder at cuts,
+            // ease during play, and release only once the straight view has room.
+            float threshold = wallSide == 0f ? 3.05f : 3.70f;
+            if (clear < Mathf.Min(orbit, threshold) || wallSide != 0f)
+            {
+                float goal = wallSide;
+                if (clear < Mathf.Min(orbit, threshold))
+                    ClearShot(smoothed, smoothed, direction * orbit, .20f, ref goal);
+                else goal = 0f;
+                float rate = goal == 0f ? 120f : 300f;
+                wallSide = anchored ? goal : Mathf.MoveTowardsAngle(wallSide, goal, rate * dt);
+                wallSide = Mathf.DeltaAngle(0f, wallSide);
+                rot = Quaternion.Euler(pitch, yaw + wallSide, 0f);
+                direction = rot * Vector3.back;
+                clear = ArenaGeometry.ClearDistance(smoothed, direction, orbit, .20f);
+            }
             pos = smoothed + direction * Mathf.Max(0f, clear - (clear < orbit ? .12f : 0f));
         }
 
@@ -268,6 +295,65 @@ public class CameraFollow : MonoBehaviour
         view.fieldOfView = Mathf.Max(view.fieldOfView, Mathf.Min(minimumFov, 58f));
     }
 
+    // Retain a good bearing at occluders. Only a blocked shot tries other
+    // shoulders. A second sight line keeps boots visible in the rush.
+    static Vector3 ClearShot(Vector3 anchor, Vector3 ankle, Vector3 offset, float radius, ref float held)
+    {
+        float boom = offset.magnitude;
+        Vector3 axis = offset / boom;
+        bool testLegs = ankle != anchor;
+        float best = float.NegativeInfinity;
+        float chosen = held;
+        Vector3 pos = anchor;
+        for (int i = -1; i < ShotSides.Length; ++i)
+        {
+            float side = i < 0 ? held : ShotSides[i];
+            if (i >= 0 && side == held) continue;
+            Vector3 ray = Quaternion.AngleAxis(side, Vector3.up) * axis;
+            float clear = ArenaGeometry.ClearDistance(anchor, ray, boom, radius);
+            float length = clear < boom ? Mathf.Max(.01f, clear - .12f) : boom;
+            Vector3 candidate = anchor + ray * length;
+            Vector3 sight = candidate - ankle;
+            float span = sight.magnitude;
+            bool legsClear = !testLegs || ArenaGeometry.ClearDistance(ankle, sight / span, span, .09f) >= span;
+            float score = length - (legsClear ? 0f : 1.2f);
+            if (score <= best) continue;
+            best = score;
+            chosen = side;
+            pos = candidate;
+            if (legsClear && length >= boom * .96f) break;
+        }
+        held = chosen;
+        return pos;
+    }
+
+    void FrameLightningRush(float t)
+    {
+        // Translate with each cut. Keeping the boom on a shallow arc prevents a
+        // ten-metre blink toward the lens from pitching the shot into the floor.
+        float release = Ease.InOutQuad(Mathf.InverseLerp(.58f, 1f, t));
+        float azimuth = yaw + Mathf.Lerp(-19f, 15f, Ease.OutCubic(t)) * (1f - release);
+        float elevation = Mathf.Lerp(12f, Mathf.Clamp(pitch, 9f, 20f), Ease.OutQuad(t));
+        float boom = Mathf.Lerp(4.95f, Mathf.Clamp(distance + crowdDistance, 3.9f, 5.55f), release);
+        Vector3 anchor = target.position + Vector3.up * Mathf.Lerp(1.03f, height, release);
+        if ((target.position - lightningMark).sqrMagnitude > .25f)
+        {
+            lightningSide = 0f;
+            lightningMark = target.position;
+        }
+
+        Vector3 offset = Quaternion.Euler(elevation, azimuth, 0f) * Vector3.back * boom;
+        Vector3 pos = ClearShot(anchor, target.position + Vector3.up * .26f, offset, .20f, ref lightningSide);
+        // Lead only across the screen: a trail cannot change the shot's pitch.
+        Vector3 right = Quaternion.AngleAxis(azimuth + lightningSide, Vector3.up) * Vector3.right;
+        float trail = Vector3.Dot(combat.UltimateOrigin - target.position, right);
+        float lead = Mathf.Clamp(trail * .14f, -.66f, .66f) * (1f - release) * Mathf.Clamp01((pos - anchor).magnitude / 3f);
+        Vector3 aim = anchor + right * lead;
+        float roll = Mathf.Sin(t * Mathf.PI * 5f) * 1.7f * (1f - release);
+        transform.SetPositionAndRotation(pos, Quaternion.LookRotation(aim - pos) * Quaternion.Euler(0f, 0f, roll));
+        view.fieldOfView = Mathf.Lerp(53f, baseFov, release);
+    }
+
     void FrameUltimate(Element elem, float progress)
     {
         float sweep = Ease.InOutCubic(progress);
@@ -275,41 +361,23 @@ public class CameraFollow : MonoBehaviour
 
         if (elem == Element.Lightning)
         {
-            // 雷ULT（動画1準拠）：冒頭は鋭く顔へ寄り、後半は瞬間移動範囲斬撃全体を激しいFOVモーションブラーで俯瞰
+            // The attack teleports four times. Do not bank the four unused gameplay
+            // impulses and play them on top of the real impact when control returns.
+            kickVelocity = kickOffset = Vector3.zero;
+            init = false; // Re-anchor on the final teleport, not a stale pre-cast follow point.
             if (progress <= .24f)
             {
+                lightningSide = 0f;
+                lightningMark = target.position;
                 float p = Ease.OutQuint(progress / .24f);
                 Vector3 focus = face - Vector3.up * .20f;
                 Vector3 bearing = Quaternion.AngleAxis(Mathf.Lerp(42f, 12f, p), Vector3.up) * target.forward;
                 Vector3 offset = bearing * Mathf.Lerp(1.95f, 1.15f, p) + Vector3.up * .04f;
-                Vector3 pos = focus + offset;
+                Vector3 pos = ClearShot(focus, focus, offset, .10f, ref portraitSide);
                 transform.SetPositionAndRotation(pos, Quaternion.LookRotation(focus - pos) * Quaternion.Euler(0f, 0f, Mathf.Lerp(-8f, 4f, p)));
                 view.fieldOfView = Mathf.Lerp(42f, 29f, p);
             }
-            else
-            {
-                float p = (progress - .24f) / .76f;
-                // Each blink is a cut. Follow the torso rather than an empty arena
-                // origin, leaving room on the return side for the previous trail.
-                Vector3 center = combat.UltimateOrigin + Vector3.up * .93f;
-                Vector3 actor = target.position + Vector3.up * .93f;
-                // A distant blink can land ten metres from the cast origin.
-                // Bound the composition offset so the actor remains in view.
-                center = actor + Vector3.ClampMagnitude(center - actor, 4.5f);
-                Vector3 focus = Vector3.Lerp(center, actor, .68f);
-                float orbit = Mathf.Lerp(-21f, 23f, Ease.OutCubic(p));
-                Vector3 backDir = Quaternion.AngleAxis(orbit, Vector3.up) * (-combat.UltimateForward);
-                // Lift over near-side plinths instead of swinging behind them.
-                float pullDist = Mathf.Lerp(3.25f, 3.95f, Ease.OutQuad(p));
-                Vector3 camPos = Vector3.Lerp(center, actor, .90f) + backDir * pullDist
-                               + Vector3.up * Mathf.Lerp(3.50f, 4.05f, p);
-                // 瞬間移動ラッシュに合わせた微細なモーションシェイク＆ダッチロール
-                camPos += new Vector3(Mathf.Sin(Time.unscaledTime * 62f), Mathf.Cos(Time.unscaledTime * 54f), 0f) * .085f;
-                float roll = Mathf.Sin(p * Mathf.PI * 5f) * 2.5f;
-                transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(focus - camPos) * Quaternion.Euler(0f, 0f, roll));
-                // 強烈なFOV伸縮でスピード・モーションブラー感を演出
-                view.fieldOfView = Mathf.Lerp(56f, 48f, Ease.OutQuad(p));
-            }
+            else FrameLightningRush(Mathf.InverseLerp(.24f, 1f, progress));
             return;
         }
 

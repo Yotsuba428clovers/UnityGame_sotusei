@@ -29,6 +29,8 @@ public class CombatPresentation : MonoBehaviour
     float lastCoinTime = -10f;
 
     BattleVfxAudioCatalog catalog;
+    internal BladeSweep posedSweep;
+    internal ElementInk ink;
     readonly GameObject[] strikeEffects = new GameObject[4];
     float nextWarning, nextSlam;
     Color flashColor;
@@ -258,7 +260,8 @@ public class CombatPresentation : MonoBehaviour
             }
         }
 
-        if (self.catalog == null) return;
+        // The posed blade already drew the cut on the correct swing plane.
+        if (self.posedSweep || self.catalog == null) return;
         Quaternion look = Quaternion.LookRotation(forward, Vector3.up);
         Vector3 center = pos + Vector3.up * 1.05f + forward * .75f;
         Color softCol = equippedElement.HasValue
@@ -276,8 +279,19 @@ public class CombatPresentation : MonoBehaviour
     {
         var self = Instance;
         if (!self || !self.catalog) return;
-        var catalog = self.catalog;
         int idx = (int)element;
+        if (!self.posedSweep) PlayFallbackSlash(self.catalog, pos, forward, element, branch);
+        if (self.slashHeavyClip != null)
+        {
+            self.slashSource.pitch = branch ? Random.Range(0.95f, 1.00f) : Random.Range(1.01f, 1.06f);
+            self.slashSource.PlayOneShot(self.slashHeavyClip, self.soundVolume * (branch ? 1.02f : 0.88f));
+        }
+        if (self.elemBurstClips != null && idx < self.elemBurstClips.Length && self.elemBurstClips[idx] != null)
+            self.audioSource.PlayOneShot(self.elemBurstClips[idx], self.soundVolume * (branch ? 0.78f : 0.56f));
+    }
+
+    static void PlayFallbackSlash(BattleVfxAudioCatalog catalog, Vector3 pos, Vector3 forward, Element element, bool branch)
+    {
         var look = Quaternion.LookRotation(forward, Vector3.up);
         Vector3 center = pos + Vector3.up * 1.02f + forward * .77f;
         var fx = CustomCombatVfx.Pick(catalog.elementSlash, element);
@@ -313,32 +327,12 @@ public class CombatPresentation : MonoBehaviour
             Fx.PlayTinted(CustomCombatVfx.Pick(catalog.elementSwordWave, element),
                           pos + Vector3.up * .78f + forward * 1.1f, look * Quaternion.Euler(75f, 0f, 0f),
                           .57f, tint, .53f, .49f);
-
-        if (self.slashHeavyClip != null)
-        {
-            self.slashSource.pitch = branch ? Random.Range(0.95f, 1.00f) : Random.Range(1.01f, 1.06f);
-            self.slashSource.PlayOneShot(self.slashHeavyClip, self.soundVolume * (branch ? 1.02f : 0.88f));
-        }
-        if (self.elemBurstClips != null && idx < self.elemBurstClips.Length && self.elemBurstClips[idx] != null)
-            self.audioSource.PlayOneShot(self.elemBurstClips[idx], self.soundVolume * (branch ? 0.78f : 0.56f));
     }
 
     public static void FireUltImpact(Vector3 position, Vector3 forward)
     {
         var self = Instance;
-        Color fireCol = ElementUtil.GetColor(Element.Fire);
-        Vector3 dir = forward.sqrMagnitude > .01f ? forward.normalized : Vector3.forward;
-        Quaternion look = Quaternion.LookRotation(dir, Vector3.up);
-        if (self && self.catalog)
-        {
-            Fx.Play(CustomCombatVfx.Pick(self.catalog.cfxrSwordSpiral, Element.Fire),
-                    position + Vector3.up * .78f, look * Quaternion.Euler(82f, 0f, 0f), 1.43f, .61f);
-            Fx.Play(CustomCombatVfx.Pick(self.catalog.cfxrElementHitAir, Element.Fire),
-                    position + Vector3.up * .58f, look, .94f, .58f);
-        }
-        CustomCombatVfx.SpawnLingeringSparks(position + Vector3.up * .32f, Vector3.up,
-                                              fireCol, 32, 2.85f, .46f, .86f, .22f);
-        CombatPulse.Create(position + Vector3.up * .25f, fireCol, 7.0f, .44f);
+        ElementInk.SolarFlare(position, forward);
         if (self != null && self.elemBurstClips != null && self.elemBurstClips.Length > 0 && self.elemBurstClips[0] != null)
             self.audioSource.PlayOneShot(self.elemBurstClips[0], self.soundVolume * 1.05f);
     }
@@ -351,10 +345,9 @@ public class CombatPresentation : MonoBehaviour
 
         if (self != null)
         {
-            self.flashColor = Color.Lerp(col, Color.white, .35f);
-            self.flashAlpha = Mathf.Max(self.flashAlpha, .15f);
-
-            if (self.catalog != null)
+            // Astell's own shift draws a single extended sweep. Other rigs
+            // retain the existing world-space fallback.
+            if (!self.posedSweep && self.catalog)
             {
                 var spin = CustomCombatVfx.Pick(self.catalog.elementSwordSpin, newElement);
                 Fx.PlayTinted(spin, position + Vector3.up * .83f,
@@ -370,8 +363,6 @@ public class CombatPresentation : MonoBehaviour
             Rumble.Play(.20f, .62f, .14f);
         }
 
-        CustomCombatVfx.SpawnLingeringSparks(position + Vector3.up * .8f, forward,
-                                              col, 14, .92f, .28f, .54f, .15f);
         DamagePopup.SpawnText(position + Vector3.up * 2.25f,
             UiLanguage.Pick("特殊切替斬り！", "SHIFT SLASH!"),
             Color.Lerp(col, Color.white, .32f), true);
@@ -386,7 +377,7 @@ public class CombatPresentation : MonoBehaviour
         if (self != null)
         {
             self.flashColor = Color.Lerp(col, Color.white, .35f);
-            self.flashAlpha = Mathf.Max(self.flashAlpha, wardBroken ? .18f : .12f);
+            if (wardBroken) self.flashAlpha = Mathf.Max(self.flashAlpha, .055f);
 
             if (self.catalog != null)
             {
@@ -394,12 +385,12 @@ public class CombatPresentation : MonoBehaviour
                 // supplies the finisher particle at the actual reaction contacts.
                 if (focusedBonus && !wardBroken)
                     CustomCombatVfx.SpawnLingeringSparks(position + Vector3.up * .55f, Vector3.up,
-                        ElementUtil.GetColor(opener), 12, .56f, .26f, .54f, .15f);
+                        ElementUtil.GetColor(opener), 5, .49f, .13f, .26f, .12f);
 
                 if (wardBroken)
                 {
                     if (self.catalog.wardBreakBurst != null)
-                        Fx.Play(self.catalog.wardBreakBurst, position + Vector3.up * 1.05f, Quaternion.identity, .95f, .95f);
+                        Fx.Play(self.catalog.wardBreakBurst, position + Vector3.up * 1.05f, Quaternion.identity, .61f, .47f);
                 }
             }
 
@@ -471,26 +462,8 @@ public class CombatPresentation : MonoBehaviour
         if (self == null) return;
         self.dodgeStarted = Time.unscaledTime;
         self.dodgeUntil = self.dodgeStarted + Mathf.Max(.05f, self.justDodgeDuration);
-        self.flashColor = Color.Lerp(self.justDodgeColor, Color.white, .35f);
-        self.flashAlpha = .12f;
-        var ground = CombatPulse.Create(position, self.justDodgeColor, 3.2f, .48f);
-        if (ground != null) ground.name = "Just Dodge Ground Ring";
-        if (self.cachedPlayer == null) self.cachedPlayer = FindFirstObjectByType<PlayerCombat>();
-        if (self.cachedPlayer != null)
-            CustomCombatVfx.SpawnCharacterAfterimage(self.cachedPlayer.transform, self.justDodgeColor, .65f);
-        var halo = CombatPulse.Create(position + Vector3.up, Color.white, 1.55f, .34f);
-        if (halo != null)
-        {
-            halo.name = "Just Dodge Halo";
-            halo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        }
-        // Keep the player silhouette readable and leave the actual input prompt
-        // to the HUD. This is a success, not a disabling status effect.
-        if (self.catalog != null && self.catalog.cfxrJustDodgeGlow != null)
-        {
-            Color glow = Color.Lerp(self.justDodgeColor, ElementUtil.GetColor(element), .12f);
-            Fx.PlayTinted(self.catalog.cfxrJustDodgeGlow, position + Vector3.up, Quaternion.identity, .72f, glow, .68f, .42f);
-        }
+        // One local success mark, distinct from a normal dodge's low drag.
+        ElementInk.Perfect(position, Color.Lerp(self.justDodgeColor, ElementUtil.GetColor(element), .23f));
         // Round 2 最高評価（単体95点級）の ElevenLabs ジャスト回避クリスタル減速SE ＋ BGMダッキング
         if (self.justDodgeClip != null)
             self.audioSource.PlayOneShot(self.justDodgeClip, self.soundVolume * 1.02f);
@@ -502,7 +475,7 @@ public class CombatPresentation : MonoBehaviour
         HUD.PushFeed("DODGE", UiLanguage.Pick("ジャスト回避", "PERFECT DODGE"), self.justDodgeColor);
     }
 
-    // These crossing blades describe the swing, even if it misses. Reserve
+    // The posed blade describes the swing even on a miss. Reserve
     // the gold contact and the resolving chord for an actual enemy hit.
     public static void CounterSlashSwing(Vector3 position, Vector3 forward, Element element)
     {
@@ -517,6 +490,7 @@ public class CombatPresentation : MonoBehaviour
                 self.audioSource.PlayOneShot(self.elemBurstClips[idx], self.soundVolume * 0.52f);
             GameMusicPlayer.Duck(0.64f, 0.25f, 0.45f);
         }
+        if (self && self.posedSweep) return;
         CustomCombatVfx.SpawnCrescentWave(position, forward, col, 3.0f, 10f, 2.6f, .30f);
         CustomCombatVfx.SpawnCrescentWave(position, forward, Color.white, 2.6f, -10f, 2.3f, .26f);
     }
@@ -546,7 +520,7 @@ public class CombatPresentation : MonoBehaviour
         self.cutIn.transform.parent.gameObject.SetActive(true);
         self.cutIn.DrawFrame(element, self.ultimateColor, 0f);
         CustomCombatVfx.SpawnLingeringSparks(position + Vector3.up * .23f, Vector3.up,
-                                              self.ultimateColor, 18, .74f, .34f, .61f, .15f);
+                                              self.ultimateColor, 7, .63f, .19f, .38f, .11f);
         if (!self.bladeLight && caster.swordRenderers != null && caster.swordRenderers.Length > 0 &&
             caster.swordRenderers[0] != null && caster.swordRenderers[0].name == "MagicSword")
         {
@@ -568,7 +542,7 @@ public class CombatPresentation : MonoBehaviour
             self.bladeLight.endColor = Color.white;
         }
         self.flashColor = self.ultimateColor;
-        self.flashAlpha = .14f;
+        self.flashAlpha = .045f;
         GameMusicPlayer.Duck(0.46f, 1.35f, 0.75f);
         Sound(4, position);
     }
@@ -589,7 +563,7 @@ public class CombatPresentation : MonoBehaviour
         Element visualElem = element ?? displayElement ?? Element.Fire;
         // BladeContactSparks already marks each target, even on crowded sweeps.
         // Give one target the larger catalog hit and leave the rest unobscured.
-        if (!accent && self.lastStrikeFrame == Time.frameCount) return;
+        if (!accent && (self.posedSweep || self.lastStrikeFrame == Time.frameCount)) return;
         self.lastStrikeFrame = Time.frameCount;
         GameObject prefab = null;
         if (self.catalog)
@@ -602,7 +576,7 @@ public class CombatPresentation : MonoBehaviour
 
         var view = Camera.main;
         var facing = view ? view.transform.rotation : Quaternion.identity;
-        float size = Mathf.Clamp(scale, .35f, .95f) * (accent ? .42f : .36f);
+        float size = Mathf.Clamp(scale, .35f, .95f) * (self.posedSweep ? .24f : accent ? .42f : .36f);
         if (visualElem == Element.Lightning)
             Fx.PlayTinted(prefab, position, facing, size * 1.23f, ElementUtil.GetColor(visualElem),
                           .86f, accent ? .42f : .29f);
@@ -631,21 +605,7 @@ public class CombatPresentation : MonoBehaviour
 
     public static void LightningArc(Vector3 from, Vector3 to, Color color)
     {
-        if (Instance == null) return;
-        var arc = new GameObject("Chain lightning");
-        var line = arc.AddComponent<LineRenderer>();
-        line.sharedMaterial = Instance.effectMaterial;
-        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        line.positionCount = 6;
-        line.startWidth = .14f;
-        line.endWidth = .08f;
-        line.startColor = Color.Lerp(color, Color.white, .70f);
-        line.endColor = color;
-        line.SetPosition(0, from);
-        for (int i = 1; i < 5; i++)
-            line.SetPosition(i, Vector3.Lerp(from, to, i / 5f) + Random.insideUnitSphere * .27f);
-        line.SetPosition(5, to);
-        Destroy(arc, .16f);
+        ElementInk.Chain(from, to, color);
     }
 
     void Update()
@@ -708,7 +668,7 @@ public class CombatPresentation : MonoBehaviour
         if (bladeLight) bladeLight.enabled = false;
         if (cutInBlade) cutInBlade.forceRenderingOff = false;
         flashColor = Color.Lerp(ultimateColor, Color.white, .7f);
-        flashAlpha = .24f;
+        flashAlpha = .073f;
         ultimateCaster = null;
     }
 

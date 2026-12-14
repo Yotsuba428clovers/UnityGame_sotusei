@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Existing catalog particles for combat; runtime particles only for small, soft accents.
+// The main gestures are drawn by ElementInk; keep stock effects for fallback rigs and small accents.
 public static class CustomCombatVfx
 {
     static Texture2D softGlowTex;
@@ -104,6 +104,11 @@ public static class CustomCombatVfx
 
     public static void PlayElementChange(Vector3 position, Vector3 forward, Element element)
     {
+        if (CombatPresentation.Instance && CombatPresentation.Instance.posedSweep)
+        {
+            ElementInk.Shift(position, forward, element);
+            return;
+        }
         var catalog = BattleVfxAudioCatalog.Load();
         var swirl = catalog ? Pick(catalog.elementShiftWhirlwind, element) : null;
         if (swirl)
@@ -231,7 +236,7 @@ public static class CustomCombatVfx
         return pos;
     }
 
-    // Legacy reaction entry points now emit a single compact stock contact effect.
+    // Reactions share one transient stroke mesh and one per-frame cap.
     // Cap crowd chains independently of damage, status application and per-hit audio.
     static int burstFrame = -1;
     static int bursts;
@@ -246,20 +251,7 @@ public static class CustomCombatVfx
         if (bursts >= 3) return;
         bursts++;
 
-        var catalog = BattleVfxAudioCatalog.Load();
-        var puff = catalog ? Pick(catalog.cfxrElementHitAir, element) : null;
-        Vector3 center = GroundSnap(pos, .86f);
-        if (puff)
-        {
-            var view = Camera.main;
-            Quaternion rot = view ? view.transform.rotation : Quaternion.identity;
-            float size = Mathf.Clamp(scale * .42f, .25f, .64f);
-            float life = Mathf.Min(.56f, lifetime);
-            if (tint.HasValue) Fx.PlayTinted(puff, center, rot, size, tint.Value, .65f, life);
-            else Fx.Play(puff, center, rot, size, life);
-        }
-        else SpawnLingeringSparks(center, Vector3.up, tint ?? ElementUtil.GetColor(element),
-                                  9, .32f, .22f, .44f, .13f);
+        ElementInk.Reaction(GroundSnap(pos, .86f), element, scale, lifetime, tint ?? ElementUtil.GetColor(element));
     }
 
     public static void SpawnFirePillar(Vector3 worldPos, float scale = 1f, float duration = .82f)
@@ -285,7 +277,7 @@ public static class CustomCombatVfx
     public static void SpawnShatterShards(Vector3 center, Color tint, int count = 12, float spread = 4.5f)
     {
         SpawnLingeringSparks(center + Vector3.up * .35f, Vector3.up, tint,
-                              Mathf.Min(count, 16), spread * .14f, .26f, .49f, .16f);
+                              Mathf.Min(count, 5), spread * .12f, .12f, .22f, .12f);
     }
 
     public static void SpawnShockwaveDome(Vector3 center, Color tint, float maxRadius = 4.6f, float duration = .48f)

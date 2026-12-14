@@ -93,6 +93,7 @@ public class PlayerController : MonoBehaviour
         if (turnForDodge) FaceDirection(dodgeDir);
         squash?.Pulse(new Vector3(.88f, .86f, 1.24f));
         AnimHelper.Trigger(anim, "Dodge");
+        if (combat) ElementInk.Dodge(transform, dodgeDir, combat.CurrentElement);
     }
 
     int QueryBodies(float padding)

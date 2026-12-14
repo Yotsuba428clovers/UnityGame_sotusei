@@ -288,24 +288,44 @@ public class EnemySpawner : MonoBehaviour
         int vanguard = 0;
         for (int index = 0; index < EnemiesPerWave; index++)
         {
-            int row = index / Columns;
-            float lane = index % Columns - (Columns - 1) * .5f;
-            float lateral = Wave == 2 ? -3.5f : Wave == 3 ? 3.5f : 0f;
-            var offset = new Vector3(lateral + lane * 1.5f + (row % 2) * .55f, 0f, 6f + row * 1.45f);
-            if (stormCourt)
-            {
-                int wingIndex = index / 2;
-                int side = index % 2 == 0 ? -1 : 1;
-                float flankDepth = (Wave % 2 == 0 && side == -1) ? 2.4f : 0f;
-                offset = new Vector3(side * (7.5f + wingIndex % 3 * 1.35f), 0f,
-                    7f + wingIndex / 3 * 1.4f + flankDepth);
-            }
+            var offset = stormCourt ? StormSlot(index) : MeadowSlot(index);
             int ward = WardSegments(index);
             var prefab = PickWaveEnemyPrefab(index, ward);
             int lead = Wave > 1 && slimePrefab != null && prefab == slimePrefab && ward == 0 && vanguard < 3
                 ? vanguard++ : -1;
             Spawn(prefab, offset, false, ward, lead);
         }
+    }
+
+    // A shallow point lets the player cleave the front three before the back rows arrive.
+    // Open space around the first ward, mirror the lesson, then spread both wings for W4.
+    Vector3 MeadowSlot(int index)
+    {
+        int row = index / Columns;
+        int lane = index % Columns - Columns / 2;
+        float anchor = Wave == 2 ? -2.5f : Wave == 3 ? 2.5f : 0f;
+        float split = Wave == 1 ? 0f : Wave == 4 ? 1f : .65f;
+        float x = anchor + lane * 1.65f + (lane < 0 ? -split : lane > 0 ? split : 0f);
+        float depth = 5.85f + row * 1.55f + Mathf.Abs(lane) * (Wave == 4 ? .3f : .65f);
+        return new Vector3(x + (row % 2) * .45f, 0f, depth);
+    }
+
+    // The conductors stand at x = +/-4.8. Give each wing a visible guard and a
+    // follow-up attacker on the inside, then feed the rest along the outer aisle.
+    // Alternate the leading side and squeeze the delay as the waves escalate.
+    Vector3 StormSlot(int index)
+    {
+        int side = index % 2 == 0 ? -1 : 1;
+        int rank = index / 2;
+        int leadingSide = Wave % 2 == 1 ? -1 : 1;
+        float lag = side == leadingSide ? 0f : Wave <= 2 ? 2.4f : Wave == 3 ? 1.35f : .65f;
+        if (rank == 0) return new Vector3(side * 2.6f, 0f, 6.8f + lag);
+        if (rank == 2) return new Vector3(side * 1.65f, 0f, 8.45f + lag);
+
+        int outer = rank == 1 ? 0 : rank - 2;
+        int column = outer % 3;
+        return new Vector3(side * (7.25f + column * 1.4f), 0f,
+            6.9f + column * 1.1f + outer / 3 * 1.55f + lag);
     }
 
     // 通常ウェーブ：前衛からスライムが軽快に飛び出し、スケルトンと混成編隊を組む
@@ -347,9 +367,19 @@ public class EnemySpawner : MonoBehaviour
         bool behind = Vector3.Dot(to, forward) < 0f;
         bool tooClose = to.sqrMagnitude < (behind ? 5.5f * 5.5f : 4.5f * 4.5f);
         bool distantLead = lead >= 0 && (behind || to.sqrMagnitude > 9f * 9f);
-        if (!tooClose && !distantLead && FreeSlot(original)) return original;
+        // The outer Storm aisle intentionally routes around cover. Reserve an
+        // unobstructed approach for the combo vanguard, not the entire formation.
+        if (!tooClose && !distantLead && FreeSlot(original) &&
+            TrySampleFloor(original, out float floorY) && Mathf.Abs(floorY - stageOrigin.y) <= 1.3f)
+        {
+            original.y = floorY;
+            if (HasObstacleClearance(original, .95f) &&
+                (lead < 0 || ArenaGeometry.ClearPath(player.position, original)))
+                return original;
+        }
 
         float wing = Wave == 2 ? -28f : Wave == 3 ? 28f : 0f;
+        if (stormCourt) wing = -wing;
         float bearing = lead >= 0 ? wing + (lead - 1) * (Wave == 4 ? 38f : 16f)
             : Mathf.Clamp(Vector3.SignedAngle(forward, to, Vector3.up), -60f, 60f);
         for (int i = 0; i < 21; i++)
@@ -360,6 +390,17 @@ public class EnemySpawner : MonoBehaviour
             if (Mathf.Abs(angle) > 82f) continue;
             float radius = lead >= 0 ? 7.8f + (i / 7) * 1.6f : 5.8f + (i / 7) * 1.65f;
             Vector3 point = player.position + Quaternion.Euler(0f, angle, 0f) * forward * radius;
+            if (!FreeSlot(point) || !TrySampleFloor(point, out float y)) continue;
+            if (Mathf.Abs(y - player.position.y) > 1.3f) continue;
+            point.y = y;
+            if (HasObstacleClearance(point, .95f) && ArenaGeometry.ClearPath(player.position, point))
+                return point;
+        }
+        // Facing a wall can invalidate the whole forward fan. Search across the
+        // sides/back at a safer distance before resorting to the original slot.
+        for (int i = 0; i < 24; i++)
+        {
+            Vector3 point = player.position + Quaternion.Euler(0f, 90f + i * 15f, 0f) * forward * 7.2f;
             if (!FreeSlot(point) || !TrySampleFloor(point, out float y)) continue;
             if (Mathf.Abs(y - player.position.y) > 1.3f) continue;
             point.y = y;
@@ -382,7 +423,7 @@ public class EnemySpawner : MonoBehaviour
     void Spawn(GameObject prefab, Vector3 offset, bool boss, int wardSegments, int lead = -1)
     {
         Vector3 position = stageOrigin + stageRotation * offset;
-        if (!boss && Wave > 1) position = WaveSlot(position, lead);
+        if (!boss) position = WaveSlot(position, lead);
         if (TrySampleFloor(position, out float y)) position.y = y;
 
         // ゴーレム（ボス）や敵がプレイヤーと重なって出現し、物理押し出しで地面をすり抜けるのを防止

@@ -32,7 +32,7 @@ Material:
     - _Radius: 0.060
     - _Elevation: 0.062
     m_Colors:
-    - _Sky: {r: 0.115, g: 0.153, b: 0.32, a: 1}
-    - _Horizon: {r: 0.345, g: 0.512, b: 0.66, a: 1}
-    - _Sunset: {r: 0.96, g: 0.59, b: 0.41, a: 1}
+    - _Sky: {r: 0.137, g: 0.155, b: 0.297, a: 1}
+    - _Horizon: {r: 0.415, g: 0.493, b: 0.66, a: 1}
+    - _Sunset: {r: 1, g: 0.658, b: 0.38, a: 1}
   m_BuildTextureStacks: []

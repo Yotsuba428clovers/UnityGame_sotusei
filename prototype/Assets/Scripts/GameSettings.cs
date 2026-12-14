@@ -15,10 +15,20 @@ public static class GameSettings
 
     public static void ApplyGraphics()
     {
+        // SettingsMenu starts again on every scene load. Keep an already active
+        // pipeline and display intact; still restore real changes on startup.
         if (PlayerPrefs.HasKey(Prefix + "Quality"))
-            QualitySettings.SetQualityLevel(Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "Quality"), 0, QualitySettings.names.Length - 1), true);
-        if (PlayerPrefs.HasKey(Prefix + "Width"))
-            Screen.SetResolution(PlayerPrefs.GetInt(Prefix + "Width"), PlayerPrefs.GetInt(Prefix + "Height"),
-                PlayerPrefs.GetInt(Prefix + "Fullscreen", 1) != 0 ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        {
+            int quality = Mathf.Clamp(GetInt("Quality", 0), 0, QualitySettings.names.Length - 1);
+            if (QualitySettings.GetQualityLevel() != quality)
+                QualitySettings.SetQualityLevel(quality, true);
+        }
+
+        int width = GetInt("Width", 0);
+        int height = GetInt("Height", 0);
+        if (width <= 0 || height <= 0) return;
+        var mode = GetInt("Fullscreen", 1) != 0 ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+        if (Screen.width != width || Screen.height != height || Screen.fullScreenMode != mode)
+            Screen.SetResolution(width, height, mode);
     }
 }

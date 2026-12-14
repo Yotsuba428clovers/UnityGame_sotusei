@@ -12,6 +12,7 @@ public sealed class SquashStretch : MonoBehaviour
     Vector3 baseScale = Vector3.one;
     Vector3 currentFactor = Vector3.one;
     Vector3 velocity = Vector3.zero;
+    Transform capturedTarget;
     bool initialized;
 
     public static SquashStretch Attach(GameObject host, Transform visualTarget = null)
@@ -31,8 +32,15 @@ public sealed class SquashStretch : MonoBehaviour
 
     public void CaptureBase()
     {
-        if (initialized) return;
         if (target == null) target = transform;
+        // AddComponent runs Awake before Attach supplies the visual child. The
+        // cached rest scale belongs to that specific Transform, not its host.
+        if (initialized && capturedTarget == target) return;
+        // Restore only a deformation this instance still owns on a previous target.
+        if (initialized && capturedTarget && currentFactor != Vector3.one &&
+            capturedTarget.localScale == Vector3.Scale(baseScale, currentFactor))
+            capturedTarget.localScale = baseScale;
+        capturedTarget = target;
         baseScale = target.localScale;
         currentFactor = Vector3.one;
         velocity = Vector3.zero;
@@ -90,6 +98,7 @@ public sealed class SquashStretch : MonoBehaviour
     void LateUpdate()
     {
         if (!initialized || target == null) return;
+        if (capturedTarget != target) CaptureBase();
         if (SettingsMenu.IsOpen) return;
 
         float dt = Mathf.Min(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime, .04f);
@@ -117,7 +126,7 @@ public sealed class SquashStretch : MonoBehaviour
 
     void ApplyScale()
     {
-        if (target == null) return;
+        if (target == null || target != capturedTarget) return;
         target.localScale = new Vector3(
             baseScale.x * currentFactor.x,
             baseScale.y * currentFactor.y,

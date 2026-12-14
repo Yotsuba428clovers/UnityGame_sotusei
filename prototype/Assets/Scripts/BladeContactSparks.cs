@@ -71,8 +71,9 @@ public sealed class BladeContactSparks : MonoBehaviour
         var renderer = particles.GetComponent<ParticleSystemRenderer>();
         renderer.sharedMaterial = material;
         renderer.renderMode = stretched ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
-        renderer.velocityScale = .055f;
-        renderer.lengthScale = 1.7f;
+        renderer.sortingOrder = 0; // warning outline/charge are reserved at 1/2
+        renderer.velocityScale = .032f;
+        renderer.lengthScale = 1.48f;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
         particles.Play();
@@ -103,16 +104,17 @@ public sealed class BladeContactSparks : MonoBehaviour
         Color tint = element.HasValue ? ElementUtil.GetColor(element.Value) : Amber;
         Color hotCore = Color.Lerp(tint, Color.white, .62f);
         float phase = Mathf.Repeat(++sequence * .618034f, 1f);
-        int count = accent ? 13 : 6;
+        Color shade = Color.Lerp(tint * .44f, new Color(.04f, .04f, .18f), .12f);
+        int count = accent ? 9 : 4;
         for (int i = 0; i < count; i++)
         {
             float fan = Mathf.Repeat(phase + i * .618034f, 1f);
             float rise = Mathf.Repeat(phase + i * .414214f, 1f);
             float spread = fan * 2f - 1f;
-            float speed = (accent ? 8.5f : 6.2f) + fan * 6.2f;
-            float size = .12f + rise * .10f;
-            float life = .14f + rise * .15f;
-            // Shape the same six/thirteen chips instead of stacking more prefabs.
+            float speed = (accent ? 9.2f : 6.4f) + fan * 6.4f;
+            float size = .068f + rise * .068f;
+            float life = .105f + rise * .125f;
+            // A small number of long and short chips, with clear air between.
             Vector3 heading;
             switch (element)
             {
@@ -123,7 +125,7 @@ public sealed class BladeContactSparks : MonoBehaviour
                 case Element.Ice: // Two fans of broad, splitting shards.
                     float split = (i % 2 == 0 ? 1f : -1f) * (.65f + fan * .65f);
                     heading = direction * .56f + side * split + Vector3.up * (rise * 1.34f - .22f);
-                    size *= 1.18f;
+                    size *= 1.15f;
                     break;
                 case Element.Lightning: // A quick central spike and two narrow forks.
                     int fork = i % 3 - 1;
@@ -143,25 +145,44 @@ public sealed class BladeContactSparks : MonoBehaviour
             }
 
             // White-hot fragments die out first, leaving the element colour visible.
-            bool hot = i % 3 == 0;
+            bool hot = i % 4 == 0;
             var chip = new ParticleSystem.EmitParams {
                 position = point, velocity = heading.normalized * (speed * scale),
                 startSize = size * scale, startLifetime = hot ? life * .60f : life,
-                startColor = hot ? hotCore : tint
+                startColor = hot ? hotCore : i % 3 == 1 ? Color.Lerp(tint, shade, .80f) : tint
             };
             sparks.Emit(chip, 1);
         }
 
-        float length = (accent ? 1.6f : .96f) * scale;
+        float length = (accent ? 2.04f : 1.02f) * scale;
         var blade = new ParticleSystem.EmitParams {
-            position = point, velocity = Vector3.zero, startLifetime = accent ? .085f : .06f,
-            startSize3D = new Vector3(length, .21f * scale, 1f),
+            position = point, velocity = Vector3.zero, startLifetime = accent ? .105f : .067f,
+            startSize3D = new Vector3(length, (accent ? .24f : .14f) * scale, 1f),
             rotation = GlintAngle(point, direction, phase), startColor = Color.white
         };
         flash.Emit(blade, 1);
         blade.rotation += 83f;
         blade.startSize3D *= .65f;
         blade.startLifetime = accent ? .14f : .10f;
+        blade.startColor = tint;
+        flash.Emit(blade, 1);
+
+        // Only the first confirmed heavy/finisher or killing contact gets
+        // one travelling, off-axis star. Reuse the existing 48-particle pool:
+        // no extra emitter, camera flash, prefab, light, or new time scale.
+        if (!accent) return;
+        float sign = phase < .5f ? 1f : -1f;
+        Vector3 drift = side * sign + Vector3.up * (element == Element.Wind ? .31f :
+            element == Element.Fire ? 1.27f : .72f);
+        blade.position = point + drift * (.32f * scale);
+        blade.velocity = drift * (4.7f * scale);
+        blade.startSize3D = new Vector3(.44f * scale, .068f * scale, 1f);
+        blade.startLifetime = element == Element.Lightning ? .13f : .20f;
+        blade.rotation = 12f * sign;
+        blade.startColor = hotCore;
+        flash.Emit(blade, 1);
+        blade.rotation += 90f;
+        blade.startSize3D *= .78f;
         blade.startColor = tint;
         flash.Emit(blade, 1);
     }

@@ -3,6 +3,7 @@ using DG.Tweening;
 using DgEase = DG.Tweening.Ease;
 
 // DOTween による ZZZ / 原神 級の弾ける属性別ダメージ＆状態テキストポップアップ（ヒットストップ中も滑らか）
+[DefaultExecutionOrder(150)]
 public class DamagePopup : MonoBehaviour
 {
     public enum DamageKind
@@ -28,6 +29,7 @@ public class DamagePopup : MonoBehaviour
     TextMesh tm;
     TextMesh[] outlines;
     Sequence seq;
+    Vector2 sizeOverCap;
 
     // The per-enemy burst budget spans a frame; this budget spans visible numbers.
     // Never group, round again, or change damage. Only sample nearby visual duplicates.
@@ -190,14 +192,17 @@ public class DamagePopup : MonoBehaviour
         FontStyle style = dramatic ? FontStyle.Bold : FontStyle.Normal;
 
         // 1) 背面：4方向アウトラインを先に生成（sortingOrder = 0, +Z背面）
+        var mainGo = new GameObject("MainText");
+        mainGo.transform.SetParent(go.transform, false);
+        mainGo.transform.localPosition = new Vector3(0f, 0f, -0.025f);
         Color outlineCol = GetOutlineColor(color);
         float outOffset = charSize * fontSize * 0.0065f;
         var outlines = new TextMesh[OutlineDirs.Length];
         for (int i = 0; i < OutlineDirs.Length; i++)
         {
             var oGo = new GameObject("Outline");
-            oGo.transform.SetParent(go.transform, false);
-            oGo.transform.localPosition = new Vector3(OutlineDirs[i].x * outOffset, OutlineDirs[i].y * outOffset, 0.025f);
+            oGo.transform.SetParent(mainGo.transform, false);
+            oGo.transform.localPosition = new Vector3(OutlineDirs[i].x * outOffset, OutlineDirs[i].y * outOffset, 0.05f);
             var otm = oGo.AddComponent<TextMesh>();
             otm.font = font;
             otm.fontStyle = style;
@@ -215,9 +220,6 @@ public class DamagePopup : MonoBehaviour
         }
 
         // 2) 前面：鮮やかな属性カラー本体を最後に生成（sortingOrder = 2, -Z前面で確実に縁取りの上へ描画）
-        var mainGo = new GameObject("MainText");
-        mainGo.transform.SetParent(go.transform, false);
-        mainGo.transform.localPosition = new Vector3(0f, 0f, -0.025f);
         var tm = mainGo.AddComponent<TextMesh>();
         tm.font = font;
         tm.fontStyle = style;
@@ -235,6 +237,14 @@ public class DamagePopup : MonoBehaviour
         var p = go.AddComponent<DamagePopup>();
         p.tm = tm;
         p.outlines = outlines;
+        // Include the outline in the cap. Bounds may not have populated yet on
+        // a newly requested dynamic font, so use a conservative em fallback.
+        float em = fontSize * charSize * .1f;
+        Vector3 glyphSize = mainMr.localBounds.size;
+        float width = glyphSize.x > .001f ? glyphSize.x : em * text.Length * (preferUiFont ? .88f : .60f);
+        float maxH = preferUiFont ? .046f : flashWhite ? .065f : .052f;
+        p.sizeOverCap = new Vector2((width + 2f * outOffset) / (preferUiFont ? .255f : .16f),
+                                  (Mathf.Max(em, glyphSize.y) + 2f * outOffset) / maxH);
         if (slot >= 0)
         {
             numbers[slot] = p;
@@ -293,9 +303,32 @@ public class DamagePopup : MonoBehaviour
         seq.OnComplete(() => { if (this != null) Destroy(gameObject); });
     }
 
+    // Run after CameraFollow. A blink can move a once-distant label right
+    // against the lens. Fit only its glyphs; the parent still runs the original
+    // DOTween animation, so moving away recovers the exact unmodified punch.
     void LateUpdate()
     {
-        if (Camera.main != null) transform.rotation = Camera.main.transform.rotation;
+        var cam = Camera.main;
+        if (!cam || !tm) return;
+        var cameraTransform = cam.transform;
+        transform.rotation = cameraTransform.rotation;
+        Vector3 offset = transform.position - cameraTransform.position;
+        Vector3 pulse = transform.lossyScale;
+        float depth = Vector3.Dot(offset, cameraTransform.forward) - .025f * Mathf.Abs(pulse.z);
+        float fit = 0f;
+        if (depth > cam.nearClipPlane)
+        {
+            float units = .5f * Mathf.Abs(cam.projectionMatrix.m11) / (cam.orthographic ? 1f : depth);
+            float relative = units * Mathf.Max(Mathf.Abs(pulse.y) * sizeOverCap.y,
+                Mathf.Abs(pulse.x) * sizeOverCap.x / Mathf.Max(.01f, cam.aspect));
+            // Continuous knee, no delayed response on a camera cut.
+            float blend = Mathf.Clamp01((relative - .85f) / .30f);
+            fit = 1f / (relative < 1.15f ? 1f + .15f * blend * blend : relative);
+            fit *= Mathf.SmoothStep(0f, 1f, (depth - cam.nearClipPlane) / .12f);
+        }
+        Transform glyphs = tm.transform;
+        glyphs.localScale = Vector3.one * fit;
+        glyphs.localPosition = Vector3.back * (.025f * fit);
     }
 
     void OnDestroy()

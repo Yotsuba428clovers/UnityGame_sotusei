@@ -70,6 +70,9 @@ public class PlayerCombat : MonoBehaviour
     public Vector3 UltimateForward => attackForward;
     public int LightComboStep => move == Move.Light1 ? 1 : move == Move.Light2 ? 2 : move == Move.Light3 ? 3 : 0;
     public bool IsHeavyMove => move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash || move == Move.CounterSlash;
+    // Visual tier only: the existing move still owns all damage and timing.
+    internal bool IsExtendedSweep => move == Move.Light3 || move == Move.Branch ||
+        move == Move.ShiftSlash || move == Move.CounterSlash;
     public bool IsCounterReady => !IsDead && Time.unscaledTime <= counterWindowUntil && move != Move.Special && move != Move.CounterSlash;
     public bool IsShiftSlashReady => !IsDead && move != Move.Special && move != Move.ShiftSlash && move != Move.CounterSlash &&
         (Time.time <= shiftWindowUntil || (move == Move.Light2 && frame >= Light2.ChainStart) ||

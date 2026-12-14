@@ -31,6 +31,15 @@ public static class Fx
             var c = comps[i];
             if (c == null) continue;
             var type = c.GetType();
+            // URP keeps UniversalAdditionalLightData on the same object.
+            // Disable its light rather than removing a required component;
+            // our transient owner destroys the complete effect after fading.
+            if (c is EpicToonFX.ETFXLightFade lightFade &&
+                lightFade.onLifeEnd == EpicToonFX.ETFXLightFade.OnLifeEnd.Destroy)
+            {
+                lightFade.onLifeEnd = EpicToonFX.ETFXLightFade.OnLifeEnd.Disable;
+                continue;
+            }
             if (type.Name != "CFXR_Effect") continue;
             if (!cfxrReflectionChecked)
             {

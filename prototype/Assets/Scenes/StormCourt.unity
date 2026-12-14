@@ -6854,7 +6854,7 @@ MonoBehaviour:
   enhanceBattlePresentation: 0
   firstPersonView: 0
   thirdPersonStartPitch: 19
-  thirdPersonDistance: 4.65
+  thirdPersonDistance: 4.05
   swingSound: {fileID: 0}
   hitSound: {fileID: 0}
   warningSound: {fileID: 0}

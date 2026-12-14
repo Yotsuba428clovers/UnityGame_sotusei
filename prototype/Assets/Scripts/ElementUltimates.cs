@@ -1,72 +1,177 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public static class ElementUltimates
+// All strokes for one cast use one sprite-material draw. Vertices are in
+// owner space; interrupted strokes are separated by actual gaps, not alpha quads.
+sealed class UltimateInk : MonoBehaviour
 {
-    internal static void SpawnVioletLaserSlash(Vector3 start, Vector3 end, float width = .30f, float lifetime = .36f)
+    const int Rows = 5;
+    Vector3[] vertices;
+    Color32[] colors;
+    Mesh mesh;
+    int steps;
+    Color deep, pigment, edge;
+
+    public static UltimateInk Add(GameObject owner, int curves, int steps, Color shadow, Color mid, Color highlight)
     {
-        var go = new GameObject("AAA Violet Ult Laser");
-        var line = go.AddComponent<LineRenderer>();
-        line.sharedMaterial = CustomCombatVfx.GetSoftGlowMaterial();
-        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        line.positionCount = 4;
-        line.startWidth = width;
-        line.endWidth = width * .42f;
-        line.startColor = new Color(.84f, .44f, 1f, .92f);
-        line.endColor = new Color(.58f, .18f, 1f, .72f);
-        line.SetPosition(0, start);
-        line.SetPosition(1, Vector3.Lerp(start, end, .33f) + Random.insideUnitSphere * .14f);
-        line.SetPosition(2, Vector3.Lerp(start, end, .66f) + Random.insideUnitSphere * .14f);
-        line.SetPosition(3, end);
-
-        var coreGo = new GameObject("Violet Laser Core");
-        coreGo.transform.SetParent(go.transform, false);
-        var core = coreGo.AddComponent<LineRenderer>();
-        core.sharedMaterial = CustomCombatVfx.GetSoftGlowMaterial();
-        core.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        core.positionCount = 2;
-        core.startWidth = width * .32f;
-        core.endWidth = width * .14f;
-        core.startColor = Color.white;
-        core.endColor = new Color(.94f, .80f, 1f, .90f);
-        core.SetPosition(0, start);
-        core.SetPosition(1, end);
-
-        go.AddComponent<LaserFadeRunner>().Init(line, core, lifetime);
-        EnemyCutInVisibility.Track(go);
+        var ink = owner.AddComponent<UltimateInk>();
+        ink.steps = steps;
+        bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+        ink.deep = linear ? shadow.linear : shadow;
+        ink.pigment = linear ? mid.linear : mid;
+        ink.edge = linear ? highlight.linear : highlight;
+        int count = curves * (steps + 1) * Rows;
+        ink.vertices = new Vector3[count];
+        ink.colors = new Color32[count];
+        var triangles = new int[curves * steps * (Rows - 1) * 6];
+        int write = 0;
+        for (int k = 0; k < curves; k++)
+        for (int i = 0; i < steps; i++)
+        for (int j = 0; j < Rows - 1; j++)
+        {
+            int a = (k * (steps + 1) + i) * Rows + j;
+            triangles[write++] = a;     triangles[write++] = a + Rows; triangles[write++] = a + 1;
+            triangles[write++] = a + 1; triangles[write++] = a + Rows; triangles[write++] = a + Rows + 1;
+        }
+        ink.mesh = new Mesh { name = "Ultimate brush" };
+        ink.mesh.MarkDynamic();
+        ink.mesh.vertices = ink.vertices;
+        ink.mesh.triangles = triangles;
+        owner.AddComponent<MeshFilter>().sharedMesh = ink.mesh;
+        var surface = owner.AddComponent<MeshRenderer>();
+        surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        surface.receiveShadows = false;
+        surface.sortingOrder = 0; // enemy tell keyline and charge draw above this
+        if (CombatPresentation.Instance && CombatPresentation.Instance.effectMaterial)
+            surface.sharedMaterial = CombatPresentation.Instance.effectMaterial;
+        else
+        {
+            // A preview without the battle manager still has a valid shared material.
+            surface.sharedMaterial = CustomCombatVfx.GetSoftGlowMaterial();
+            var uv = new Vector2[count];
+            for (int i = 0; i < count; ++i) uv[i] = new Vector2(.5f, .5f);
+            ink.mesh.uv = uv;
+        }
+        return ink;
     }
 
-    sealed class LaserFadeRunner : MonoBehaviour
+    public void Stroke(int k, int i, Vector3 tip, Vector3 inward, float alpha, float fold, float heat)
     {
-        LineRenderer outer, inner;
-        float life, age, w0, w1;
+        int row = (k * (steps + 1) + i) * Rows;
+        vertices[row]     = tip;
+        vertices[row + 1] = tip + inward * .20f;
+        vertices[row + 2] = tip + inward * .24f;
+        vertices[row + 3] = tip + inward * fold;
+        vertices[row + 4] = tip + inward;
+        Color cap = Color.Lerp(pigment, edge, heat);
+        colors[row]     = Alpha(pigment, alpha * .78f);
+        colors[row + 1] = Alpha(cap, alpha);
+        colors[row + 2] = Alpha(pigment, alpha * .96f);
+        colors[row + 3] = Alpha(deep, alpha * .87f);
+        colors[row + 4] = Alpha(deep, 0f);
+    }
 
-        public void Init(LineRenderer o, LineRenderer i, float duration)
+    static Color32 Alpha(Color color, float a) { color.a = a; return color; }
+    public void Upload()
+    {
+        mesh.vertices = vertices;
+        mesh.colors32 = colors;
+        mesh.RecalculateBounds();
+    }
+
+    void OnDestroy() { if (mesh) Destroy(mesh); }
+}
+
+public static class ElementUltimates
+{
+    static VioletStrokes active;
+    internal static void SpawnVioletLaserSlash(Vector3 start, Vector3 end, float width = .30f,
+                                               float lifetime = .36f, bool finisher = false)
+    {
+        if ((end - start).sqrMagnitude < .001f) return;
+        if (!active)
         {
-            outer = o; inner = i; life = Mathf.Max(.08f, duration);
-            w0 = o.startWidth; w1 = i.startWidth;
+            var go = new GameObject("Violet after-cuts");
+            go.transform.position = start;
+            active = go.AddComponent<VioletStrokes>();
+            active.Init();
+            EnemyCutInVisibility.Track(go);
+        }
+        active.Strike(start, end, width, lifetime, finisher);
+    }
+
+    // Four blinks + return + two diagonals; never leave a renderer per segment.
+    sealed class VioletStrokes : MonoBehaviour
+    {
+        const int Capacity = 7, Steps = 12;
+        struct Cut
+        {
+            public Vector3 a, delta;
+            public float width, age, life, skew, lean;
+            public bool finisher;
+        }
+        readonly Cut[] cuts = new Cut[Capacity];
+        int next;
+        UltimateInk sheet;
+
+        internal void Init()
+        {
+            sheet = UltimateInk.Add(gameObject, Capacity, Steps, new Color(.15f, .045f, .33f),
+                new Color(.69f, .35f, 1f), new Color(1f, .94f, 1f));
         }
 
-        void Update()
+        internal void Strike(Vector3 start, Vector3 end, float w, float life, bool finisher)
         {
-            age += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(age / life);
-            float remain = 1f - Ease.InQuad(t);
-            if (outer != null)
+            cuts[next] = new Cut {
+                a = start - transform.position, delta = end - start, width = w,
+                life = Mathf.Max(.08f, life), finisher = finisher,
+                skew = Random.insideUnitSphere.x * .38f, lean = Random.insideUnitSphere.y * .33f
+            };
+            next = (next + 1) % Capacity;
+        }
+
+        void LateUpdate()
+        {
+            var view = Camera.main;
+            Vector3 eye = view ? view.transform.position - transform.position : Vector3.back * 5f;
+            bool alive = false;
+            for (int k = 0; k < Capacity; k++)
             {
-                outer.startWidth = w0 * remain;
-                outer.endWidth = w0 * .42f * remain;
-                outer.startColor = new Color(.84f, .44f, 1f, remain * .92f);
-                outer.endColor = new Color(.58f, .18f, 1f, remain * .72f);
+                ref Cut c = ref cuts[k];
+                if (c.life <= 0f) continue;
+                float t = Mathf.Clamp01(c.age / c.life);
+                if (t >= 1f)
+                {
+                    for (int i = 0; i <= Steps; i++)
+                        sheet.Stroke(k, i, Vector3.zero, Vector3.zero, 0f, .5f, 0f);
+                    c.life = 0f;
+                    continue;
+                }
+                alive = true;
+                Vector3 side = Vector3.Cross(eye - c.a, c.delta);
+                if (side.sqrMagnitude < .001f) side = view ? view.transform.right : Vector3.right;
+                side.Normalize();
+                float fade = (1f - t) * (1f - t);
+                // Erase tail first. Keep the crossed finisher open over the torso.
+                float trim = Mathf.SmoothStep(0f, c.finisher ? .17f : .64f, t);
+                for (int i = 0; i <= Steps; ++i)
+                {
+                    float u = i / (float)Steps;
+                    float f = Mathf.Lerp(trim, 1f, u);
+                    float arc = 4f * u * (1f - u);
+                    float breakAt = i == 3 || i == 8 ? .32f : 1f;
+                    float center = c.finisher ? Mathf.Lerp(.19f, 1f, Mathf.Clamp01(Mathf.Abs(f - .5f) * 6.8f)) : 1f;
+                    float step = i == 4 || i == 9 ? .48f : i == 3 || i == 8 ? -.31f : 0f;
+                    float bend = (Mathf.Lerp(c.skew, c.lean, u) + step) * arc;
+                    if ((k & 1) == 0) bend = -bend;
+                    Vector3 p = c.a + c.delta * f + side * (bend * c.width);
+                    Vector3 band = side * (c.width * arc * breakAt * (.52f + .75f * u) * (.4f + .6f * fade));
+                    sheet.Stroke(k, i, p - band * .25f, band, fade * center, .70f, fade);
+                }
+                if (Time.timeScale > 0f && !SettingsMenu.BlocksGameplay) c.age += Time.unscaledDeltaTime;
             }
-            if (inner != null)
-            {
-                inner.startWidth = w1 * remain;
-                inner.endWidth = w1 * .14f * remain;
-                inner.startColor = new Color(1f, 1f, 1f, remain);
-                inner.endColor = new Color(.94f, .80f, 1f, remain);
-            }
-            if (age >= life) Destroy(gameObject);
+            if (alive) sheet.Upload();
+            else { if (active == this) active = null; Destroy(gameObject); }
         }
     }
 }
@@ -81,6 +186,8 @@ public sealed class FrostMistOrb : MonoBehaviour
     readonly HashSet<Enemy> primedOnce = new HashSet<Enemy>();
     readonly List<Enemy> buffer = new List<Enemy>(24);
 
+    const int CrestSteps = 16;
+    UltimateInk crest;
     ParticleSystem mistTrailPs, crystalTrailPs;
     BattleVfxAudioCatalog catalog;
 
@@ -117,38 +224,43 @@ public sealed class FrostMistOrb : MonoBehaviour
         mistTrailPs = CreateWorldMistParticles(transform, iceEdge);
         crystalTrailPs = CreateWorldCrystalParticles(transform, iceCore);
 
-        CreateLeadingGlints(transform, iceCore);
+        crest = UltimateInk.Add(gameObject, 3, CrestSteps, new Color(.05f, .22f, .49f), iceEdge, iceCore);
+        DrawCrest(0f);
         if (catalog)
             Fx.Play(CustomCombatVfx.Pick(catalog.namuElementSlash, Element.Ice), origin,
                     Quaternion.LookRotation(forward), .77f, .48f);
         DamagePopup.SpawnText(origin + Vector3.up * 1.4f, UiLanguage.Pick("氷霧弾 発射！", "FROST MIST ORB!"), new Color(.68f, .96f, 1f), true);
     }
 
-    static void CreateLeadingGlints(Transform parent, Color color)
+    // Sickle crest cut from two planes, with a detached chip on each wing.
+    // The broad leading edge follows actual travel; its receding ends shear
+    // backwards so it still reads as a cut from a side-on view.
+    void DrawCrest(float t)
     {
-        var go = new GameObject("Frost crest");
-        go.transform.SetParent(parent, false);
-        var ps = go.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        var main = ps.main;
-        main.startLifetime = .24f;
-        main.startColor = color;
-        main.startSize = new ParticleSystem.MinMaxCurve(.34f, .74f);
-        main.startSpeed = .65f;
-        main.maxParticles = 18;
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = .39f;
-        var emission = ps.emission;
-        emission.rateOverTime = 62f;
-        var size = ps.sizeOverLifetime;
-        size.enabled = true;
-        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
-        var renderer = ps.GetComponent<ParticleSystemRenderer>();
-        renderer.sharedMaterial = CustomCombatVfx.GetSoftGlowMaterial();
-        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        ps.Play();
-        ps.Emit(8);
+        float swell = Mathf.SmoothStep(.48f, 1f, t * 6f);
+        float release = Mathf.SmoothStep(0f, 1f, (t - .76f) / .24f);
+        float reach = swell * (1.54f + .45f * release);
+        float roll = Mathf.Lerp(-.31f, .20f, t);
+        float alpha = .94f - release * .52f;
+        for (int i = 0; i <= CrestSteps; ++i)
+        {
+            float u = i / (float)CrestSteps;
+            float x = u * 2f - 1f;
+            float shape = 1f - x * x;
+            float facet = i % 4 == 2 ? .30f : 0f;
+            Vector3 lip = new Vector3(x * reach, .43f * shape + roll * x - .20f, .32f - x * x * .68f);
+            Vector3 fold = new Vector3(-x * .24f, -.56f, -.76f) * (shape * swell);
+            crest.Stroke(0, i, lip, fold, alpha, .50f + facet, .96f);
+            for (int k = 1; k <= 2; ++k)
+            {
+                float side = k == 1 ? 1f : -1f;
+                Vector3 p = new Vector3(side * reach * (.49f + .64f * u),
+                    side * roll + .12f - .47f * u - .19f * u * u, -.28f - .95f * u);
+                Vector3 blade = new Vector3(-side * .07f, -.10f, -.13f) * (1f - Mathf.Abs(u * 2f - 1f));
+                crest.Stroke(k, i, p, blade, alpha * .88f, .64f, .93f);
+            }
+        }
+        crest.Upload();
     }
 
     static ParticleSystem CreateWorldMistParticles(Transform parent, Color iceCol)
@@ -158,20 +270,20 @@ public sealed class FrostMistOrb : MonoBehaviour
         var ps = go.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.loop = true;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(1.15f, 1.65f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.50f, .82f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(.35f, 1.15f);
-        main.startSize = new ParticleSystem.MinMaxCurve(1.35f, 2.35f);
+        main.startSize = new ParticleSystem.MinMaxCurve(.82f, 1.52f);
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = new ParticleSystem.MinMaxGradient(
             new Color(.74f, .95f, 1f, .34f),
             new Color(iceCol.r, iceCol.g, iceCol.b, .26f));
         main.gravityModifier = -.06f;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 90;
+        main.maxParticles = 42;
 
         var emission = ps.emission;
-        emission.rateOverTime = 28f;
-        emission.rateOverDistance = 3.2f;
+        emission.rateOverTime = 16f;
+        emission.rateOverDistance = 1.45f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
@@ -209,17 +321,17 @@ public sealed class FrostMistOrb : MonoBehaviour
         var ps = go.AddComponent<ParticleSystem>();
         var main = ps.main;
         main.loop = true;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(.90f, 1.45f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.33f, .69f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(.8f, 2.4f);
         main.startSize = new ParticleSystem.MinMaxCurve(.10f, .26f);
         main.startColor = new ParticleSystem.MinMaxGradient(Color.white, iceCore);
         main.gravityModifier = -.12f;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 120;
+        main.maxParticles = 52;
 
         var emission = ps.emission;
-        emission.rateOverTime = 42f;
-        emission.rateOverDistance = 4.5f;
+        emission.rateOverTime = 23f;
+        emission.rateOverDistance = 1.7f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Sphere;
@@ -253,6 +365,7 @@ public sealed class FrostMistOrb : MonoBehaviour
         if (ArenaGeometry.SampleMeadowFloor(pos, out var floor))
             pos.y = floor.point.y + 1.15f;
         transform.position = pos;
+        if (Time.deltaTime > 0f) DrawCrest(t);
 
         // 経路上の敵を冷気霧で連続ヒット＆凍結
         if (elapsed >= nextTickAt)
@@ -302,8 +415,8 @@ public sealed class FrostMistOrb : MonoBehaviour
         HitEnemiesInRadius(pos, 6.2f, baseDamage * .88f, 3.4f, true);
 
         // 飛翔中に残した冷気霧・氷晶パーティクルを親から切り離し、自然な余韻（1.6s）で最後まで溶けきらせる！
-        DetachAndLetFade(mistTrailPs, 2.0f);
-        DetachAndLetFade(crystalTrailPs, 1.8f);
+        DetachAndLetFade(mistTrailPs, .95f);
+        DetachAndLetFade(crystalTrailPs, .80f);
 
         Vector3 ground = pos - Vector3.up * 1.0f;
         Color iceCol = ElementUtil.GetColor(Element.Ice);
@@ -434,9 +547,9 @@ public sealed class LightningBlinkBlitz : MonoBehaviour
 
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             ElementUltimates.SpawnVioletLaserSlash(origin - right * 4.5f + Vector3.up * 2.65f,
-                origin + right * 4.5f + Vector3.up * .32f, .38f, .33f);
+                origin + right * 4.5f + Vector3.up * .32f, .38f, .33f, true);
             ElementUltimates.SpawnVioletLaserSlash(origin + right * 4.5f + Vector3.up * 2.65f,
-                origin - right * 4.5f + Vector3.up * .32f, .30f, .42f);
+                origin - right * 4.5f + Vector3.up * .32f, .30f, .42f, true);
             if (catalog)
                 Fx.PlayTinted(CustomCombatVfx.Pick(catalog.cfxrElementHitAir, Element.Lightning),
                               origin + Vector3.up, Quaternion.identity, .78f, violet, .83f, .59f);
@@ -579,6 +692,9 @@ public sealed class WindDomainField : MonoBehaviour
     float remaining;
     float nextBuffPulseAt, nextWindSlashTickAt;
 
+    const int WindSteps = 20;
+    UltimateInk streams;
+    float lastGust;
     LineRenderer perimeterRing;
     ParticleSystem windMotesPs;
     readonly List<GameObject> attachedVfx = new List<GameObject>();
@@ -615,10 +731,8 @@ public sealed class WindDomainField : MonoBehaviour
         var catalog = BattleVfxAudioCatalog.Load();
         if (catalog != null)
         {
-            if (catalog.cfxrWindTrails != null)
-                attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindTrails, transform, Vector3.up * .85f, radius * .15f, windCol, .85f, .52f));
             if (catalog.cfxrWindLeavesShield != null)
-                attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindLeavesShield, transform, Vector3.up * .95f, radius * .16f, null, 0f, .80f));
+                attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindLeavesShield, transform, Vector3.up * .95f, radius * .12f, null, 0f, .48f));
             Fx.PlayTinted(CustomCombatVfx.Pick(catalog.cfxrSwordSpiral, Element.Wind),
                           ground + Vector3.up * .58f, Quaternion.Euler(90f, 0f, 0f), 1.51f, windCol, .85f, .61f);
         }
@@ -644,6 +758,8 @@ public sealed class WindDomainField : MonoBehaviour
         }
 
         // 3) 安っぽい単色ひし形板24枚を廃止 → 領域内を螺旋上昇する柔らかな光粒＆風花 ParticleSystem（滞在 1.8〜2.6s）
+        streams = UltimateInk.Add(gameObject, 2, WindSteps, new Color(.04f, .31f, .28f), windCol, new Color(.87f, 1f, .84f));
+        DrawWind(1f);
         windMotesPs = CreateWindMotesParticles(transform, radius, windCol);
 
         CombatPulse.Create(ground + Vector3.up * .25f, new Color(.42f, .98f, .70f), radius, .46f);
@@ -651,6 +767,33 @@ public sealed class WindDomainField : MonoBehaviour
             "風領域を展開！ エリア内で攻撃力+35%・攻撃速度+35%・移動+25%・HP継続回復！",
             "WIND DOMAIN ACTIVE! Inside: ATK +35%, ATK SPD +35%, Move +25%, HP Regen!",
             4.5f);
+    }
+
+    // The gameplay perimeter stays unbroken at its exact radius. Wind curls
+    // run just INSIDE it; the vacant center keeps floor tells and dodge lanes clear.
+    void DrawWind(float fade)
+    {
+        float age = duration - remaining;
+        float gust = 1f - Mathf.SmoothStep(0f, 1f, (age - lastGust) / .52f);
+        float spread = Mathf.SmoothStep(.25f, 1f, age / .39f);
+        for (int k = 0; k < 2; k++)
+        {
+            float sweep = k == 0 ? 1.82f : 1.22f;
+            float turn = age * 1.15f + k * Mathf.PI + .22f * Mathf.Sin(Mathf.PI * age);
+            for (int i = 0; i <= WindSteps; i++)
+            {
+                float u = i / (float)WindSteps;
+                float s = Mathf.Sin(Mathf.PI * u);
+                float rad = turn + sweep * u;
+                Vector3 outwards = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                float dist = radius * spread * (.83f + .14f * u);
+                float rise = (.11f + .22f * gust) * s;
+                var tip = outwards * dist + Vector3.up * (.14f + rise + .14f * u);
+                var fold = (-outwards * .46f - Vector3.up * .56f) * (s * (.17f + .35f * gust));
+                streams.Stroke(k, i, tip, fold, (.52f + .35f * gust) * fade, .65f, .78f);
+            }
+        }
+        streams.Upload();
     }
 
     static ParticleSystem CreateWindMotesParticles(Transform parent, float radius, Color windCol)
@@ -662,16 +805,16 @@ public sealed class WindDomainField : MonoBehaviour
         main.loop = true;
         main.startLifetime = new ParticleSystem.MinMaxCurve(1.8f, 2.6f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(.35f, .95f);
-        main.startSize = new ParticleSystem.MinMaxCurve(.14f, .34f);
+        main.startSize = new ParticleSystem.MinMaxCurve(.11f, .23f);
         main.startColor = new ParticleSystem.MinMaxGradient(
             new Color(.56f, 1f, .78f, .88f),
             new Color(1f, .88f, .52f, .82f)); // エメラルド＋秋葉ゴールド
         main.gravityModifier = -.08f;
         main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        main.maxParticles = 96;
+        main.maxParticles = 48;
 
         var emission = ps.emission;
-        emission.rateOverTime = 26f;
+        emission.rateOverTime = 15f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Circle;
@@ -735,6 +878,7 @@ public sealed class WindDomainField : MonoBehaviour
         if (Time.time >= nextWindSlashTickAt)
         {
             nextWindSlashTickAt = Time.time + 2.0f;
+            lastGust = duration - remaining;
             buffer.Clear();
             buffer.AddRange(Enemy.All);
             float r2 = radius * radius;
@@ -747,6 +891,7 @@ public sealed class WindDomainField : MonoBehaviour
                 enemy.PullToward(center, 1.4f);
             }
         }
+        if (Time.deltaTime > 0f) DrawWind(fade);
     }
 
     void OnDestroy()

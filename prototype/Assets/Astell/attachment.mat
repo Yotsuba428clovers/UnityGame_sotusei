@@ -42,10 +42,21 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BaseGain: 0.7
+    - _BaseGain: 0.86
+    - _HeroContrast: 0.6
+    - _EdgeInk: 0.105
+    - _KeyInfluence: 0.11
+    - _ShadeFeather: 0.018
+    - _Lustre: 0.018
+    - _HighlightFloor: 0.39
     - _Cull: 0
     - _HairNormals: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ShadeSteps: {r: 0.5, g: 0.2, b: 0.5, a: 0.1}
+    - _PaintColor: {r: 0.789, g: 0.677, b: 0.431, a: 0.65}
+    - _PalePaint: {r: 0.901, g: 0.824, b: 0.775, a: 0.255}
+    - _PaintRange: {r: 0.034, g: 0.16, b: 0.018, a: 0.095}
+    - _ShadeSteps: {r: 0.565, g: 0.23, b: 0.84, a: 0.78}
+    - _ShadowInk: {r: 0.982, g: 0.961, b: 0.943, a: 1}
+    - _LitInk: {r: 1, g: 0.995, b: 0.99, a: 1}
   m_BuildTextureStacks: []
