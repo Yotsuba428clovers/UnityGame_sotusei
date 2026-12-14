@@ -1,0 +1,1121 @@
+{
+  "textureVariantPaths": {
+    "type": "network",
+    "attrs": {
+      "cloth_Default": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "cloth_textureVariant_choice.input[0]"
+        ]
+      },
+      "cloth_flame": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "cloth_textureVariant_choice.input[1]"
+        ]
+      },
+      "cloth_thander": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "cloth_textureVariant_choice.input[2]"
+        ]
+      },
+      "cloth_window": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "cloth_textureVariant_choice.input[3]"
+        ]
+      },
+      "attachment_Default": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "attachment_textureVariant_choice.input[0]"
+        ]
+      },
+      "attachment_flame": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "attachment_textureVariant_choice.input[1]"
+        ]
+      },
+      "attachment_thander": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "attachment_textureVariant_choice.input[2]"
+        ]
+      },
+      "attachment_window": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "attachment_textureVariant_choice.input[3]"
+        ]
+      },
+      "hair_Default": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "hair_textureVariant_choice.input[0]"
+        ]
+      },
+      "hair_flame": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "hair_textureVariant_choice.input[1]"
+        ]
+      },
+      "hair_thander": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "hair_textureVariant_choice.input[2]"
+        ]
+      },
+      "hair_window": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "hair_textureVariant_choice.input[3]"
+        ]
+      }
+    },
+    "connections": {
+      "outgoing": [
+        "cloth_textureVariant_choice.input[0]",
+        "cloth_textureVariant_choice.input[1]",
+        "cloth_textureVariant_choice.input[2]",
+        "cloth_textureVariant_choice.input[3]",
+        "attachment_textureVariant_choice.input[0]",
+        "attachment_textureVariant_choice.input[1]",
+        "attachment_textureVariant_choice.input[2]",
+        "attachment_textureVariant_choice.input[3]",
+        "hair_textureVariant_choice.input[0]",
+        "hair_textureVariant_choice.input[1]",
+        "hair_textureVariant_choice.input[2]",
+        "hair_textureVariant_choice.input[3]",
+        "MayaNodeEditorSavedTabsInfo.tabGraphInfo[1].nodeInfo[2].dependNode"
+      ]
+    }
+  },
+  "pasted__textureVariantPaths": {
+    "type": "network",
+    "attrs": {
+      "cloth_Default": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__cloth_textureVariant_choice.input[0]"
+        ]
+      },
+      "cloth_flame": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__cloth_textureVariant_choice.input[1]"
+        ]
+      },
+      "cloth_thander": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__cloth_textureVariant_choice.input[2]"
+        ]
+      },
+      "cloth_window": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__cloth_textureVariant_choice.input[3]"
+        ]
+      },
+      "attachment_Default": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__attachment_textureVariant_choice.input[0]"
+        ]
+      },
+      "attachment_flame": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__attachment_textureVariant_choice.input[1]"
+        ]
+      },
+      "attachment_thander": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__attachment_textureVariant_choice.input[2]"
+        ]
+      },
+      "attachment_window": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__attachment_textureVariant_choice.input[3]"
+        ]
+      },
+      "hair_Default": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__hair_textureVariant_choice.input[0]"
+        ]
+      },
+      "hair_flame": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__hair_textureVariant_choice.input[1]"
+        ]
+      },
+      "hair_thander": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__hair_textureVariant_choice.input[2]"
+        ]
+      },
+      "hair_window": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": [
+          "pasted__hair_textureVariant_choice.input[3]"
+        ]
+      }
+    },
+    "connections": {
+      "outgoing": [
+        "pasted__cloth_textureVariant_choice.input[0]",
+        "pasted__cloth_textureVariant_choice.input[1]",
+        "pasted__cloth_textureVariant_choice.input[2]",
+        "pasted__cloth_textureVariant_choice.input[3]",
+        "pasted__attachment_textureVariant_choice.input[0]",
+        "pasted__attachment_textureVariant_choice.input[1]",
+        "pasted__attachment_textureVariant_choice.input[2]",
+        "pasted__attachment_textureVariant_choice.input[3]",
+        "pasted__hair_textureVariant_choice.input[0]",
+        "pasted__hair_textureVariant_choice.input[1]",
+        "pasted__hair_textureVariant_choice.input[2]",
+        "pasted__hair_textureVariant_choice.input[3]"
+      ]
+    }
+  },
+  "cloth": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "ice_cloth_tex.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "ice_cloth_tex.outColor"
+      ],
+      "outgoing": [
+        "dx11Shader13SG.surfaceShader",
+        "materialInfo24.texture[0]",
+        "materialInfo24.material",
+        "MayaNodeEditorSavedTabsInfo.tabGraphInfo[1].nodeInfo[1].dependNode",
+        "defaultShaderList1.shaders[7]",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[0].dependNode"
+      ]
+    }
+  },
+  "hair": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "file12.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "file12.outColor"
+      ],
+      "outgoing": [
+        "dx11Shader12SG.surfaceShader",
+        "materialInfo23.texture[0]",
+        "materialInfo23.material",
+        "MayaNodeEditorSavedTabsInfo.tabGraphInfo[1].nodeInfo[3].dependNode",
+        "defaultShaderList1.shaders[6]",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[53].dependNode"
+      ]
+    }
+  },
+  "attachment": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "ice_attachment_tex.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "ice_attachment_tex.outColor"
+      ],
+      "outgoing": [
+        "dx11Shader14SG.surfaceShader",
+        "materialInfo25.texture[0]",
+        "materialInfo25.material",
+        "MayaNodeEditorSavedTabsInfo.tabGraphInfo[1].nodeInfo[10].dependNode",
+        "defaultShaderList1.shaders[8]",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[17].dependNode"
+      ]
+    }
+  },
+  "skin": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "file13.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "file13.outColor"
+      ],
+      "outgoing": [
+        "dx11Shader11SG.surfaceShader",
+        "materialInfo22.texture[0]",
+        "materialInfo22.material",
+        "defaultShaderList1.shaders[5]",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[69].dependNode"
+      ]
+    }
+  },
+  "ice_cloth_tex": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "place2dTexture18.coverage",
+        "place2dTexture18.translateFrame",
+        "place2dTexture18.rotateFrame",
+        "place2dTexture18.mirrorU",
+        "place2dTexture18.mirrorV",
+        "place2dTexture18.stagger",
+        "place2dTexture18.wrapU",
+        "place2dTexture18.wrapV",
+        "place2dTexture18.repeatUV",
+        "place2dTexture18.offset",
+        "place2dTexture18.rotateUV",
+        "place2dTexture18.noiseUV",
+        "place2dTexture18.vertexUvOne",
+        "place2dTexture18.vertexUvTwo",
+        "place2dTexture18.vertexUvThree",
+        "place2dTexture18.vertexCameraOne",
+        "place2dTexture18.outUV",
+        "place2dTexture18.outUvFilterSize"
+      ],
+      "outgoing": [
+        "cloth.xBaseColorMap",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[44].dependNode",
+        "defaultTextureList1.textures[19]"
+      ]
+    }
+  },
+  "ice_attachment_tex": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "place2dTexture16.coverage",
+        "place2dTexture16.translateFrame",
+        "place2dTexture16.rotateFrame",
+        "place2dTexture16.mirrorU",
+        "place2dTexture16.mirrorV",
+        "place2dTexture16.stagger",
+        "place2dTexture16.wrapU",
+        "place2dTexture16.wrapV",
+        "place2dTexture16.repeatUV",
+        "place2dTexture16.offset",
+        "place2dTexture16.rotateUV",
+        "place2dTexture16.noiseUV",
+        "place2dTexture16.vertexUvOne",
+        "place2dTexture16.vertexUvTwo",
+        "place2dTexture16.vertexUvThree",
+        "place2dTexture16.vertexCameraOne",
+        "place2dTexture16.outUV",
+        "place2dTexture16.outUvFilterSize"
+      ],
+      "outgoing": [
+        "attachment.xBaseColorMap",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[42].dependNode",
+        "defaultTextureList1.textures[17]"
+      ]
+    }
+  },
+  "file12": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "place2dTexture13.coverage",
+        "place2dTexture13.translateFrame",
+        "place2dTexture13.rotateFrame",
+        "place2dTexture13.mirrorU",
+        "place2dTexture13.mirrorV",
+        "place2dTexture13.stagger",
+        "place2dTexture13.wrapU",
+        "place2dTexture13.wrapV",
+        "place2dTexture13.repeatUV",
+        "place2dTexture13.offset",
+        "place2dTexture13.rotateUV",
+        "place2dTexture13.noiseUV",
+        "place2dTexture13.vertexUvOne",
+        "place2dTexture13.vertexUvTwo",
+        "place2dTexture13.vertexUvThree",
+        "place2dTexture13.vertexCameraOne",
+        "place2dTexture13.outUV",
+        "place2dTexture13.outUvFilterSize"
+      ],
+      "outgoing": [
+        "hair.xBaseColorMap",
+        "hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[23].dependNode",
+        "defaultTextureList1.textures[14]"
+      ]
+    }
+  },
+  "pasted__cloth": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "pasted__ice_cloth_tex.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "pasted__ice_cloth_tex.outColor"
+      ],
+      "outgoing": [
+        "pasted__dx11Shader13SG.surfaceShader",
+        "pasted__materialInfo24.texture[0]",
+        "pasted__materialInfo24.material",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[5].dependNode",
+        "defaultShaderList1.shaders[14]"
+      ]
+    }
+  },
+  "pasted__hair": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "pasted__file14.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "pasted__file14.outColor"
+      ],
+      "outgoing": [
+        "pasted__dx11Shader12SG.surfaceShader",
+        "pasted__materialInfo23.texture[0]",
+        "pasted__materialInfo23.material",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[61].dependNode",
+        "defaultShaderList1.shaders[13]"
+      ]
+    }
+  },
+  "pasted__attachment": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "pasted__ice_attachment_tex.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "pasted__ice_attachment_tex.outColor"
+      ],
+      "outgoing": [
+        "pasted__dx11Shader14SG.surfaceShader",
+        "pasted__materialInfo25.texture[0]",
+        "pasted__materialInfo25.material",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[31].dependNode",
+        "defaultShaderList1.shaders[15]"
+      ]
+    }
+  },
+  "pasted__skin": {
+    "type": "dx11Shader",
+    "attrs": {
+      "xBaseColorMap": {
+        "value": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "type": "float3",
+        "in": [
+          "pasted__file15.outColor"
+        ],
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "pasted__file15.outColor"
+      ],
+      "outgoing": [
+        "pasted__dx11Shader11SG.surfaceShader",
+        "pasted__materialInfo22.texture[0]",
+        "pasted__materialInfo22.material",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[43].dependNode",
+        "defaultShaderList1.shaders[12]"
+      ]
+    }
+  },
+  "pasted__ice_cloth_tex": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "pasted__place2dTexture20.coverage",
+        "pasted__place2dTexture20.translateFrame",
+        "pasted__place2dTexture20.rotateFrame",
+        "pasted__place2dTexture20.mirrorU",
+        "pasted__place2dTexture20.mirrorV",
+        "pasted__place2dTexture20.stagger",
+        "pasted__place2dTexture20.wrapU",
+        "pasted__place2dTexture20.wrapV",
+        "pasted__place2dTexture20.repeatUV",
+        "pasted__place2dTexture20.offset",
+        "pasted__place2dTexture20.rotateUV",
+        "pasted__place2dTexture20.noiseUV",
+        "pasted__place2dTexture20.vertexUvOne",
+        "pasted__place2dTexture20.vertexUvTwo",
+        "pasted__place2dTexture20.vertexUvThree",
+        "pasted__place2dTexture20.vertexCameraOne",
+        "pasted__place2dTexture20.outUV",
+        "pasted__place2dTexture20.outUvFilterSize"
+      ],
+      "outgoing": [
+        "pasted__cloth.xBaseColorMap",
+        "defaultTextureList1.textures[40]",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[63].dependNode"
+      ]
+    }
+  },
+  "pasted__ice_attachment_tex": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "pasted__place2dTexture18.coverage",
+        "pasted__place2dTexture18.translateFrame",
+        "pasted__place2dTexture18.rotateFrame",
+        "pasted__place2dTexture18.mirrorU",
+        "pasted__place2dTexture18.mirrorV",
+        "pasted__place2dTexture18.stagger",
+        "pasted__place2dTexture18.wrapU",
+        "pasted__place2dTexture18.wrapV",
+        "pasted__place2dTexture18.repeatUV",
+        "pasted__place2dTexture18.offset",
+        "pasted__place2dTexture18.rotateUV",
+        "pasted__place2dTexture18.noiseUV",
+        "pasted__place2dTexture18.vertexUvOne",
+        "pasted__place2dTexture18.vertexUvTwo",
+        "pasted__place2dTexture18.vertexUvThree",
+        "pasted__place2dTexture18.vertexCameraOne",
+        "pasted__place2dTexture18.outUV",
+        "pasted__place2dTexture18.outUvFilterSize"
+      ],
+      "outgoing": [
+        "pasted__attachment.xBaseColorMap",
+        "defaultTextureList1.textures[38]",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[40].dependNode"
+      ]
+    }
+  },
+  "pasted__file14": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "pasted__place2dTexture15.coverage",
+        "pasted__place2dTexture15.translateFrame",
+        "pasted__place2dTexture15.rotateFrame",
+        "pasted__place2dTexture15.mirrorU",
+        "pasted__place2dTexture15.mirrorV",
+        "pasted__place2dTexture15.stagger",
+        "pasted__place2dTexture15.wrapU",
+        "pasted__place2dTexture15.wrapV",
+        "pasted__place2dTexture15.repeatUV",
+        "pasted__place2dTexture15.offset",
+        "pasted__place2dTexture15.rotateUV",
+        "pasted__place2dTexture15.noiseUV",
+        "pasted__place2dTexture15.vertexUvOne",
+        "pasted__place2dTexture15.vertexUvTwo",
+        "pasted__place2dTexture15.vertexUvThree",
+        "pasted__place2dTexture15.vertexCameraOne",
+        "pasted__place2dTexture15.outUV",
+        "pasted__place2dTexture15.outUvFilterSize"
+      ],
+      "outgoing": [
+        "pasted__hair.xBaseColorMap",
+        "defaultTextureList1.textures[35]",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[59].dependNode"
+      ]
+    }
+  },
+  "pasted__file13": {
+    "type": "file",
+    "attrs": {
+      "fileTextureName": {
+        "value": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+        "type": "string",
+        "in": null,
+        "out": null
+      }
+    },
+    "connections": {
+      "incoming": [
+        "defaultColorMgtGlobals.cmEnabled",
+        "defaultColorMgtGlobals.configFileEnabled",
+        "defaultColorMgtGlobals.configFilePath",
+        "defaultColorMgtGlobals.workingSpaceName",
+        "pasted__place2dTexture14.coverage",
+        "pasted__place2dTexture14.translateFrame",
+        "pasted__place2dTexture14.rotateFrame",
+        "pasted__place2dTexture14.mirrorU",
+        "pasted__place2dTexture14.mirrorV",
+        "pasted__place2dTexture14.stagger",
+        "pasted__place2dTexture14.wrapU",
+        "pasted__place2dTexture14.wrapV",
+        "pasted__place2dTexture14.repeatUV",
+        "pasted__place2dTexture14.offset",
+        "pasted__place2dTexture14.rotateUV",
+        "pasted__place2dTexture14.noiseUV",
+        "pasted__place2dTexture14.vertexUvOne",
+        "pasted__place2dTexture14.vertexUvTwo",
+        "pasted__place2dTexture14.vertexUvThree",
+        "pasted__place2dTexture14.vertexCameraOne",
+        "pasted__place2dTexture14.outUV",
+        "pasted__place2dTexture14.outUvFilterSize"
+      ],
+      "outgoing": [
+        "defaultTextureList1.textures[34]",
+        "pasted__hyperShadePrimaryNodeEditorSavedTabsInfo.tabGraphInfo[0].nodeInfo[8].dependNode"
+      ]
+    }
+  },
+  "shadingGroups": {
+    "dx11Shader11SG": {
+      "surface": [
+        "skin.outColor"
+      ],
+      "members": [
+        "head|Double_eyelid_R.f[0:73]",
+        "head|eyebrows_R.f[0:85]",
+        "head|highlight_R|highlight_RShape",
+        "head|eye_R|eye_RShape",
+        "head|tougn|tougnShape",
+        "head|eye_L|eye_LShape",
+        "head|highlight_L|highlight_LShape",
+        "head|up_tooth|up_toothShape",
+        "head|shadow_nose|shadow_noseShape",
+        "head|un_tooth|un_toothShape",
+        "head|eyes|eyesShape",
+        "head|lower_eyelashes_L.f[0:73]",
+        "head|Double_eyelid_L.f[0:76]",
+        "head|lower_eyelashes_R.f[0:73]",
+        "head|Eyelashes_L.f[0:297]",
+        "head|Eyelashes_R.f[0:298]",
+        "head|skin_face|skin_faceShape",
+        "head|eyebrows_L.f[0:85]",
+        "head|eyebrows_shadow_L.f[0:7]",
+        "head|eyebrows_shadow_R.f[0:7]",
+        "arm_R.f[0:709]",
+        "leg_LShape",
+        "leg_RShape",
+        "arm_L.f[0:498]",
+        "facebase_blend|shadow_nose2|shadow_nose2Shape",
+        "facebase_blend|un_tooth2|un_tooth2Shape",
+        "facebase_blend|lower_eyelashes_L3.f[0:73]",
+        "facebase_blend|skin_face2|skin_face2Shape",
+        "facebase_blend|Double_eyelid_R3.f[0:73]",
+        "facebase_blend|eyebrows_shadow_L2.f[0:7]",
+        "facebase_blend|up_tooth2|up_tooth2Shape",
+        "facebase_blend|Eyelashes_L3.f[0:297]",
+        "facebase_blend|eyebrows_shadow_R2.f[0:7]",
+        "facebase_blend|Eyelashes_R3.f[0:298]",
+        "facebase_blend|eyebrows_L3.f[0:85]",
+        "facebase_blend|Double_eyelid_L3.f[0:76]",
+        "facebase_blend|eyebrows_R3.f[0:85]",
+        "facebase_blend|tougn2|tougn2Shape",
+        "facebase_blend|lower_eyelashes_R4.f[0:73]",
+        "lower_eyelashes_R2.f[0:73]",
+        "eyes_blendShape|eye_R|eye_RShape",
+        "eyes_blendShape|tougn|tougnShape",
+        "eyes_blendShape|eye_L|eye_LShape",
+        "eyes_blendShape|highlight_R|highlight_RShape",
+        "eyes_blendShape|highlight_L|highlight_LShape",
+        "eyes_blendShape|shadow_nose|shadow_noseShape",
+        "eyes_blendShape|up_tooth|up_toothShape",
+        "eyes_blendShape|un_tooth|un_toothShape",
+        "eyes_blendShape|lower_eyelashes_R.f[0:73]",
+        "eyes_blendShape|eyes|eyesShape",
+        "eyes_blendShape|lower_eyelashes_L.f[0:73]",
+        "eyes_blendShape|Eyelashes_L.f[0:297]",
+        "eyes_blendShape|Eyelashes_R.f[0:298]",
+        "eyes_blendShape|Double_eyelid_R.f[0:73]",
+        "eyes_blendShape|Double_eyelid_L.f[0:76]",
+        "eyes_blendShape|eyebrows_shadow_L.f[0:7]",
+        "eyes_blendShape|eyebrows_shadow_R.f[0:7]",
+        "eyes_blendShape|eyebrows_L.f[0:85]",
+        "eyes_blendShape|eyebrows_R.f[0:85]",
+        "eyes_blendShape|skin_face|skin_faceShape",
+        "tougn_AShape",
+        "un_tooth_AShape",
+        "tougn__IShape",
+        "skin_face_AShape",
+        "up_tooth_AShape",
+        "un_tooth__IShape",
+        "skin_face_IShape",
+        "up_tooth__IShape",
+        "un_tooth__UShape",
+        "tougn__UShape",
+        "up_tooth__UShape",
+        "skin_face__UShape",
+        "tougn__EShape",
+        "un_tooth__EShape",
+        "up_tooth__EShape",
+        "skin_face__EShape",
+        "skin_face__OShape",
+        "up_tooth__OShape",
+        "un_tooth__OShape",
+        "tougn__OShape",
+        "shadow_nose1Shape",
+        "Stinking_blendShape|shadow_nose2|shadow_nose2Shape",
+        "Stinking_blendShape|un_tooth2|un_tooth2Shape",
+        "lower_eyelashes_R3.f[0:73]",
+        "Stinking_blendShape|Double_eyelid_R3.f[0:73]",
+        "Stinking_blendShape|lower_eyelashes_L3.f[0:73]",
+        "Stinking_blendShape|skin_face2|skin_face2Shape",
+        "Stinking_blendShape|eyebrows_shadow_L2.f[0:7]",
+        "Stinking_blendShape|up_tooth2|up_tooth2Shape",
+        "Stinking_blendShape|eyebrows_shadow_R2.f[0:7]",
+        "Stinking_blendShape|Eyelashes_R3.f[0:298]",
+        "Stinking_blendShape|Eyelashes_L3.f[0:297]",
+        "Stinking_blendShape|eyebrows_L3.f[0:85]",
+        "Stinking_blendShape|eyebrows_R3.f[0:85]",
+        "Stinking_blendShape|lower_eyelashes_R4.f[0:73]",
+        "Stinking_blendShape|tougn2|tougn2Shape",
+        "Stinking_blendShape|Double_eyelid_L3.f[0:76]",
+        "Double_eyelid_R2.f[0:73]",
+        "highlight_R1Shape",
+        "eyebrows_shadow_L1.f[0:7]",
+        "skin_face1Shape",
+        "eye_L1Shape",
+        "lower_eyelashes_L2.f[0:73]",
+        "eyebrows_shadow_R1.f[0:7]",
+        "eyes1Shape",
+        "Eyelashes_L2.f[0:297]",
+        "eyebrows_L1.f[0:85]",
+        "Eyelashes_R2.f[0:298]",
+        "eyebrows_R1.f[0:85]",
+        "highlight_L1Shape",
+        "Double_eyelid_L2.f[0:76]",
+        "eye_R1Shape"
+      ]
+    },
+    "dx11Shader12SG": {
+      "surface": [
+        "hair.outColor"
+      ],
+      "members": [
+        "attachment_heirShape",
+        "heirShape"
+      ]
+    },
+    "dx11Shader13SG": {
+      "surface": [
+        "cloth.outColor"
+      ],
+      "members": [
+        "hem_Shape4",
+        "hem_Shape2",
+        "hem_Shape3",
+        "hem_Shape5",
+        "hem_Shape6",
+        "hem_Shape7",
+        "hem_Shape8",
+        "hem_Shape9",
+        "hem_01.f[0:243]",
+        "hem_10.f[0:30]",
+        "main_body.f[748:3144]",
+        "neck_warm.f[72:657]"
+      ]
+    },
+    "dx11Shader14SG": {
+      "surface": [
+        "attachment.outColor"
+      ],
+      "members": [
+        "hand_R.f[0:1637]",
+        "hand_L.f[0:1637]",
+        "shoes_L.f[0:2097]",
+        "chest_Attachment_01.f[0:317]",
+        "shoes_R.f[0:2097]",
+        "Thigh_Belt_L.f[0:446]",
+        "arm_belt_R.f[0:194]",
+        "chest_Attachment_02.f[0:240]",
+        "hem_01.f[244:351]",
+        "hem_10.f[31:82]",
+        "chest_Attachment_03.f[0:95]",
+        "body_belt.f[0:1648]",
+        "main_body.f[0:747]",
+        "neck_warm.f[0:71]",
+        "neck_warm.f[658:739]"
+      ]
+    },
+    "pasted__dx11Shader11SG": {
+      "surface": [
+        "pasted__skin.outColor"
+      ],
+      "members": [
+        "pasted__head|pasted__eye_R|pasted__eye_RShape",
+        "pasted__head|pasted__tougn|pasted__tougnShape",
+        "pasted__head|pasted__highlight_R|pasted__highlight_RShape",
+        "pasted__head|pasted__highlight_L|pasted__highlight_LShape",
+        "pasted__head|pasted__eye_L|pasted__eye_LShape",
+        "pasted__head|pasted__up_tooth|pasted__up_toothShape",
+        "pasted__head|pasted__un_tooth|pasted__un_toothShape",
+        "pasted__head|pasted__shadow_nose|pasted__shadow_noseShape",
+        "pasted__head|pasted__eyes|pasted__eyesShape",
+        "pasted__head|pasted__Eyelashes_L.f[0:297]",
+        "pasted__head|pasted__Double_eyelid_L.f[0:76]",
+        "pasted__head|pasted__lower_eyelashes_R.f[0:73]",
+        "pasted__head|pasted__lower_eyelashes_L.f[0:73]",
+        "pasted__head|pasted__Double_eyelid_R.f[0:73]",
+        "pasted__head|pasted__eyebrows_R.f[0:85]",
+        "pasted__head|pasted__Eyelashes_R.f[0:298]",
+        "pasted__head|pasted__eyebrows_L.f[0:85]",
+        "pasted__head|pasted__eyebrows_shadow_R.f[0:7]",
+        "pasted__head|pasted__eyebrows_shadow_L.f[0:7]",
+        "pasted__leg_LShape",
+        "pasted__head|pasted__skin_face|pasted__skin_faceShape",
+        "pasted__leg_RShape",
+        "pasted__arm_R.f[0:709]",
+        "pasted__arm_L.f[0:498]",
+        "pasted__facebase_blend|pasted__shadow_nose2|pasted__shadow_nose2Shape",
+        "pasted__facebase_blend|pasted__un_tooth2|pasted__un_tooth2Shape",
+        "pasted__facebase_blend|pasted__eyebrows_shadow_L2.f[0:7]",
+        "pasted__facebase_blend|pasted__lower_eyelashes_L3.f[0:73]",
+        "pasted__facebase_blend|pasted__Double_eyelid_R3.f[0:73]",
+        "pasted__facebase_blend|pasted__skin_face2|pasted__skin_face2Shape",
+        "pasted__facebase_blend|pasted__up_tooth2|pasted__up_tooth2Shape",
+        "pasted__facebase_blend|pasted__eyebrows_shadow_R2.f[0:7]",
+        "pasted__facebase_blend|pasted__Eyelashes_R3.f[0:298]",
+        "pasted__facebase_blend|pasted__eyebrows_L3.f[0:85]",
+        "pasted__facebase_blend|pasted__Double_eyelid_L3.f[0:76]",
+        "pasted__facebase_blend|pasted__Eyelashes_L3.f[0:297]",
+        "pasted__facebase_blend|pasted__eyebrows_R3.f[0:85]",
+        "pasted__facebase_blend|pasted__lower_eyelashes_R4.f[0:73]",
+        "pasted__facebase_blend|pasted__tougn2|pasted__tougn2Shape",
+        "pasted__lower_eyelashes_R2.f[0:73]",
+        "pasted__eyes_blendShape|pasted__eye_R|pasted__eye_RShape",
+        "pasted__eyes_blendShape|pasted__highlight_R|pasted__highlight_RShape",
+        "pasted__eyes_blendShape|pasted__tougn|pasted__tougnShape",
+        "pasted__eyes_blendShape|pasted__highlight_L|pasted__highlight_LShape",
+        "pasted__eyes_blendShape|pasted__up_tooth|pasted__up_toothShape",
+        "pasted__eyes_blendShape|pasted__un_tooth|pasted__un_toothShape",
+        "pasted__eyes_blendShape|pasted__eye_L|pasted__eye_LShape",
+        "pasted__eyes_blendShape|pasted__shadow_nose|pasted__shadow_noseShape",
+        "pasted__eyes_blendShape|pasted__lower_eyelashes_L.f[0:73]",
+        "pasted__eyes_blendShape|pasted__Eyelashes_L.f[0:297]",
+        "pasted__eyes_blendShape|pasted__lower_eyelashes_R.f[0:73]",
+        "pasted__eyes_blendShape|pasted__eyes|pasted__eyesShape",
+        "pasted__eyes_blendShape|pasted__Eyelashes_R.f[0:298]",
+        "pasted__eyes_blendShape|pasted__Double_eyelid_R.f[0:73]",
+        "pasted__eyes_blendShape|pasted__eyebrows_R.f[0:85]",
+        "pasted__eyes_blendShape|pasted__Double_eyelid_L.f[0:76]",
+        "pasted__eyes_blendShape|pasted__eyebrows_L.f[0:85]",
+        "pasted__eyes_blendShape|pasted__eyebrows_shadow_L.f[0:7]",
+        "pasted__eyes_blendShape|pasted__skin_face|pasted__skin_faceShape",
+        "pasted__tougn_AShape",
+        "pasted__eyes_blendShape|pasted__eyebrows_shadow_R.f[0:7]",
+        "pasted__skin_face_AShape",
+        "pasted__un_tooth_AShape",
+        "pasted__up_tooth_AShape",
+        "pasted__tougn__IShape",
+        "pasted__un_tooth__IShape",
+        "pasted__tougn__UShape",
+        "pasted__skin_face_IShape",
+        "pasted__up_tooth__IShape",
+        "pasted__skin_face__UShape",
+        "pasted__un_tooth__UShape",
+        "pasted__up_tooth__UShape",
+        "pasted__tougn__EShape",
+        "pasted__un_tooth__EShape",
+        "pasted__skin_face__EShape",
+        "pasted__up_tooth__EShape",
+        "pasted__skin_face__OShape",
+        "pasted__up_tooth__OShape",
+        "pasted__un_tooth__OShape",
+        "pasted__tougn__OShape",
+        "pasted__shadow_nose1Shape",
+        "pasted__highlight_R1Shape",
+        "pasted__eyebrows_shadow_L1.f[0:7]",
+        "pasted__skin_face1Shape",
+        "pasted__Double_eyelid_R2.f[0:73]",
+        "pasted__eyes1Shape",
+        "pasted__eye_L1Shape",
+        "pasted__Eyelashes_R2.f[0:298]",
+        "pasted__eyebrows_shadow_R1.f[0:7]",
+        "pasted__lower_eyelashes_L2.f[0:73]",
+        "pasted__eyebrows_R1.f[0:85]",
+        "pasted__Eyelashes_L2.f[0:297]",
+        "pasted__eyebrows_L1.f[0:85]",
+        "pasted__Double_eyelid_L2.f[0:76]",
+        "pasted__eye_R1Shape",
+        "pasted__highlight_L1Shape",
+        "pasted__Stinking_blendShape|pasted__shadow_nose2|pasted__shadow_nose2Shape",
+        "pasted__lower_eyelashes_R3.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__skin_face2|pasted__skin_face2Shape",
+        "pasted__Stinking_blendShape|pasted__eyebrows_shadow_L2.f[0:7]",
+        "pasted__Stinking_blendShape|pasted__un_tooth2|pasted__un_tooth2Shape",
+        "pasted__Stinking_blendShape|pasted__lower_eyelashes_L3.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__Double_eyelid_R3.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__up_tooth2|pasted__up_tooth2Shape",
+        "pasted__Stinking_blendShape|pasted__eyebrows_shadow_R2.f[0:7]",
+        "pasted__Stinking_blendShape|pasted__Eyelashes_R3.f[0:298]",
+        "pasted__Stinking_blendShape|pasted__eyebrows_L3.f[0:85]",
+        "pasted__Stinking_blendShape|pasted__Double_eyelid_L3.f[0:76]",
+        "pasted__Stinking_blendShape|pasted__Eyelashes_L3.f[0:297]",
+        "pasted__Stinking_blendShape|pasted__eyebrows_R3.f[0:85]",
+        "pasted__Stinking_blendShape|pasted__lower_eyelashes_R4.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__tougn2|pasted__tougn2Shape"
+      ]
+    },
+    "pasted__dx11Shader12SG": {
+      "surface": [
+        "pasted__hair.outColor"
+      ],
+      "members": [
+        "pasted__attachment_heirShape",
+        "pasted__heirShape"
+      ]
+    },
+    "pasted__dx11Shader13SG": {
+      "surface": [
+        "pasted__cloth.outColor"
+      ],
+      "members": [
+        "pasted__hem_Shape8",
+        "pasted__hem_Shape9",
+        "pasted__hem_Shape2",
+        "pasted__hem_Shape3",
+        "pasted__hem_Shape7",
+        "pasted__hem_Shape4",
+        "pasted__hem_Shape5",
+        "pasted__hem_Shape6",
+        "pasted__hem_10.f[0:30]",
+        "pasted__hem_01.f[0:243]",
+        "pasted__main_body.f[748:3144]",
+        "pasted__neck_warm.f[72:657]"
+      ]
+    },
+    "pasted__dx11Shader14SG": {
+      "surface": [
+        "pasted__attachment.outColor"
+      ],
+      "members": [
+        "pasted__hand_L.f[0:1637]",
+        "pasted__hand_R.f[0:1637]",
+        "pasted__shoes_L.f[0:2097]",
+        "pasted__shoes_R.f[0:2097]",
+        "pasted__Thigh_Belt_L.f[0:446]",
+        "pasted__chest_Attachment_01.f[0:317]",
+        "pasted__arm_belt_R.f[0:194]",
+        "pasted__hem_10.f[31:82]",
+        "pasted__chest_Attachment_02.f[0:240]",
+        "pasted__hem_01.f[244:351]",
+        "pasted__chest_Attachment_03.f[0:95]",
+        "pasted__body_belt.f[0:1648]",
+        "pasted__main_body.f[0:747]",
+        "pasted__neck_warm.f[0:71]",
+        "pasted__neck_warm.f[658:739]"
+      ]
+    }
+  }
+}

@@ -1,0 +1,514 @@
+{
+  "scene": "D:/個人開発/main_chara_rig.mb",
+  "modified": true,
+  "workspace": "C:/Users/G2320/Documents/maya/projects/default/",
+  "control": {
+    "textureVariant": {
+      "type": "enum",
+      "value": 0,
+      "enum": [
+        "Default:flame:thander:window"
+      ],
+      "outputs": [
+        "attachment_textureVariant_choice.selector",
+        "cloth_textureVariant_choice.selector",
+        "hair_textureVariant_choice.selector"
+      ]
+    }
+  },
+  "choices": [
+    {
+      "node": "attachment_textureVariant_choice",
+      "selector": 0,
+      "inputs": [
+        "input[0]",
+        "input[1]",
+        "input[2]",
+        "input[3]"
+      ],
+      "outputs": [
+        "file7.fileTextureName"
+      ],
+      "incoming": {
+        "selector": [
+          "textureVariant_C0_ctl.textureVariant"
+        ],
+        "input[0]": [
+          "textureVariantPaths.attachment_Default"
+        ],
+        "input[1]": [
+          "textureVariantPaths.attachment_flame"
+        ],
+        "input[2]": [
+          "textureVariantPaths.attachment_thander"
+        ],
+        "input[3]": [
+          "textureVariantPaths.attachment_window"
+        ],
+        "input[4]": [],
+        "input[5]": [],
+        "input[6]": [],
+        "input[7]": [],
+        "input[8]": [],
+        "input[9]": [],
+        "input[10]": [],
+        "input[11]": []
+      },
+      "values": {
+        "input[4]": null,
+        "input[5]": null,
+        "input[6]": null,
+        "input[7]": null,
+        "input[8]": null,
+        "input[9]": null,
+        "input[10]": null,
+        "input[11]": null
+      }
+    },
+    {
+      "node": "cloth_textureVariant_choice",
+      "selector": 0,
+      "inputs": [
+        "input[0]",
+        "input[1]",
+        "input[2]",
+        "input[3]"
+      ],
+      "outputs": [
+        "file6.fileTextureName"
+      ],
+      "incoming": {
+        "selector": [
+          "textureVariant_C0_ctl.textureVariant"
+        ],
+        "input[0]": [
+          "textureVariantPaths.cloth_Default"
+        ],
+        "input[1]": [
+          "textureVariantPaths.cloth_flame"
+        ],
+        "input[2]": [
+          "textureVariantPaths.cloth_thander"
+        ],
+        "input[3]": [
+          "textureVariantPaths.cloth_window"
+        ],
+        "input[4]": [],
+        "input[5]": [],
+        "input[6]": [],
+        "input[7]": [],
+        "input[8]": [],
+        "input[9]": [],
+        "input[10]": [],
+        "input[11]": []
+      },
+      "values": {
+        "input[4]": null,
+        "input[5]": null,
+        "input[6]": null,
+        "input[7]": null,
+        "input[8]": null,
+        "input[9]": null,
+        "input[10]": null,
+        "input[11]": null
+      }
+    },
+    {
+      "node": "hair_textureVariant_choice",
+      "selector": 0,
+      "inputs": [
+        "input[0]",
+        "input[1]",
+        "input[2]",
+        "input[3]"
+      ],
+      "outputs": [
+        "file5.fileTextureName"
+      ],
+      "incoming": {
+        "selector": [
+          "textureVariant_C0_ctl.textureVariant"
+        ],
+        "input[0]": [
+          "textureVariantPaths.hair_Default"
+        ],
+        "input[1]": [
+          "textureVariantPaths.hair_flame"
+        ],
+        "input[2]": [
+          "textureVariantPaths.hair_thander"
+        ],
+        "input[3]": [
+          "textureVariantPaths.hair_window"
+        ],
+        "input[4]": [],
+        "input[5]": [],
+        "input[6]": [],
+        "input[7]": [],
+        "input[8]": [],
+        "input[9]": [],
+        "input[10]": [],
+        "input[11]": []
+      },
+      "values": {
+        "input[4]": null,
+        "input[5]": null,
+        "input[6]": null,
+        "input[7]": null,
+        "input[8]": null,
+        "input[9]": null,
+        "input[10]": null,
+        "input[11]": null
+      }
+    },
+    {
+      "node": "pasted__attachment_textureVariant_choice",
+      "selector": 0,
+      "inputs": [
+        "input[0]",
+        "input[1]",
+        "input[2]",
+        "input[3]"
+      ],
+      "outputs": [
+        "pasted__file9.fileTextureName"
+      ],
+      "incoming": {
+        "selector": [
+          "pasted__textureVariant_C0_ctl.textureVariant"
+        ],
+        "input[0]": [
+          "pasted__textureVariantPaths.attachment_Default"
+        ],
+        "input[1]": [
+          "pasted__textureVariantPaths.attachment_flame"
+        ],
+        "input[2]": [
+          "pasted__textureVariantPaths.attachment_thander"
+        ],
+        "input[3]": [
+          "pasted__textureVariantPaths.attachment_window"
+        ],
+        "input[4]": [],
+        "input[5]": [],
+        "input[6]": [],
+        "input[7]": [],
+        "input[8]": [],
+        "input[9]": [],
+        "input[10]": [],
+        "input[11]": []
+      },
+      "values": {
+        "input[4]": null,
+        "input[5]": null,
+        "input[6]": null,
+        "input[7]": null,
+        "input[8]": null,
+        "input[9]": null,
+        "input[10]": null,
+        "input[11]": null
+      }
+    },
+    {
+      "node": "pasted__cloth_textureVariant_choice",
+      "selector": 0,
+      "inputs": [
+        "input[0]",
+        "input[1]",
+        "input[2]",
+        "input[3]"
+      ],
+      "outputs": [
+        "pasted__file8.fileTextureName"
+      ],
+      "incoming": {
+        "selector": [
+          "pasted__textureVariant_C0_ctl.textureVariant"
+        ],
+        "input[0]": [
+          "pasted__textureVariantPaths.cloth_Default"
+        ],
+        "input[1]": [
+          "pasted__textureVariantPaths.cloth_flame"
+        ],
+        "input[2]": [
+          "pasted__textureVariantPaths.cloth_thander"
+        ],
+        "input[3]": [
+          "pasted__textureVariantPaths.cloth_window"
+        ],
+        "input[4]": [],
+        "input[5]": [],
+        "input[6]": [],
+        "input[7]": [],
+        "input[8]": [],
+        "input[9]": [],
+        "input[10]": [],
+        "input[11]": []
+      },
+      "values": {
+        "input[4]": null,
+        "input[5]": null,
+        "input[6]": null,
+        "input[7]": null,
+        "input[8]": null,
+        "input[9]": null,
+        "input[10]": null,
+        "input[11]": null
+      }
+    },
+    {
+      "node": "pasted__hair_textureVariant_choice",
+      "selector": 0,
+      "inputs": [
+        "input[0]",
+        "input[1]",
+        "input[2]",
+        "input[3]"
+      ],
+      "outputs": [
+        "pasted__file7.fileTextureName"
+      ],
+      "incoming": {
+        "selector": [
+          "pasted__textureVariant_C0_ctl.textureVariant"
+        ],
+        "input[0]": [
+          "pasted__textureVariantPaths.hair_Default"
+        ],
+        "input[1]": [
+          "pasted__textureVariantPaths.hair_flame"
+        ],
+        "input[2]": [
+          "pasted__textureVariantPaths.hair_thander"
+        ],
+        "input[3]": [
+          "pasted__textureVariantPaths.hair_window"
+        ],
+        "input[4]": [],
+        "input[5]": [],
+        "input[6]": [],
+        "input[7]": [],
+        "input[8]": [],
+        "input[9]": [],
+        "input[10]": [],
+        "input[11]": []
+      },
+      "values": {
+        "input[4]": null,
+        "input[5]": null,
+        "input[6]": null,
+        "input[7]": null,
+        "input[8]": null,
+        "input[9]": null,
+        "input[10]": null,
+        "input[11]": null
+      }
+    }
+  ],
+  "relevantFiles": [
+    {
+      "node": "file1",
+      "path": "E:/個人開発/imeges/mainCharactor_low_hair_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "file2",
+      "path": "E:/個人開発/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "file4",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "file5",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "file6",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "file7",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "file10",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "file11",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "file12",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "exists": true,
+      "out": [
+        "hair.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "file13",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "exists": true,
+      "out": [
+        "skin.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "ice_attachment_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "exists": true,
+      "out": [
+        "attachment.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "ice_cloth_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "exists": true,
+      "out": [
+        "cloth.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "pasted__file1",
+      "path": "E:/個人開発/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "pasted__file2",
+      "path": "E:/個人開発/imeges/mainCharactor_low_hair_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "pasted__file3",
+      "path": "E:/個人開発/imeges/mainCharactor_low_hair_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "pasted__file4",
+      "path": "E:/個人開発/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "pasted__file6",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "pasted__file7",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "pasted__file8",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "pasted__file9",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "pasted__file12",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "pasted__file13",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "exists": true,
+      "out": []
+    },
+    {
+      "node": "pasted__file14",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "exists": true,
+      "out": [
+        "pasted__hair.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "pasted__file15",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "exists": true,
+      "out": [
+        "pasted__skin.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "pasted__ice_attachment_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "exists": true,
+      "out": [
+        "pasted__attachment.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "pasted__ice_cloth_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "exists": true,
+      "out": [
+        "pasted__cloth.xBaseColorMap"
+      ]
+    },
+    {
+      "node": "pasted__pasted__file1",
+      "path": "E:/個人開発/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "exists": false,
+      "out": []
+    },
+    {
+      "node": "pasted__pasted__file2",
+      "path": "E:/個人開発/imeges/mainCharactor_low_hair_BaseColor.png",
+      "exists": false,
+      "out": []
+    }
+  ],
+  "roots": [
+    "|persp",
+    "|top",
+    "|front",
+    "|side",
+    "|charactor",
+    "|guide",
+    "|rig",
+    "|facebase_blend",
+    "|eyes_blendShape",
+    "|mouse_blendShape",
+    "|surprised_blendShape",
+    "|Stinking_blendShape",
+    "|left",
+    "|back",
+    "|pPlane1",
+    "|group",
+    "|group1"
+  ]
+}

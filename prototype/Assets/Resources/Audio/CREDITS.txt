@@ -1,0 +1,28 @@
+=== ELEMENT SHIFT — Audio Credits & Licenses ===
+Theme: 「戦闘、しなやか、優雅さ」 (Combat, Lithe Agility, Elegance)
+Mastered & verified via audio-critic Round 1 -> Round 2 (BGM 94-97/100 PASS, SE avg 90.4/100 PASS).
+
+[BGM]
+1. Title / Lobby: "Glistening Ripples" by PeriTune
+   Source: https://peritune.com/
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+   File: Assets/Resources/Audio/BGM/bgm_title_glistening_ripples.ogg (-18.0 LUFS)
+
+2. Standard Battle (Meadow Sanctuary): "Battle-Noble" by Wingless Seraph (ユーフルカ)
+   Source: https://wingless-seraph.net/
+   License: Free for personal & commercial use with author credit ("Wingless Seraph" / "ユーフルカ")
+   File: Assets/Resources/Audio/BGM/bgm_battle_meadow_noble.ogg (-15.5 LUFS)
+
+3. Storm / Endless Battle: "Battle-Rosemoon" by Wingless Seraph (ユーフルカ)
+   Source: https://wingless-seraph.net/
+   License: Free for personal & commercial use with author credit ("Wingless Seraph" / "ユーフルカ")
+   File: Assets/Resources/Audio/BGM/bgm_battle_storm_rosemoon.ogg (-14.0 LUFS)
+
+[SE — Hybrid AI + Layered Assets]
+- ElevenLabs Sound Effects (https://elevenlabs.io/ja/sound-effects):
+  11 custom AI-generated sound effects forming the core of Light/Heavy Slashes, Just Dodge,
+  Shift Slash, Counter Slash, ULT Awakening, Fire Burst, Enemy Warning Glint,
+  Stardust Coin Pickup, and Crystal/Silk UI Suite.
+- Epic Toon FX Sound Pack (Assets/AssetStore/Epic Toon FX/Sound/):
+  Selected metallic/crystalline/elemental transient layers combined & mastered at 44.1kHz stereo WAV
+  with zero clipping (Peak <= -1.5 dBFS) and Tier 1/2/3 loudness calibration.

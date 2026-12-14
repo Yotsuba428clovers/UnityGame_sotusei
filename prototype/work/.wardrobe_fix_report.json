@@ -1,0 +1,250 @@
+{
+  "sceneBefore": "D:/個人開発/main_chara_rig.mb",
+  "modifiedBefore": true,
+  "connections": [
+    {
+      "from": "cloth_textureVariant_choice.output",
+      "to": "ice_cloth_tex.fileTextureName",
+      "previous": []
+    },
+    {
+      "from": "hair_textureVariant_choice.output",
+      "to": "file12.fileTextureName",
+      "previous": []
+    },
+    {
+      "from": "attachment_textureVariant_choice.output",
+      "to": "ice_attachment_tex.fileTextureName",
+      "previous": []
+    },
+    {
+      "from": "pasted__cloth_textureVariant_choice.output",
+      "to": "pasted__ice_cloth_tex.fileTextureName",
+      "previous": []
+    },
+    {
+      "from": "pasted__hair_textureVariant_choice.output",
+      "to": "pasted__file14.fileTextureName",
+      "previous": []
+    },
+    {
+      "from": "pasted__attachment_textureVariant_choice.output",
+      "to": "pasted__ice_attachment_tex.fileTextureName",
+      "previous": []
+    }
+  ],
+  "verification": [
+    {
+      "control": "textureVariant_C0_ctl",
+      "index": 0,
+      "variant": "Default",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "textureVariant_C0_ctl",
+      "index": 1,
+      "variant": "flame",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "textureVariant_C0_ctl",
+      "index": 2,
+      "variant": "thander",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "textureVariant_C0_ctl",
+      "index": 3,
+      "variant": "window",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "pasted__textureVariant_C0_ctl",
+      "index": 0,
+      "variant": "Default",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "pasted__textureVariant_C0_ctl",
+      "index": 1,
+      "variant": "flame",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/flame/flame_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "pasted__textureVariant_C0_ctl",
+      "index": 2,
+      "variant": "thander",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/thander/thander_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "control": "pasted__textureVariant_C0_ctl",
+      "index": 3,
+      "variant": "window",
+      "textures": {
+        "cloth": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_cloth_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_cloth_BC.png",
+          "ok": true
+        },
+        "hair": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_hair_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_hair_BC.png",
+          "ok": true
+        },
+        "attachment": {
+          "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_attachement_BC.png",
+          "exists": true,
+          "expected": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/window/window_attachement_BC.png",
+          "ok": true
+        }
+      },
+      "ok": true
+    }
+  ],
+  "warnings": [],
+  "savedAs": "C:\\Users\\G2320\\UnityGame_sotusei\\prototype\\work\\main_chara_wardrobe.mb",
+  "sceneAfter": "C:/Users/G2320/UnityGame_sotusei/prototype/work/main_chara_wardrobe.mb",
+  "modifiedAfter": false
+}

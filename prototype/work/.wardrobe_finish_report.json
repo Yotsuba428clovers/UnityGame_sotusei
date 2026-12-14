@@ -1,0 +1,12 @@
+{
+  "scene": "C:/Users/G2320/UnityGame_sotusei/prototype/work/main_chara_wardrobe.mb",
+  "selected": [
+    "|rig|world_ctl|global_C0_root|global_C0_ik_cns|global_C0_ctl|textureVariant_C0_ctl"
+  ],
+  "variant": 0,
+  "enum": [
+    "Default:Flame:Thunder:Window"
+  ],
+  "keyable": true,
+  "modified": false
+}

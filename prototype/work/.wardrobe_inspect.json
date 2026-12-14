@@ -1,0 +1,1260 @@
+{
+  "scene": "D:/\u500b\u4eba\u958b\u767a/main_chara_rig.mb",
+  "workspace": "C:/Users/G2320/Documents/maya/projects/default/",
+  "modified": true,
+  "selection": [
+    "|group1"
+  ],
+  "assemblies": [
+    "persp",
+    "top",
+    "front",
+    "side",
+    "charactor",
+    "guide",
+    "rig",
+    "facebase_blend",
+    "eyes_blendShape",
+    "mouse_blendShape",
+    "surprised_blendShape",
+    "Stinking_blendShape",
+    "left",
+    "back",
+    "pPlane1",
+    "group",
+    "group1"
+  ],
+  "materials": [
+    "lambert1",
+    "standardSurface1",
+    "particleCloud1",
+    "skin",
+    "hair",
+    "cloth",
+    "attachment",
+    "blade",
+    "dx11Shader25",
+    "tripo_mat_ad5f6ede",
+    "pasted__skin",
+    "pasted__hair",
+    "pasted__cloth",
+    "pasted__attachment",
+    "pasted__blade",
+    "pasted__dx11Shader25",
+    "pasted__tripo_mat_ad5f6ede"
+  ],
+  "fileNodes": [
+    {
+      "node": "DiffuseFBXASC032Texture",
+      "path": "/mnt/pfs/server/tripo-studio/20261009/916ad941-704a-457e-93ea-5a4fa06ddb14/unpack_fbx_tmp/textures/tripo_rgb_42b64c76-eea5-4cc6-be7c-ab0b8b13935e.jpg",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture1.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "DiffuseFBXASC032Texture1",
+      "path": "/mnt/pfs/server/tripo-studio/20261117/ad5f6ede-e44e-4fcd-821a-9a21ab627f51/unpack_fbx_tmp/textures/tripo_rgb_84aa4b9a-f3f7-4231-8c67-93e316d8d485.jpg",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture19.outUV"
+      ],
+      "out": [
+        "tripo_mat_ad5f6ede.color"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "file1",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_hair_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture2.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file2",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture3.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file3",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_skin_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture4.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file4",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture5.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file5",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture6.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file6",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture7.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file7",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture8.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file8",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/blade_low_lambert1_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture9.outUV"
+      ],
+      "out": [
+        "blade.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "file9",
+      "path": "C:/Users/pocky/Documents/maya/projects/default//sourceimages/blade_low_lambert1_Emissive.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture10.outUV"
+      ],
+      "out": [
+        "blade.xDetailColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "file10",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture11.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file11",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture12.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file12",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture13.outUV"
+      ],
+      "out": [
+        "hair.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "file13",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture14.outUV"
+      ],
+      "out": [
+        "skin.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "file14",
+      "path": "C:/Program Files/Autodesk/Maya2023/presets/HLSL11/examples/aa_stripe.dds",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture15.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "file15",
+      "path": "C:/Program Files/Autodesk/Maya2023/presets/HLSL11/examples/aa_stripe.dds",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture17.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "ice_attachment_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture16.outUV"
+      ],
+      "out": [
+        "attachment.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "ice_cloth_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "place2dTexture18.outUV"
+      ],
+      "out": [
+        "cloth.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__DiffuseFBXASC032Texture",
+      "path": "/mnt/pfs/server/tripo-studio/20261009/916ad941-704a-457e-93ea-5a4fa06ddb14/unpack_fbx_tmp/textures/tripo_rgb_42b64c76-eea5-4cc6-be7c-ab0b8b13935e.jpg",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture1.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__DiffuseFBXASC032Texture1",
+      "path": "/mnt/pfs/server/tripo-studio/20261117/ad5f6ede-e44e-4fcd-821a-9a21ab627f51/unpack_fbx_tmp/textures/tripo_rgb_84aa4b9a-f3f7-4231-8c67-93e316d8d485.jpg",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture21.outUV"
+      ],
+      "out": [
+        "pasted__tripo_mat_ad5f6ede.color"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__file1",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture2.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file2",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_hair_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture3.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file3",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_hair_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture4.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file4",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture5.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file5",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_skin_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture6.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file6",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture7.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file7",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture8.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file8",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture9.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file9",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture10.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file10",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/blade_low_lambert1_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture11.outUV"
+      ],
+      "out": [
+        "pasted__blade.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__file11",
+      "path": "C:/Users/pocky/Documents/maya/projects/default//sourceimages/blade_low_lambert1_Emissive.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture12.outUV"
+      ],
+      "out": [
+        "pasted__blade.xDetailColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__file12",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture13.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file13",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture14.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file14",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_hair_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture15.outUV"
+      ],
+      "out": [
+        "pasted__hair.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__file15",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_skin_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture16.outUV"
+      ],
+      "out": [
+        "pasted__skin.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__file16",
+      "path": "C:/Program Files/Autodesk/Maya2023/presets/HLSL11/examples/aa_stripe.dds",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture17.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__file17",
+      "path": "C:/Program Files/Autodesk/Maya2023/presets/HLSL11/examples/aa_stripe.dds",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture19.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__ice_attachment_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_attachement_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture18.outUV"
+      ],
+      "out": [
+        "pasted__attachment.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__ice_cloth_tex",
+      "path": "C:/Users/G2320/Documents/maya/projects/default/sourceimages/ice/ice_cloth_BC.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__place2dTexture20.outUV"
+      ],
+      "out": [
+        "pasted__cloth.xBaseColorMap"
+      ],
+      "alpha": null
+    },
+    {
+      "node": "pasted__pasted__file1",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_cloth_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__pasted__place2dTexture2.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    },
+    {
+      "node": "pasted__pasted__file2",
+      "path": "E:/\u500b\u4eba\u958b\u767a/imeges/mainCharactor_low_hair_BaseColor.png",
+      "colorSpace": "sRGB",
+      "uv": [
+        "pasted__pasted__place2dTexture3.outUV"
+      ],
+      "out": null,
+      "alpha": null
+    }
+  ],
+  "shadingGroups": [
+    {
+      "node": "ba34494c_8452_4e53_abde_b790b9470862SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "blade1SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "blinn1SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader1SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader2SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader3SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader4SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader5SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader6SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader7SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader8SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader9SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader10SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader11SG",
+      "surface": [
+        "skin.outColor"
+      ],
+      "members": [
+        "head|Double_eyelid_R.f[0:73]",
+        "head|eyebrows_R.f[0:85]",
+        "head|highlight_R|highlight_RShape",
+        "head|eye_R|eye_RShape",
+        "head|tougn|tougnShape",
+        "head|eye_L|eye_LShape",
+        "head|highlight_L|highlight_LShape",
+        "head|up_tooth|up_toothShape",
+        "head|shadow_nose|shadow_noseShape",
+        "head|un_tooth|un_toothShape",
+        "head|eyes|eyesShape",
+        "head|lower_eyelashes_L.f[0:73]",
+        "head|Double_eyelid_L.f[0:76]",
+        "head|lower_eyelashes_R.f[0:73]",
+        "head|Eyelashes_L.f[0:297]",
+        "head|Eyelashes_R.f[0:298]",
+        "head|skin_face|skin_faceShape",
+        "head|eyebrows_L.f[0:85]",
+        "head|eyebrows_shadow_L.f[0:7]",
+        "head|eyebrows_shadow_R.f[0:7]",
+        "arm_R.f[0:709]",
+        "leg_LShape",
+        "leg_RShape",
+        "arm_L.f[0:498]",
+        "facebase_blend|shadow_nose2|shadow_nose2Shape",
+        "facebase_blend|un_tooth2|un_tooth2Shape",
+        "facebase_blend|lower_eyelashes_L3.f[0:73]",
+        "facebase_blend|skin_face2|skin_face2Shape",
+        "facebase_blend|Double_eyelid_R3.f[0:73]",
+        "facebase_blend|eyebrows_shadow_L2.f[0:7]",
+        "facebase_blend|up_tooth2|up_tooth2Shape",
+        "facebase_blend|Eyelashes_L3.f[0:297]",
+        "facebase_blend|eyebrows_shadow_R2.f[0:7]",
+        "facebase_blend|Eyelashes_R3.f[0:298]",
+        "facebase_blend|eyebrows_L3.f[0:85]",
+        "facebase_blend|Double_eyelid_L3.f[0:76]",
+        "facebase_blend|eyebrows_R3.f[0:85]",
+        "facebase_blend|tougn2|tougn2Shape",
+        "facebase_blend|lower_eyelashes_R4.f[0:73]",
+        "lower_eyelashes_R2.f[0:73]",
+        "eyes_blendShape|eye_R|eye_RShape",
+        "eyes_blendShape|tougn|tougnShape",
+        "eyes_blendShape|eye_L|eye_LShape",
+        "eyes_blendShape|highlight_R|highlight_RShape",
+        "eyes_blendShape|highlight_L|highlight_LShape",
+        "eyes_blendShape|shadow_nose|shadow_noseShape",
+        "eyes_blendShape|up_tooth|up_toothShape",
+        "eyes_blendShape|un_tooth|un_toothShape",
+        "eyes_blendShape|lower_eyelashes_R.f[0:73]",
+        "eyes_blendShape|eyes|eyesShape",
+        "eyes_blendShape|lower_eyelashes_L.f[0:73]",
+        "eyes_blendShape|Eyelashes_L.f[0:297]",
+        "eyes_blendShape|Eyelashes_R.f[0:298]",
+        "eyes_blendShape|Double_eyelid_R.f[0:73]",
+        "eyes_blendShape|Double_eyelid_L.f[0:76]",
+        "eyes_blendShape|eyebrows_shadow_L.f[0:7]",
+        "eyes_blendShape|eyebrows_shadow_R.f[0:7]",
+        "eyes_blendShape|eyebrows_L.f[0:85]",
+        "eyes_blendShape|eyebrows_R.f[0:85]",
+        "eyes_blendShape|skin_face|skin_faceShape",
+        "tougn_AShape",
+        "un_tooth_AShape",
+        "tougn__IShape",
+        "skin_face_AShape",
+        "up_tooth_AShape",
+        "un_tooth__IShape",
+        "skin_face_IShape",
+        "up_tooth__IShape",
+        "un_tooth__UShape",
+        "tougn__UShape",
+        "up_tooth__UShape",
+        "skin_face__UShape",
+        "tougn__EShape",
+        "un_tooth__EShape",
+        "up_tooth__EShape",
+        "skin_face__EShape",
+        "skin_face__OShape",
+        "up_tooth__OShape",
+        "un_tooth__OShape",
+        "tougn__OShape",
+        "shadow_nose1Shape",
+        "Stinking_blendShape|shadow_nose2|shadow_nose2Shape",
+        "Stinking_blendShape|un_tooth2|un_tooth2Shape",
+        "lower_eyelashes_R3.f[0:73]",
+        "Stinking_blendShape|Double_eyelid_R3.f[0:73]",
+        "Stinking_blendShape|lower_eyelashes_L3.f[0:73]",
+        "Stinking_blendShape|skin_face2|skin_face2Shape",
+        "Stinking_blendShape|eyebrows_shadow_L2.f[0:7]",
+        "Stinking_blendShape|up_tooth2|up_tooth2Shape",
+        "Stinking_blendShape|eyebrows_shadow_R2.f[0:7]",
+        "Stinking_blendShape|Eyelashes_R3.f[0:298]",
+        "Stinking_blendShape|Eyelashes_L3.f[0:297]",
+        "Stinking_blendShape|eyebrows_L3.f[0:85]",
+        "Stinking_blendShape|eyebrows_R3.f[0:85]",
+        "Stinking_blendShape|lower_eyelashes_R4.f[0:73]",
+        "Stinking_blendShape|tougn2|tougn2Shape",
+        "Stinking_blendShape|Double_eyelid_L3.f[0:76]",
+        "Double_eyelid_R2.f[0:73]",
+        "highlight_R1Shape",
+        "eyebrows_shadow_L1.f[0:7]",
+        "skin_face1Shape",
+        "eye_L1Shape",
+        "lower_eyelashes_L2.f[0:73]",
+        "eyebrows_shadow_R1.f[0:7]",
+        "eyes1Shape",
+        "Eyelashes_L2.f[0:297]",
+        "eyebrows_L1.f[0:85]",
+        "Eyelashes_R2.f[0:298]",
+        "eyebrows_R1.f[0:85]",
+        "highlight_L1Shape",
+        "Double_eyelid_L2.f[0:76]",
+        "eye_R1Shape"
+      ]
+    },
+    {
+      "node": "dx11Shader12SG",
+      "surface": [
+        "hair.outColor"
+      ],
+      "members": [
+        "attachment_heirShape",
+        "heirShape"
+      ]
+    },
+    {
+      "node": "dx11Shader13SG",
+      "surface": [
+        "cloth.outColor"
+      ],
+      "members": [
+        "hem_Shape4",
+        "hem_Shape2",
+        "hem_Shape3",
+        "hem_Shape5",
+        "hem_Shape6",
+        "hem_Shape7",
+        "hem_Shape8",
+        "hem_Shape9",
+        "hem_01.f[0:243]",
+        "hem_10.f[0:30]",
+        "main_body.f[748:3144]",
+        "neck_warm.f[72:657]"
+      ]
+    },
+    {
+      "node": "dx11Shader14SG",
+      "surface": [
+        "attachment.outColor"
+      ],
+      "members": [
+        "hand_R.f[0:1637]",
+        "hand_L.f[0:1637]",
+        "shoes_L.f[0:2097]",
+        "chest_Attachment_01.f[0:317]",
+        "shoes_R.f[0:2097]",
+        "Thigh_Belt_L.f[0:446]",
+        "arm_belt_R.f[0:194]",
+        "chest_Attachment_02.f[0:240]",
+        "hem_01.f[244:351]",
+        "hem_10.f[31:82]",
+        "chest_Attachment_03.f[0:95]",
+        "body_belt.f[0:1648]",
+        "main_body.f[0:747]",
+        "neck_warm.f[0:71]",
+        "neck_warm.f[658:739]"
+      ]
+    },
+    {
+      "node": "dx11Shader15SG",
+      "surface": [
+        "blade.outColor"
+      ],
+      "members": [
+        "blade1Shape"
+      ]
+    },
+    {
+      "node": "dx11Shader16SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader17SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader18SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader19SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader20SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader21SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader22SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader23SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader24SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "dx11Shader25SG",
+      "surface": [
+        "dx11Shader25.outColor"
+      ],
+      "members": []
+    },
+    {
+      "node": "initialParticleSE",
+      "surface": [
+        "lambert1.outColor"
+      ],
+      "members": []
+    },
+    {
+      "node": "initialShadingGroup",
+      "surface": [
+        "lambert1.outColor"
+      ],
+      "members": [
+        "pPlaneShape1",
+        "pasted__pPlaneShape1"
+      ]
+    },
+    {
+      "node": "lambert3SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "lambert4SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "lambert5SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "lambert6SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "lambert7SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "model_part0SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__ba34494c_8452_4e53_abde_b790b9470862SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__blade1SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__blinn1SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader1SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader2SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader3SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader4SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader5SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader6SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader7SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader8SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader9SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader10SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader11SG",
+      "surface": [
+        "pasted__skin.outColor"
+      ],
+      "members": [
+        "pasted__head|pasted__eye_R|pasted__eye_RShape",
+        "pasted__head|pasted__tougn|pasted__tougnShape",
+        "pasted__head|pasted__highlight_R|pasted__highlight_RShape",
+        "pasted__head|pasted__highlight_L|pasted__highlight_LShape",
+        "pasted__head|pasted__eye_L|pasted__eye_LShape",
+        "pasted__head|pasted__up_tooth|pasted__up_toothShape",
+        "pasted__head|pasted__un_tooth|pasted__un_toothShape",
+        "pasted__head|pasted__shadow_nose|pasted__shadow_noseShape",
+        "pasted__head|pasted__eyes|pasted__eyesShape",
+        "pasted__head|pasted__Eyelashes_L.f[0:297]",
+        "pasted__head|pasted__Double_eyelid_L.f[0:76]",
+        "pasted__head|pasted__lower_eyelashes_R.f[0:73]",
+        "pasted__head|pasted__lower_eyelashes_L.f[0:73]",
+        "pasted__head|pasted__Double_eyelid_R.f[0:73]",
+        "pasted__head|pasted__eyebrows_R.f[0:85]",
+        "pasted__head|pasted__Eyelashes_R.f[0:298]",
+        "pasted__head|pasted__eyebrows_L.f[0:85]",
+        "pasted__head|pasted__eyebrows_shadow_R.f[0:7]",
+        "pasted__head|pasted__eyebrows_shadow_L.f[0:7]",
+        "pasted__leg_LShape",
+        "pasted__head|pasted__skin_face|pasted__skin_faceShape",
+        "pasted__leg_RShape",
+        "pasted__arm_R.f[0:709]",
+        "pasted__arm_L.f[0:498]",
+        "pasted__facebase_blend|pasted__shadow_nose2|pasted__shadow_nose2Shape",
+        "pasted__facebase_blend|pasted__un_tooth2|pasted__un_tooth2Shape",
+        "pasted__facebase_blend|pasted__eyebrows_shadow_L2.f[0:7]",
+        "pasted__facebase_blend|pasted__lower_eyelashes_L3.f[0:73]",
+        "pasted__facebase_blend|pasted__Double_eyelid_R3.f[0:73]",
+        "pasted__facebase_blend|pasted__skin_face2|pasted__skin_face2Shape",
+        "pasted__facebase_blend|pasted__up_tooth2|pasted__up_tooth2Shape",
+        "pasted__facebase_blend|pasted__eyebrows_shadow_R2.f[0:7]",
+        "pasted__facebase_blend|pasted__Eyelashes_R3.f[0:298]",
+        "pasted__facebase_blend|pasted__eyebrows_L3.f[0:85]",
+        "pasted__facebase_blend|pasted__Double_eyelid_L3.f[0:76]",
+        "pasted__facebase_blend|pasted__Eyelashes_L3.f[0:297]",
+        "pasted__facebase_blend|pasted__eyebrows_R3.f[0:85]",
+        "pasted__facebase_blend|pasted__lower_eyelashes_R4.f[0:73]",
+        "pasted__facebase_blend|pasted__tougn2|pasted__tougn2Shape",
+        "pasted__lower_eyelashes_R2.f[0:73]",
+        "pasted__eyes_blendShape|pasted__eye_R|pasted__eye_RShape",
+        "pasted__eyes_blendShape|pasted__highlight_R|pasted__highlight_RShape",
+        "pasted__eyes_blendShape|pasted__tougn|pasted__tougnShape",
+        "pasted__eyes_blendShape|pasted__highlight_L|pasted__highlight_LShape",
+        "pasted__eyes_blendShape|pasted__up_tooth|pasted__up_toothShape",
+        "pasted__eyes_blendShape|pasted__un_tooth|pasted__un_toothShape",
+        "pasted__eyes_blendShape|pasted__eye_L|pasted__eye_LShape",
+        "pasted__eyes_blendShape|pasted__shadow_nose|pasted__shadow_noseShape",
+        "pasted__eyes_blendShape|pasted__lower_eyelashes_L.f[0:73]",
+        "pasted__eyes_blendShape|pasted__Eyelashes_L.f[0:297]",
+        "pasted__eyes_blendShape|pasted__lower_eyelashes_R.f[0:73]",
+        "pasted__eyes_blendShape|pasted__eyes|pasted__eyesShape",
+        "pasted__eyes_blendShape|pasted__Eyelashes_R.f[0:298]",
+        "pasted__eyes_blendShape|pasted__Double_eyelid_R.f[0:73]",
+        "pasted__eyes_blendShape|pasted__eyebrows_R.f[0:85]",
+        "pasted__eyes_blendShape|pasted__Double_eyelid_L.f[0:76]",
+        "pasted__eyes_blendShape|pasted__eyebrows_L.f[0:85]",
+        "pasted__eyes_blendShape|pasted__eyebrows_shadow_L.f[0:7]",
+        "pasted__eyes_blendShape|pasted__skin_face|pasted__skin_faceShape",
+        "pasted__tougn_AShape",
+        "pasted__eyes_blendShape|pasted__eyebrows_shadow_R.f[0:7]",
+        "pasted__skin_face_AShape",
+        "pasted__un_tooth_AShape",
+        "pasted__up_tooth_AShape",
+        "pasted__tougn__IShape",
+        "pasted__un_tooth__IShape",
+        "pasted__tougn__UShape",
+        "pasted__skin_face_IShape",
+        "pasted__up_tooth__IShape",
+        "pasted__skin_face__UShape",
+        "pasted__un_tooth__UShape",
+        "pasted__up_tooth__UShape",
+        "pasted__tougn__EShape",
+        "pasted__un_tooth__EShape",
+        "pasted__skin_face__EShape",
+        "pasted__up_tooth__EShape",
+        "pasted__skin_face__OShape",
+        "pasted__up_tooth__OShape",
+        "pasted__un_tooth__OShape",
+        "pasted__tougn__OShape",
+        "pasted__shadow_nose1Shape",
+        "pasted__highlight_R1Shape",
+        "pasted__eyebrows_shadow_L1.f[0:7]",
+        "pasted__skin_face1Shape",
+        "pasted__Double_eyelid_R2.f[0:73]",
+        "pasted__eyes1Shape",
+        "pasted__eye_L1Shape",
+        "pasted__Eyelashes_R2.f[0:298]",
+        "pasted__eyebrows_shadow_R1.f[0:7]",
+        "pasted__lower_eyelashes_L2.f[0:73]",
+        "pasted__eyebrows_R1.f[0:85]",
+        "pasted__Eyelashes_L2.f[0:297]",
+        "pasted__eyebrows_L1.f[0:85]",
+        "pasted__Double_eyelid_L2.f[0:76]",
+        "pasted__eye_R1Shape",
+        "pasted__highlight_L1Shape",
+        "pasted__Stinking_blendShape|pasted__shadow_nose2|pasted__shadow_nose2Shape",
+        "pasted__lower_eyelashes_R3.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__skin_face2|pasted__skin_face2Shape",
+        "pasted__Stinking_blendShape|pasted__eyebrows_shadow_L2.f[0:7]",
+        "pasted__Stinking_blendShape|pasted__un_tooth2|pasted__un_tooth2Shape",
+        "pasted__Stinking_blendShape|pasted__lower_eyelashes_L3.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__Double_eyelid_R3.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__up_tooth2|pasted__up_tooth2Shape",
+        "pasted__Stinking_blendShape|pasted__eyebrows_shadow_R2.f[0:7]",
+        "pasted__Stinking_blendShape|pasted__Eyelashes_R3.f[0:298]",
+        "pasted__Stinking_blendShape|pasted__eyebrows_L3.f[0:85]",
+        "pasted__Stinking_blendShape|pasted__Double_eyelid_L3.f[0:76]",
+        "pasted__Stinking_blendShape|pasted__Eyelashes_L3.f[0:297]",
+        "pasted__Stinking_blendShape|pasted__eyebrows_R3.f[0:85]",
+        "pasted__Stinking_blendShape|pasted__lower_eyelashes_R4.f[0:73]",
+        "pasted__Stinking_blendShape|pasted__tougn2|pasted__tougn2Shape"
+      ]
+    },
+    {
+      "node": "pasted__dx11Shader12SG",
+      "surface": [
+        "pasted__hair.outColor"
+      ],
+      "members": [
+        "pasted__attachment_heirShape",
+        "pasted__heirShape"
+      ]
+    },
+    {
+      "node": "pasted__dx11Shader13SG",
+      "surface": [
+        "pasted__cloth.outColor"
+      ],
+      "members": [
+        "pasted__hem_Shape8",
+        "pasted__hem_Shape9",
+        "pasted__hem_Shape2",
+        "pasted__hem_Shape3",
+        "pasted__hem_Shape7",
+        "pasted__hem_Shape4",
+        "pasted__hem_Shape5",
+        "pasted__hem_Shape6",
+        "pasted__hem_10.f[0:30]",
+        "pasted__hem_01.f[0:243]",
+        "pasted__main_body.f[748:3144]",
+        "pasted__neck_warm.f[72:657]"
+      ]
+    },
+    {
+      "node": "pasted__dx11Shader14SG",
+      "surface": [
+        "pasted__attachment.outColor"
+      ],
+      "members": [
+        "pasted__hand_L.f[0:1637]",
+        "pasted__hand_R.f[0:1637]",
+        "pasted__shoes_L.f[0:2097]",
+        "pasted__shoes_R.f[0:2097]",
+        "pasted__Thigh_Belt_L.f[0:446]",
+        "pasted__chest_Attachment_01.f[0:317]",
+        "pasted__arm_belt_R.f[0:194]",
+        "pasted__hem_10.f[31:82]",
+        "pasted__chest_Attachment_02.f[0:240]",
+        "pasted__hem_01.f[244:351]",
+        "pasted__chest_Attachment_03.f[0:95]",
+        "pasted__body_belt.f[0:1648]",
+        "pasted__main_body.f[0:747]",
+        "pasted__neck_warm.f[0:71]",
+        "pasted__neck_warm.f[658:739]"
+      ]
+    },
+    {
+      "node": "pasted__dx11Shader15SG",
+      "surface": [
+        "pasted__blade.outColor"
+      ],
+      "members": [
+        "pasted__blade1Shape"
+      ]
+    },
+    {
+      "node": "pasted__dx11Shader16SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader17SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader18SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader19SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader20SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader21SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader22SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader23SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader24SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__dx11Shader25SG",
+      "surface": [
+        "pasted__dx11Shader25.outColor"
+      ],
+      "members": []
+    },
+    {
+      "node": "pasted__lambert3SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__lambert4SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__lambert5SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__lambert6SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__lambert7SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__model_part0SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__tripo_253ea74b_c8c1_412f_99b4_2c81474e2472SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__tripo_node_916ad941SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "pasted__tripo_node_ad5f6edeSG",
+      "surface": [
+        "pasted__tripo_mat_ad5f6ede.outColor"
+      ],
+      "members": []
+    },
+    {
+      "node": "pasted__tripo_node_e2d97cbaSG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "tripo_253ea74b_c8c1_412f_99b4_2c81474e2472SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "tripo_node_916ad941SG",
+      "surface": null,
+      "members": []
+    },
+    {
+      "node": "tripo_node_ad5f6edeSG",
+      "surface": [
+        "tripo_mat_ad5f6ede.outColor"
+      ],
+      "members": []
+    },
+    {
+      "node": "tripo_node_e2d97cbaSG",
+      "surface": null,
+      "members": []
+    }
+  ],
+  "meshes": [
+    {
+      "shape": "Double_eyelid_L2Shape",
+      "transform": "Double_eyelid_L2",
+      "parent": "surprised_blendShape",
+      "bbox": [
+        17.913377742930827,
+        95.9327392578125,
+        7.4414591789245605,
+        20.40292654530662,
+        96.85597229003906,
+        8.437697410583496
+      ],
+      "history": [
+        "groupId612",
+        "dx11Shader11SG"
+      ]
+    }
+  ],
+  "nodes": {},
+  "control": {
+    "name": "textureVariant_C0_ctl",
+    "type": "transform",
+    "attrs": {
+      "textureVariant": {
+        "type": "enum",
+        "value": 0,
+        "enum": [
+          "Default:flame:thander:window"
+        ],
+        "inputs": null,
+        "outputs": [
+          "attachment_textureVariant_choice.selector",
+          "cloth_textureVariant_choice.selector",
+          "hair_textureVariant_choice.selector"
+        ]
+      }
+    },
+    "allkeys": [
+      "textureVariant"
+    ]
+  },
+  "error": "Traceback (most recent call last):\n  File \"<string>\", line 22, in <module>\nValueError: \u8907\u6570\u306e\u30aa\u30d6\u30b8\u30a7\u30af\u30c8\u304c\u540d\u524d\u3068\u4e00\u81f4\u3057\u307e\u3059: Double_eyelid_L3\n"
+}

@@ -1,0 +1,22 @@
+{
+  "scene": "C:/Users/G2320/UnityGame_sotusei/prototype/work/main_chara_wardrobe.mb",
+  "variant": 0,
+  "editorExists": true,
+  "nodesAdded": [
+    "textureVariant_C0_ctl",
+    "textureVariantPaths",
+    "cloth_textureVariant_choice",
+    "hair_textureVariant_choice",
+    "attachment_textureVariant_choice",
+    "ice_cloth_tex",
+    "file12",
+    "ice_attachment_tex",
+    "cloth",
+    "hair",
+    "attachment"
+  ],
+  "error": null,
+  "activeTab": 5,
+  "allNodes": false,
+  "saved": true
+}

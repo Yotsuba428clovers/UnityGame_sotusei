@@ -538,7 +538,6 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
-        CombatPresentation.Sound(0, center);
         if (move == Move.CounterSlash)
         {
             squash?.Stretch(.22f, 3.5f);
