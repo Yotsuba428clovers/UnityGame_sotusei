@@ -73,6 +73,9 @@ public class PlayerCombat : MonoBehaviour
     // Visual tier only: the existing move still owns all damage and timing.
     internal bool IsExtendedSweep => move == Move.Light3 || move == Move.Branch ||
         move == Move.ShiftSlash || move == Move.CounterSlash;
+    // Same normalized, contact-relative units as AttackPose. Ultimates keep their own cues.
+    internal float SweepHitEnd => IsAttackActive && move != Move.Special
+        ? (timing.HitEnd - timing.HitStart) / timing.Duration : 0f;
     public bool IsCounterReady => !IsDead && Time.unscaledTime <= counterWindowUntil && move != Move.Special && move != Move.CounterSlash;
     public bool IsShiftSlashReady => !IsDead && move != Move.Special && move != Move.ShiftSlash && move != Move.CounterSlash &&
         (Time.time <= shiftWindowUntil || (move == Move.Light2 && frame >= Light2.ChainStart) ||
@@ -852,9 +855,14 @@ public class PlayerCombat : MonoBehaviour
     public void TakeDamage(float damage)
     {
         if (CombatBlocked || damage <= 0f || Time.time < invincibleUntil) return;
-        if (controller.IsDodging)
+        // Resolve a ready tap before damage if this enemy ran first this frame.
+        // A small recovery grace lets an early dodge count only once and never
+        // grants protection while the player has committed to another attack.
+        bool confirmedThisDodge = lastJustDodgeStarted == controller.DodgeStarted;
+        if (controller.DodgeProtectsNow || controller.TryDodgeOnContact() ||
+            (!confirmedThisDodge && !IsAttackActive && controller.IsInDodgeFinishGrace(.070f)))
         {
-            if (Time.time - controller.DodgeStarted <= .24f && lastJustDodgeStarted != controller.DodgeStarted)
+            if (lastJustDodgeStarted != controller.DodgeStarted)
             {
                 lastJustDodgeStarted = controller.DodgeStarted;
                 counterWindowUntil = Time.unscaledTime + 1.35f;

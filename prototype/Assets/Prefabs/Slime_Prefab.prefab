@@ -69,8 +69,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e2302d180d40cf940a6bd0415c069059, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  attackStyle: 0
+  attackStyle: 3
   slamRadius: 3.6
+  lungeDistance: 1.3
   showAttackWarning: 1
   maxHp: 40
   moveSpeed: 4.1

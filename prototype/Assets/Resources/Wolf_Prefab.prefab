@@ -109,6 +109,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a76c9737be1e2249b18d3b14d79fd68, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  runCycle: {fileID: 11400000, guid: 541292d394e34e7c9ba10f29897a351b, type: 2}
 --- !u!1001 &6674074592080063535
 PrefabInstance:
   m_ObjectHideFlags: 0

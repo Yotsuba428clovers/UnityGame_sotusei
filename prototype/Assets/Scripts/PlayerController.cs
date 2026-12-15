@@ -18,7 +18,7 @@ public class PlayerController : MonoBehaviour
     public Transform cameraTransform;
 
     public bool IsDodging { get; private set; }
-    public float DodgeStarted { get; private set; }
+    public float DodgeStarted { get; private set; } = float.NegativeInfinity;
     public float DodgeProgress => Mathf.Clamp01((Time.time - DodgeStarted) / Mathf.Max(.01f, dodgeDuration));
     public bool Locked { get; set; }
     public bool IsStaggered { get { return Time.time < staggerUntil; } }
@@ -81,6 +81,36 @@ public class PlayerController : MonoBehaviour
         lungeDuration = Mathf.Max(.04f, duration);
         lungeElapsed = 0f;
         lungeApplied = 0f;
+    }
+
+    // An impact may resolve before Update on the input frame. Use the same
+    // readiness / cancel checks either way so script order cannot eat the tap.
+    internal bool TryDodgeOnContact()
+    {
+        if (!isActiveAndEnabled || !Application.isFocused || SettingsMenu.BlocksGameplay ||
+            !DodgeReady) return false;
+        if (input.Dodge) RememberDodgeDirection(InputDirection());
+        else if (combat == null || !combat.HasBufferedDodge) return false;
+        return StartReadyDodge();
+    }
+
+    internal bool DodgeProtectsNow => IsDodging && Time.time < dodgeEnd;
+    internal bool IsInDodgeFinishGrace(float grace) =>
+        !Locked && !IsStaggered && !float.IsNegativeInfinity(DodgeStarted) &&
+        Time.time >= dodgeEnd && Time.time - dodgeEnd <= grace;
+
+    void RememberDodgeDirection(Vector3 dir)
+    {
+        turnForDodge = dir.sqrMagnitude > .01f;
+        dodgeDir = turnForDodge ? dir.normalized : -transform.forward;
+    }
+
+    bool StartReadyDodge()
+    {
+        if (combat != null && !combat.TryCancelForDodge()) return false;
+        nextDodge = Time.time + dodgeCooldown;
+        BeginDodge();
+        return true;
     }
 
     void BeginDodge()
@@ -167,17 +197,10 @@ public class PlayerController : MonoBehaviour
         // Snapshot camera-relative steering on the tap itself. A released stick,
         // a camera turn or subsequent movement must not redirect a buffered dodge.
         if (DodgeReady && input.Dodge)
-        {
-            turnForDodge = dir.sqrMagnitude > .01f;
-            dodgeDir = turnForDodge ? dir.normalized : -transform.forward;
-        }
+            RememberDodgeDirection(dir);
 
-        if (DodgeReady && (input.Dodge || (combat != null && combat.HasBufferedDodge)) &&
-            (combat == null || combat.TryCancelForDodge()))
-        {
-            nextDodge = Time.time + dodgeCooldown;
-            BeginDodge();
-        }
+        if (DodgeReady && (input.Dodge || (combat != null && combat.HasBufferedDodge)))
+            StartReadyDodge();
 
         Vector3 vel = Vector3.zero;
         if (IsDodging)

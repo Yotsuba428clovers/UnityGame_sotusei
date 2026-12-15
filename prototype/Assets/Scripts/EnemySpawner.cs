@@ -17,6 +17,16 @@ public class EnemySpawner : MonoBehaviour
     public int EndlessPhase { get; private set; } = 1;
 
     bool stormCourt;
+    int openingReads;
+
+    // Give the first three ordinary Meadow warnings their own space. The same
+    // group shares this budget, independent of how many enemies are still alive.
+    internal bool ReserveOpeningRead()
+    {
+        if (Wave != 1 || openingReads >= 3) return false;
+        openingReads++;
+        return true;
+    }
 
     const int Columns = 5;
     Vector3 stageOrigin;
@@ -508,6 +518,8 @@ public class EnemySpawner : MonoBehaviour
         float height = BodyHeight(actor.transform, 2f);
         float targetHeight = enemy.preferredHeight > .1f ? enemy.preferredHeight : ordinaryHeight;
         actor.transform.localScale *= Mathf.Clamp(targetHeight / height, .35f, 2f);
+        if (!stormCourt && !IsEndless && !BattleLoadout.IsTutorial && Wave == 1)
+            enemy.openingWave = this;
         float hpScale = IsEndless ? (1f + (EndlessPhase - 1) * .08f) : 1f;
         enemy.maxHp = (stormCourt ? 72f : 48f) * hpScale * Mathf.Max(.2f, enemy.spawnerHpMultiplier);
         enemy.attackDamage = (stormCourt ? 20f : 16f) * (IsEndless ? 1f + (EndlessPhase - 1) * .05f : 1f) * Mathf.Max(.2f, enemy.spawnerDamageMultiplier);

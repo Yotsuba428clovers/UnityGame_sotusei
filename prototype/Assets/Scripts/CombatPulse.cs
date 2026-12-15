@@ -16,14 +16,47 @@ public class CombatPulse : MonoBehaviour
     float crestWidth;
     const int Points=80;
     Vector3[] positions=new Vector3[Points];
-    public static CombatPulse AttackGlint(Vector3 position, float life)
+    // Warnings use the actual attack silhouette. Only the inner timing mark moves.
+    public static readonly Color DangerRed = new Color(1f, .035f, .025f);
+    static readonly Color WarningBlue = new Color(.025f, .115f, 1f);
+    static readonly int TintId = Shader.PropertyToID("_Color");
+    static readonly int[] FillIndices = CreateIndices();
+    float contactDelay;
+    Mesh areaMesh;
+    MeshRenderer area;
+    MaterialPropertyBlock areaTint;
+    static int[] CreateIndices()
+    {
+        // A disk or capsule is convex. For a sector, the last point is its apex.
+        var indices = new int[(Points - 2) * 3];
+        for (int i = 0; i < Points - 2; i++)
+        {
+            indices[i * 3] = Points - 1;
+            indices[i * 3 + 1] = i;
+            indices[i * 3 + 2] = i + 1;
+        }
+        return indices;
+    }
+
+    void OnDestroy()
+    {
+        if (areaMesh) Destroy(areaMesh);
+    }
+
+    // In scaled seconds, not a fixed fraction of the animation: red reads the
+    // same on a slime and a boss. Wolves also have a short pre-bite dash.
+    float Urgency => Mathf.SmoothStep(0f, 1f,
+        Mathf.InverseLerp(.34f, .20f, life - elapsed + contactDelay));
+
+    public static CombatPulse AttackGlint(Vector3 position, float life, float contactDelay = 0f)
     {
         if (CombatPresentation.Instance == null) return null;
         var go = new GameObject("Enemy Attack Glint");
         go.transform.position = position;
         var pulse = go.AddComponent<CombatPulse>();
         pulse.life = Mathf.Max(.14f, life);
-        pulse.tint = new Color(1f, .31f, .13f);
+        pulse.tint = DangerRed;
+        pulse.contactDelay = contactDelay;
         pulse.glint = true;
         pulse.line = go.AddComponent<LineRenderer>();
         var cross = new GameObject("Glint cross");
@@ -47,7 +80,8 @@ public class CombatPulse : MonoBehaviour
     }
 
     public static CombatPulse Create(Vector3 position, Color color, float radius, float life,
-        bool warning = false, Vector3 forward = default, float angle = 360f, bool enemyEffect = false)
+        bool warning = false, Vector3 forward = default, float angle = 360f, bool enemyEffect = false,
+        float contactDelay = 0f)
     {
         if(CombatPresentation.Instance==null)return null;
         var go=new GameObject(warning?"Attack warning":"Impact pulse");go.transform.position=position+Vector3.up*FloorOffset;
@@ -57,6 +91,7 @@ public class CombatPulse : MonoBehaviour
         pulse.life = Mathf.Max(.05f, life);
         pulse.tint = color;
         pulse.warning = warning;
+        pulse.contactDelay = contactDelay;
         pulse.angle = angle;
         pulse.line=go.AddComponent<LineRenderer>();pulse.line.sharedMaterial=CombatPresentation.Instance.effectMaterial;
         pulse.line.useWorldSpace=false;pulse.line.loop=true;pulse.line.positionCount=Points;
@@ -75,8 +110,20 @@ public class CombatPulse : MonoBehaviour
             pulse.keyline.loop = true;
             pulse.keyline.positionCount = Points;
             pulse.keyline.shadowCastingMode = pulse.charge.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            pulse.keyline.sortingOrder = 1;
-            pulse.line.sortingOrder = pulse.charge.sortingOrder = 2;
+            pulse.keyline.sortingOrder = 2;
+            pulse.line.sortingOrder = pulse.charge.sortingOrder = 3;
+            var fill = new GameObject("Warning area");
+            fill.transform.SetParent(go.transform, false);
+            pulse.areaMesh = new Mesh { name = "Enemy warning contour" };
+            fill.AddComponent<MeshFilter>().sharedMesh = pulse.areaMesh;
+            pulse.area = fill.AddComponent<MeshRenderer>();
+            pulse.area.sharedMaterial = pulse.line.sharedMaterial;
+            pulse.area.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pulse.area.receiveShadows = false;
+            pulse.area.sortingOrder = 1;
+            pulse.areaTint = new MaterialPropertyBlock();
+            pulse.RefreshWarningShape();
+            pulse.areaMesh.triangles = FillIndices;
         }
         if (enemyEffect) EnemyCutInVisibility.Track(go);
         if (warning) pulse.DrawWarning(0f);
@@ -96,11 +143,13 @@ public class CombatPulse : MonoBehaviour
         if (!lunge)
         {
             lunge = true;
+            charge.transform.localScale = Vector3.one;
             charge.loop = false;
             charge.positionCount = 3;
             charge.widthMultiplier = .085f;
         }
         halfSweep = extent;
+        RefreshWarningShape();
         DrawWarning(Mathf.Clamp01(elapsed / life));
     }
 
@@ -116,32 +165,45 @@ public class CombatPulse : MonoBehaviour
         }
     }
 
+    void RefreshWarningShape()
+    {
+        if (lunge && halfSweep > .001f) TraceSweep(positions, halfSweep, radius);
+        else TraceArc(radius);
+        line.SetPositions(positions);
+        keyline.SetPositions(positions);
+        if (!lunge) charge.SetPositions(positions);
+        areaMesh.vertices = positions;
+        areaMesh.bounds = new Bounds(Vector3.zero, new Vector3(radius * 2f, .10f, (radius + halfSweep) * 2f));
+    }
+
     void DrawWarning(float progress)
     {
-        // The keyline keeps the thinner contour legible on light paving as well as dark grass.
-        line.widthMultiplier = .08f + progress * .055f;
-        keyline.widthMultiplier = line.widthMultiplier + .065f;
-        keyline.startColor = keyline.endColor = new Color(.15f, .025f, .035f, .76f);
-        float alpha = .82f + progress * .18f;
+        float urgent = Urgency;
+        Color danger = Color.Lerp(WarningBlue, tint, urgent);
+        line.widthMultiplier = .080f + urgent * .050f;
+        keyline.widthMultiplier = line.widthMultiplier + .05f;
+        keyline.startColor = keyline.endColor = new Color(.025f, .022f, .075f, .84f);
+        line.startColor = line.endColor = danger;
+        // Keep overlapping floors translucent; the outline still carries the danger and range.
+        danger.a = Mathf.Lerp(.04f, .075f, urgent);
+        areaTint.SetColor(TintId, danger);
+        area.SetPropertyBlock(areaTint);
+        charge.startColor = charge.endColor = Color.Lerp(
+            new Color(.63f, .77f, 1f, .78f), new Color(1f, .91f, .62f, .96f), urgent);
+
         if (lunge)
         {
-            TraceSweep(positions, halfSweep, radius);
-            keyline.SetPositions(positions);
-            line.SetPositions(positions);
-            line.startColor = line.endColor = new Color(tint.r, tint.g, tint.b, alpha);
-            // Reuse the charge line as a travelling direction cue.
+            // Direction and remaining travel stay visible; never shrink the bite footprint.
             float tip = Mathf.Lerp(-halfSweep, halfSweep + radius * .65f, progress);
             charge.SetPosition(0, new Vector3(-.58f, 0f, tip - .58f));
             charge.SetPosition(1, new Vector3(0f, 0f, tip));
             charge.SetPosition(2, new Vector3(.58f, 0f, tip - .58f));
-            charge.startColor = charge.endColor = new Color(1f, .83f, .50f, alpha);
-            return;
         }
-        Draw(radius, alpha);
-        keyline.SetPositions(positions);
-        for (int i = 0; i < Points; i++) positions[i] *= progress;
-        charge.SetPositions(positions);
-        charge.startColor = charge.endColor = new Color(1f, .74f, .37f, .78f);
+        else
+        {
+            charge.widthMultiplier = .052f + urgent * .026f;
+            charge.transform.localScale = Vector3.one * Mathf.Lerp(.93f, .08f, progress);
+        }
     }
 
     public static void BossSlam(Vector3 center, float reach)
@@ -163,7 +225,7 @@ public class CombatPulse : MonoBehaviour
         pulse.line.widthMultiplier = width;
     }
 
-    void Draw(float size,float alpha)
+    void TraceArc(float size)
     {
         bool sector = angle < 360f;
         int arcPoints = sector ? Points - 1 : Points;
@@ -174,6 +236,11 @@ public class CombatPulse : MonoBehaviour
             positions[i] = new Vector3(Mathf.Sin(radians) * size, 0f, Mathf.Cos(radians) * size);
         }
         if (sector) positions[Points - 1] = Vector3.zero;
+    }
+
+    void Draw(float size,float alpha)
+    {
+        TraceArc(size);
         line.SetPositions(positions);var c=new Color(tint.r,tint.g,tint.b,alpha);line.startColor=line.endColor=c;
     }
     void Update()
@@ -183,7 +250,7 @@ public class CombatPulse : MonoBehaviour
         {
             var cam = Camera.main;
             if (cam != null) transform.rotation = cam.transform.rotation;
-            float flare = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.45f, .94f, p));
+            float flare = Urgency;
             float arm = Mathf.Lerp(.18f, .44f, flare);
             Vector3 ray = new Vector3(arm, arm * .24f, 0f);
             Vector3 cross = new Vector3(-ray.y, ray.x, 0f) * .68f;
@@ -194,7 +261,7 @@ public class CombatPulse : MonoBehaviour
             charge.SetPosition(1, Vector3.zero);
             charge.SetPosition(2, cross);
             line.widthMultiplier = .06f + flare * .045f;
-            line.startColor = line.endColor = Color.Lerp(tint, new Color(1f, .95f, .64f), flare);
+            line.startColor = line.endColor = Color.Lerp(WarningBlue, tint, flare);
             charge.startColor = charge.endColor = new Color(1f, .98f, .80f, .58f + flare * .42f);
         }
         else if (warning) DrawWarning(p);

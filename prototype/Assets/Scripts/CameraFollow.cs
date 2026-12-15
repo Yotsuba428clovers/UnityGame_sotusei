@@ -151,6 +151,18 @@ public class CameraFollow : MonoBehaviour
         instance.kickVelocity += dir * (magnitude * 11f);
     }
 
+    // Sample the completed movement, not the stick (a buffered dodge can
+    // release the stick before the enemy connects). A straight backstep only
+    // gets a small, neutral drift. Never alter the input yaw or pitch.
+    internal static float DodgeBearing()
+    {
+        var c = instance;
+        if (!c || !c.target || !c.target.TryGetComponent(out CharacterController body)) return .4f;
+        Vector3 velocity = Vector3.ProjectOnPlane(body.velocity, Vector3.up);
+        float side = Vector3.Dot(velocity.normalized, c.transform.right);
+        return Mathf.Abs(side) > .18f ? Mathf.Sign(side) * Mathf.Lerp(.45f, 1f, Mathf.Abs(side)) : .4f;
+    }
+
     void LateUpdate()
     {
         if (target != null && combat == null)
@@ -183,6 +195,7 @@ public class CameraFollow : MonoBehaviour
             if (hideEnemiesForCutIn) FitUltimatePortrait();
             return;
         }
+        bool lightningReturn = ultimateShot && !firstPerson && combat && combat.UltimateElement == Element.Lightning;
         if (ultimateShot)
         {
             ultimateShot = false;
@@ -280,6 +293,35 @@ public class CameraFollow : MonoBehaviour
             shakeTrauma = Mathf.Max(0f, shakeTrauma - shakeDecayRate * dt);
             if (shakeTrauma <= 0f) shakeMaxMag = 0f;
         }
+        // Translate rather than rotate: nearby silhouettes travel faster than
+        // the distant skyline. Drop the offset at walls and on cinematic cuts.
+        var director = CombatPresentation.Instance;
+        if (!firstPerson && !lightningReturn && director && Mathf.Abs(director.DodgeSlip) > .005f)
+        {
+            Vector3 shift = rot * Vector3.right * (.20f * director.DodgeSlip);
+            Vector3 proposed = pos + shift;
+            Vector3 ray = proposed - smoothed;
+            float span = ray.magnitude;
+            if (span > 2.9f && ArenaGeometry.ClearDistance(smoothed, ray / span, span, .20f) >= span &&
+                ArenaGeometry.ClearDistance(pos, shift.normalized, shift.magnitude, .16f) >= shift.magnitude &&
+                BossBlock(LightningBoss(), smoothed, proposed) <= 0f)
+                pos = proposed;
+        }
+        if (lightningReturn)
+        {
+            // Test the actual return lens, including impact shake. Only a blocked
+            // cut needs a new bearing; never steer against the player's next input.
+            Bounds body = LightningBoss();
+            if (BossBlock(body, smoothed, pos) > 0f)
+            {
+                float side = wallSide;
+                Vector3 boom = Quaternion.Euler(pitch, yaw, 0f) * Vector3.back * (distance + crowdDistance);
+                pos = ClearShot(smoothed, target.position + Vector3.up * .26f, boom, .20f, ref side, body);
+                rot = Quaternion.AngleAxis(side - wallSide, Vector3.up) * rot;
+                yaw += side;
+                wallSide = 0f;
+            }
+        }
         transform.SetPositionAndRotation(pos, rot);
     }
 
@@ -295,9 +337,42 @@ public class CameraFollow : MonoBehaviour
         view.fieldOfView = Mathf.Max(view.fieldOfView, Mathf.Min(minimumFov, 58f));
     }
 
+    // Stone_Prefab creates its upright capsule from its renderers at runtime.
+    // Enemy.Radius is a much smaller steering radius. Do not change arena casts:
+    // those deliberately ignore enemies for movement, targeting and wall checks.
+    static Bounds LightningBoss()
+    {
+        Enemy boss = Enemy.Boss;
+        if (!boss || boss.IsDead || !boss.isActiveAndEnabled ||
+            !boss.TryGetComponent(out CapsuleCollider body) || !body.enabled || body.isTrigger || body.direction != 1)
+            return default;
+        return body.bounds;
+    }
+
+    static float BossBlock(Bounds body, Vector3 anchor, Vector3 lens)
+    {
+        float radius = body.extents.x;
+        if (radius <= 0f) return 0f;
+        // Protect the near plane, even when the blink began INSIDE the capsule.
+        float stem = Mathf.Max(0f, body.extents.y - radius);
+        Vector3 rel = lens - body.center;
+        rel.y -= Mathf.Clamp(rel.y, -stem, stem);
+        float intrusion = radius + .32f - rel.magnitude;
+
+        // A clear lens can still look through the giant. From inside its
+        // footprint prefer an outward ray, not a line through the opposite side.
+        Vector3 start = anchor - body.center;
+        Vector3 travel = lens - anchor;
+        start.y = travel.y = 0f;
+        float along = Mathf.Clamp01(-Vector3.Dot(start, travel) / Mathf.Max(.0001f, travel.sqrMagnitude));
+        float crossed = Mathf.Min(radius, start.magnitude) - (start + travel * along).magnitude;
+        return Mathf.Max(intrusion * 2f, crossed - .05f);
+    }
+
     // Retain a good bearing at occluders. Only a blocked shot tries other
     // shoulders. A second sight line keeps boots visible in the rush.
-    static Vector3 ClearShot(Vector3 anchor, Vector3 ankle, Vector3 offset, float radius, ref float held)
+    static Vector3 ClearShot(Vector3 anchor, Vector3 ankle, Vector3 offset, float radius, ref float held,
+        Bounds body = default)
     {
         float boom = offset.magnitude;
         Vector3 axis = offset / boom;
@@ -316,12 +391,14 @@ public class CameraFollow : MonoBehaviour
             Vector3 sight = candidate - ankle;
             float span = sight.magnitude;
             bool legsClear = !testLegs || ArenaGeometry.ClearDistance(ankle, sight / span, span, .09f) >= span;
+            float blocked = BossBlock(body, anchor, candidate);
             float score = length - (legsClear ? 0f : 1.2f);
+            if (blocked > 0f) score -= 2f + 4f * blocked;
             if (score <= best) continue;
             best = score;
             chosen = side;
             pos = candidate;
-            if (legsClear && length >= boom * .96f) break;
+            if (legsClear && blocked <= 0f && length >= boom * .96f) break;
         }
         held = chosen;
         return pos;
@@ -343,7 +420,7 @@ public class CameraFollow : MonoBehaviour
         }
 
         Vector3 offset = Quaternion.Euler(elevation, azimuth, 0f) * Vector3.back * boom;
-        Vector3 pos = ClearShot(anchor, target.position + Vector3.up * .26f, offset, .20f, ref lightningSide);
+        Vector3 pos = ClearShot(anchor, target.position + Vector3.up * .26f, offset, .20f, ref lightningSide, LightningBoss());
         // Lead only across the screen: a trail cannot change the shot's pitch.
         Vector3 right = Quaternion.AngleAxis(azimuth + lightningSide, Vector3.up) * Vector3.right;
         float trail = Vector3.Dot(combat.UltimateOrigin - target.position, right);

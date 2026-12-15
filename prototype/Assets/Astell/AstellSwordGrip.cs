@@ -172,9 +172,8 @@ public sealed class AstellSwordGrip : MonoBehaviour
         blade.SetPropertyBlock(properties);
 
         if (!sweep) return;
-        // Pre-sample the entry pose to bridge a skipped windup frame.
-        // The visible window remains narrower inside BladeSweep.
-        if (strike && contactPhase >= -.30f && contactPhase <= .26f)
+        // BladeSweep owns the sample window and the shorter visible envelope.
+        if (strike)
             sweep.Follow(hilt, point, contactPhase, tint, heavy);
         else sweep.Hide();
     }

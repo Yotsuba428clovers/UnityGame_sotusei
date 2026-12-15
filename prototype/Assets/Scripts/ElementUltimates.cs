@@ -694,7 +694,7 @@ public sealed class WindDomainField : MonoBehaviour
 
     const int WindSteps = 20;
     UltimateInk streams;
-    float lastGust;
+    float lastGust, castBearing;
     LineRenderer perimeterRing;
     ParticleSystem windMotesPs;
     readonly List<GameObject> attachedVfx = new List<GameObject>();
@@ -729,15 +729,15 @@ public sealed class WindDomainField : MonoBehaviour
         Color windCol = ElementUtil.GetColor(Element.Wind);
 
         var catalog = BattleVfxAudioCatalog.Load();
-        if (catalog != null)
-        {
-            if (catalog.cfxrWindLeavesShield != null)
-                attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindLeavesShield, transform, Vector3.up * .95f, radius * .12f, null, 0f, .48f));
-            Fx.PlayTinted(CustomCombatVfx.Pick(catalog.cfxrSwordSpiral, Element.Wind),
-                          ground + Vector3.up * .58f, Quaternion.Euler(90f, 0f, 0f), 1.51f, windCol, .85f, .61f);
-        }
+        if (catalog && catalog.cfxrWindLeavesShield)
+            attachedVfx.Add(Fx.PlayAttached(catalog.cfxrWindLeavesShield, transform, Vector3.up * .95f, radius * .12f, null, 0f, .48f));
 
-        // 2) 足元の繊細なソフトグロー境界リング
+        // Sample once: turning after deployment must not redirect the field.
+        Vector3 facing = owner ? owner.transform.forward : Vector3.forward;
+        castBearing = Mathf.Atan2(facing.z, facing.x) - 1.42f;
+        nextBuffPulseAt = Time.time + .95f; // no second personal circle at launch
+
+        // The gameplay perimeter stays unbroken at its exact radius.
         var ringGo = new GameObject("AAA Wind Perimeter Ring");
         ringGo.transform.SetParent(transform, false);
         perimeterRing = ringGo.AddComponent<LineRenderer>();
@@ -757,40 +757,45 @@ public sealed class WindDomainField : MonoBehaviour
             perimeterRing.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, .12f, Mathf.Sin(a) * radius));
         }
 
-        // 3) 安っぽい単色ひし形板24枚を廃止 → 領域内を螺旋上昇する柔らかな光粒＆風花 ParticleSystem（滞在 1.8〜2.6s）
         streams = UltimateInk.Add(gameObject, 2, WindSteps, new Color(.04f, .31f, .28f), windCol, new Color(.87f, 1f, .84f));
         DrawWind(1f);
         windMotesPs = CreateWindMotesParticles(transform, radius, windCol);
 
-        CombatPulse.Create(ground + Vector3.up * .25f, new Color(.42f, .98f, .70f), radius, .46f);
         HUD.ShowTacticalGuide(
             "風領域を展開！ エリア内で攻撃力+35%・攻撃速度+35%・移動+25%・HP継続回復！",
             "WIND DOMAIN ACTIVE! Inside: ATK +35%, ATK SPD +35%, Move +25%, HP Regen!",
             4.5f);
     }
 
-    // The gameplay perimeter stays unbroken at its exact radius. Wind curls
-    // run just INSIDE it; the vacant center keeps floor tells and dodge lanes clear.
+    // One lifted, blade-shaped opening sweeps out from the caster's right.
+    // The quieter return joins it at the perimeter, never across the dodge lane.
     void DrawWind(float fade)
     {
         float age = duration - remaining;
         float gust = 1f - Mathf.SmoothStep(0f, 1f, (age - lastGust) / .52f);
-        float spread = Mathf.SmoothStep(.25f, 1f, age / .39f);
+        float spread = Mathf.SmoothStep(.29f, 1f, age / .54f);
+        float opening = 1f - Mathf.SmoothStep(0f, 1f, (age - .175f) / .40f);
+        float orbit = castBearing + age * 1.15f + .22f * Mathf.Sin(Mathf.PI * age);
         for (int k = 0; k < 2; k++)
         {
-            float sweep = k == 0 ? 1.82f : 1.22f;
-            float turn = age * 1.15f + k * Mathf.PI + .22f * Mathf.Sin(Mathf.PI * age);
+            float blade = k == 0 ? opening : 0f;
+            float weight = k == 0 ? 1f : Mathf.SmoothStep(0f, 1f, (age - .36f) / .23f);
+            float sweep = k == 0 ? 1.82f + .33f * blade : 1.22f;
+            float turn = orbit + k * Mathf.PI - .86f * blade;
+            float opacity = (.52f + .35f * gust + .12f * blade) * fade * weight;
             for (int i = 0; i <= WindSteps; i++)
             {
                 float u = i / (float)WindSteps;
                 float s = Mathf.Sin(Mathf.PI * u);
                 float rad = turn + sweep * u;
                 Vector3 outwards = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
-                float dist = radius * spread * (.83f + .14f * u);
-                float rise = (.11f + .22f * gust) * s;
-                var tip = outwards * dist + Vector3.up * (.14f + rise + .14f * u);
-                var fold = (-outwards * .46f - Vector3.up * .56f) * (s * (.17f + .35f * gust));
-                streams.Stroke(k, i, tip, fold, (.52f + .35f * gust) * fade, .65f, .78f);
+                float dist = radius * spread * (.83f + .14f * u - .08f * blade * (1f - u));
+                float rise = (.11f + .22f * gust + blade * (.22f + .64f * u)) * s;
+                float height = .14f + rise + .14f * u + blade * (.08f + .12f * u);
+                float width = s * (.17f + .35f * gust + blade * (.28f + .82f * u)) * weight;
+                var tip = outwards * dist + Vector3.up * height;
+                var fold = (-outwards * .46f - Vector3.up * .56f) * width;
+                streams.Stroke(k, i, tip, fold, opacity, .65f, .78f + .22f * blade);
             }
         }
         streams.Upload();

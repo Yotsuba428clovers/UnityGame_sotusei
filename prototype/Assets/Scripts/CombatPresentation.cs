@@ -11,11 +11,15 @@ public class CombatPresentation : MonoBehaviour
     public Material effectMaterial { get; private set; }
 
     [Header("ジャスト回避演出")]
-    [Range(.1f, 1f)] public float justDodgeTimeScale = .24f;
-    [Min(.05f)] public float justDodgeDuration = .48f;
+    [Range(.1f, 1f)] public float justDodgeTimeScale = .10f;
+    [Min(.05f)] public float justDodgeDuration = .56f;
     public Color justDodgeColor = new Color(.45f, .92f, 1f);
 
-    float dodgeStarted, dodgeUntil;
+    float dodgeStarted, dodgeUntil, dodgeSide;
+    float returnScale = 1f, directedScale = 1f;
+    internal float DodgeSlip { get; private set; }
+    DodgeFringe dodgeFringe;
+    AudioClip dodgeSnap;
     AudioSource audioSource, pitchedSource, slashSource;
     float flashAlpha, nextSound, nextStrikeSound, nextReactionSound;
     AudioClip[] slashLightClips;
@@ -90,6 +94,7 @@ public class CombatPresentation : MonoBehaviour
         coinPickupClip   = Resources.Load<AudioClip>("Audio/SE/se_coin_pickup");
 
         if (justDodgeClip == null) dodgeCue = DodgeChime();
+        dodgeSnap = MakeDodgeSnap();
         counterCue = ChordTone("Counter confirm", .34f, 1174.66f, 987.77f, 783.99f, 146.83f);
         StatusCutIn.Create(transform);
 
@@ -114,6 +119,15 @@ public class CombatPresentation : MonoBehaviour
         var canvas = go.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 15;
+        // Draw behind the damage/crisis overlays and below the battle HUD.
+        dodgeFringe = new GameObject("Perfect dodge fringe", typeof(RectTransform), typeof(DodgeFringe))
+            .GetComponent<DodgeFringe>();
+        dodgeFringe.transform.SetParent(go.transform, false);
+        dodgeFringe.rectTransform.anchorMin = Vector2.zero;
+        dodgeFringe.rectTransform.anchorMax = Vector2.one;
+        dodgeFringe.rectTransform.sizeDelta = Vector2.zero;
+        dodgeFringe.raycastTarget = false;
+        dodgeFringe.enabled = false;
         var image = new GameObject("Flash", typeof(RectTransform), typeof(Image));
         image.transform.SetParent(go.transform, false);
         flash = image.GetComponent<Image>();
@@ -154,6 +168,32 @@ public class CombatPresentation : MonoBehaviour
         img.color = Color.clear;
         img.raycastTarget = false;
         return img;
+    }
+
+    // The mastered crystal cue blooms after ~100 ms. Fill only its attack
+    // with a falling pressure note and a short band of air, once per scene.
+    static AudioClip MakeDodgeSnap()
+    {
+        const int rate = 22050;
+        var samples = new float[Mathf.RoundToInt(rate * .18f)];
+        float phase = 0f, low = 0f, high = 0f;
+        uint seed = 0x25D21u;
+        for (int i = 0; i < samples.Length; ++i)
+        {
+            float t = i / (float)rate;
+            float tail = 1f - i / (samples.Length - 1f);
+            phase += 2f * Mathf.PI * (63f + 163f * Mathf.Exp(-36f * t)) / rate;
+            seed = unchecked(seed * 1664525u + 1013904223u);
+            float noise = (seed >> 8) / 8388608f - 1f;
+            low += .13f * (noise - low);
+            high += .72f * (noise - high);
+            float pressure = .51f * Mathf.Sin(phase) + .12f * Mathf.Sin(phase * 2f);
+            float snap = .38f * (high - low) * Mathf.Exp(-28f * t);
+            samples[i] = Mathf.Min(1f, t * 620f) * tail * tail * (pressure + snap);
+        }
+        var clip = AudioClip.Create("Dodge pressure snap", samples.Length, 1, rate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 
     static AudioClip DodgeChime()
@@ -368,6 +408,31 @@ public class CombatPresentation : MonoBehaviour
             Color.Lerp(col, Color.white, .32f), true);
     }
 
+    // Twin Cyclone can resolve on several overlapping targets in one sweep.
+    // Merge only duplicate circles. Keep the first stroke's original fade,
+    // independent of the gold confirmation and every target's contact effects.
+    struct PulseAnchor { public Vector3 point; public float until; }
+    const int AnchorsPerColor = 3;
+    readonly PulseAnchor[] cyclonePulses = new PulseAnchor[2 * AnchorsPerColor];
+
+    internal static bool StartCyclonePulse(Vector3 contact, bool ward)
+    {
+        if (!Instance) return true;
+        var pulses = Instance.cyclonePulses;
+        float now = Time.unscaledTime;
+        float spacing = ward ? 2.7f : 4.4f;
+        int first = ward ? AnchorsPerColor : 0;
+        int oldest = first;
+        for (int i = first; i < first + AnchorsPerColor; ++i)
+        {
+            if (now < pulses[i].until && (pulses[i].point - contact).sqrMagnitude < spacing * spacing)
+                return false;
+            if (pulses[i].until < pulses[oldest].until) oldest = i;
+        }
+        pulses[oldest] = new PulseAnchor { point = contact, until = now + .16f };
+        return true;
+    }
+
     public static void ReactionImpact(Vector3 position, Element opener, Element finisher, bool focusedBonus, bool wardBroken)
     {
         var self = Instance;
@@ -416,7 +481,8 @@ public class CombatPresentation : MonoBehaviour
             wardBroken ? new Color(1f, .86f, .32f) : ElementUtil.GetColor(finisher));
         if (wardBroken)
         {
-            CombatPulse.Create(position + Vector3.up * .75f, new Color(1f, .86f, .32f), 3.2f, .36f);
+            if (opener != Element.Wind || finisher != Element.Wind || StartCyclonePulse(position, true))
+                CombatPulse.Create(position + Vector3.up * .75f, new Color(1f, .86f, .32f), 3.2f, .36f);
             DamagePopup.SpawnText(position + Vector3.up * 2.45f, UiLanguage.Pick("結界破壊！", "WARD BREAK!"), new Color(1f, .90f, .35f), true);
         }
     }
@@ -459,19 +525,27 @@ public class CombatPresentation : MonoBehaviour
     public static void JustDodge(Vector3 position, Element element = Element.Ice)
     {
         var self = Instance;
-        if (self == null) return;
+        if (!self || !self.isActiveAndEnabled || SettingsMenu.BlocksGameplay || Time.timeScale <= 0f ||
+            (GameManager.Instance && GameManager.Instance.State != GameManager.GameState.Playing)) return;
         self.dodgeStarted = Time.unscaledTime;
         self.dodgeUntil = self.dodgeStarted + Mathf.Max(.05f, self.justDodgeDuration);
-        // One local success mark, distinct from a normal dodge's low drag.
-        ElementInk.Perfect(position, Color.Lerp(self.justDodgeColor, ElementUtil.GetColor(element), .23f));
+        self.dodgeSide = CameraFollow.DodgeBearing();
+        Color tint = Color.Lerp(self.justDodgeColor, ElementUtil.GetColor(element), .23f);
+        self.dodgeFringe.color = tint;
+        self.dodgeFringe.enabled = true;
+        self.DrawDodge(0f);
+        // A hit can resolve in a coroutine after Update. Catch that first frame.
+        self.SetDirectedScale(Mathf.Clamp(self.justDodgeTimeScale, .1f, 1f));
+        ElementInk.Perfect(position, tint);
+        self.audioSource.PlayOneShot(self.dodgeSnap, self.soundVolume * .97f);
         // Round 2 最高評価（単体95点級）の ElevenLabs ジャスト回避クリスタル減速SE ＋ BGMダッキング
         if (self.justDodgeClip != null)
             self.audioSource.PlayOneShot(self.justDodgeClip, self.soundVolume * 1.02f);
         else if (self.dodgeCue != null)
             self.audioSource.PlayOneShot(self.dodgeCue, self.soundVolume * .95f);
-        GameMusicPlayer.Duck(0.56f, 0.45f, 0.55f);
-        CameraFollow.Punch(3.8f, .34f);
-        Rumble.Play(.25f, .52f, .16f);
+        GameMusicPlayer.Duck(.45f, .39f, .50f);
+        CameraFollow.Punch(4.6f, .28f);
+        Rumble.Play(.36f, .68f, .14f);
         HUD.PushFeed("DODGE", UiLanguage.Pick("ジャスト回避", "PERFECT DODGE"), self.justDodgeColor);
     }
 
@@ -514,6 +588,7 @@ public class CombatPresentation : MonoBehaviour
     {
         var self = Instance;
         if (self == null) return;
+        self.EndDodge();
         self.ultimateCaster = caster;
         self.ultimateColor = ElementUtil.GetColor(element);
         if (!self.cutIn) self.cutIn = UltimateCutIn.Create(self.transform);
@@ -608,9 +683,45 @@ public class CombatPresentation : MonoBehaviour
         ElementInk.Chain(from, to, color);
     }
 
+    void DrawDodge(float t)
+    {
+        DodgeSlip = dodgeSide * Ease.OutCubic(t / .19f) *
+            (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.19f, .94f, t)));
+        dodgeFringe.Draw(t, dodgeSide);
+    }
+
+    void EndDodge()
+    {
+        dodgeUntil = 0f;
+        DodgeSlip = 0f;
+        if (dodgeFringe && dodgeFringe.enabled) dodgeFringe.enabled = false;
+    }
+
+    // One owner for both slowdowns. Don't release a modal pause or overwrite
+    // an external time change while unwinding an effect.
+    void SetDirectedScale(float scale)
+    {
+        if (Time.timeScale <= 0f) return;
+        if (ownsTime && !Mathf.Approximately(Time.timeScale, directedScale)) ownsTime = false;
+        if (scale < 1f)
+        {
+            if (!ownsTime) returnScale = Time.timeScale;
+            directedScale = Mathf.Min(returnScale, scale);
+            Time.timeScale = directedScale;
+            ownsTime = true;
+        }
+        else if (ownsTime)
+        {
+            Time.timeScale = returnScale;
+            ownsTime = false;
+        }
+    }
+
     void Update()
     {
-        if (SettingsMenu.IsOpen || Time.timeScale == 0f) return;
+        if (SettingsMenu.IsOpen || Time.timeScale == 0f) { EndDodge(); return; }
+        if (GameManager.Instance && GameManager.Instance.State != GameManager.GameState.Playing)
+            EndDodge();
         float scale = 1f;
         if (ultimateCaster && ultimateCaster.IsUltimateWindup)
         {
@@ -619,12 +730,14 @@ public class CombatPresentation : MonoBehaviour
         }
         if (Time.unscaledTime < dodgeUntil)
         {
-            float progress = Mathf.Clamp01((Time.unscaledTime - dodgeStarted) / Mathf.Max(.05f, justDodgeDuration));
-            float dodgeScale = Mathf.Lerp(justDodgeTimeScale, 1f, Mathf.SmoothStep(0f, 1f, progress));
+            float progress = Mathf.InverseLerp(dodgeStarted, dodgeUntil, Time.unscaledTime);
+            DrawDodge(progress);
+            float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.24f, 1f, progress));
+            float dodgeScale = Mathf.Lerp(Mathf.Clamp(justDodgeTimeScale, .1f, 1f), 1f, release);
             scale = Mathf.Min(scale, dodgeScale);
         }
-        if (scale < 1f) { Time.timeScale = scale; ownsTime = true; }
-        else if (ownsTime) { Time.timeScale = 1f; ownsTime = false; }
+        else if (dodgeUntil > 0f) EndDodge();
+        SetDirectedScale(scale);
 
         flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.unscaledDeltaTime * .52f);
         flash.color = new Color(flashColor.r, flashColor.g, flashColor.b, flashAlpha);
@@ -672,11 +785,70 @@ public class CombatPresentation : MonoBehaviour
         ultimateCaster = null;
     }
 
+    void OnDisable()
+    {
+        EndDodge();
+        if (Instance == this) SetDirectedScale(1f);
+    }
+
     void OnDestroy()
     {
-        if (Instance == this) { Instance = null; if (ownsTime) Time.timeScale = 1f; }
+        if (Instance == this) { Instance = null; SetDirectedScale(1f); }
+        if (dodgeSnap != null) Destroy(dodgeSnap);
         if (effectMaterial != null) Destroy(effectMaterial);
         if (dodgeCue != null) Destroy(dodgeCue);
         if (counterCue != null) Destroy(counterCue);
+    }
+}
+
+// Two depths of tapered light at the edges only. The inner 64% is untouched.
+[RequireComponent(typeof(CanvasRenderer))]
+sealed class DodgeFringe : MaskableGraphic
+{
+    float phase, bearing;
+
+    public void Draw(float progress, float side)
+    {
+        phase = progress;
+        bearing = side;
+        SetVerticesDirty();
+    }
+
+    protected override void OnPopulateMesh(VertexHelper mesh)
+    {
+        mesh.Clear();
+        Rect r = rectTransform.rect;
+        if (r.width < 1f || r.height < 1f) return;
+        float drift = Ease.OutQuad(phase);
+        float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.11f, .88f, phase));
+        if (fade <= 0f) return;
+
+        for (int edge = -1; edge <= 1; edge += 2)
+        {
+            // Opposite the travel direction the foreground skims past faster.
+            float speed = 1f - edge * bearing * .24f;
+            for (int i = 0; i < 7; ++i)
+            {
+                bool near = i % 3 == 0;
+                float y = .16f + i * .11f + .032f * Mathf.Sin(i * 3.7f + edge);
+                float trail = (near ? .145f : .064f) * speed * drift;
+                float depth = .022f + .007f * (i % 3) - trail;
+                float length = near ? .15f : .062f + .016f * (i % 3);
+                float x = edge < 0 ? depth : 1f - depth;
+                Vector2 basePoint = r.min + new Vector2(x * r.width, y * r.height);
+                Vector2 ray = new Vector2(-edge * r.width, (.5f - y) * r.height * 1.65f);
+                Vector2 mid = basePoint + ray * (length * .24f);
+                Vector2 half = Vector2.up * Mathf.Max(.65f, r.height * (near ? .0021f : .0009f));
+                Color tint = Color.Lerp(color, Color.white, near ? .40f : .08f);
+                tint.a = fade * (near ? .62f : .31f) * speed;
+                int v = mesh.currentVertCount;
+                mesh.AddVert(basePoint - ray * .055f, Color.clear, Vector2.zero);
+                mesh.AddVert(mid + half, tint, Vector2.zero);
+                mesh.AddVert(basePoint + ray * length, Color.clear, Vector2.zero);
+                mesh.AddVert(mid - half, tint, Vector2.zero);
+                mesh.AddTriangle(v, v + 1, v + 2);
+                mesh.AddTriangle(v, v + 2, v + 3);
+            }
+        }
     }
 }

@@ -101,7 +101,8 @@ public static class ElementReactions
         if (show)
         {
             float size = r.shape == Shape.Chain || r.shape == Shape.Single ? 1.4f : r.range;
-            CombatPulse.Create(origin, color, size, .32f, false, forward, r.shape == Shape.Fan ? 145f : 360f);
+            if (r.effect != Effect.Cyclone || CombatPresentation.StartCyclonePulse(origin, false))
+                CombatPulse.Create(origin, color, size, .32f, false, forward, r.shape == Shape.Fan ? 145f : 360f);
             CombatPresentation.ReactionImpact(origin, opener, finisher, focused, wardBroken);
             SpawnReactionSculpture(origin, forward, r.effect, focused);
         }

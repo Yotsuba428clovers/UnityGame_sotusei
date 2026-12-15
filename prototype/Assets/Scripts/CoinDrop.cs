@@ -4,7 +4,7 @@ public sealed class CoinDrop : MonoBehaviour
 {
     const float HopDuration = 0.40f;
     const float HopHeight = 1.05f;
-    const float CoinSize = 1.00f;
+    const float CoinSize = .28f;
     const float RestHeight = 0.40f;
     const float AbsorbHeight = 1.05f;
 
@@ -106,7 +106,8 @@ public sealed class CoinDrop : MonoBehaviour
             + Vector3.up * (Mathf.Sin(flight * Mathf.PI) * 0.32f);
         transform.Rotate(Vector3.up, Mathf.Lerp(900f, 1500f, pull) * Time.deltaTime, Space.World);
 
-        float shrink = 1f - Ease.InQuad(Mathf.Clamp01((flight - 0.55f) / 0.45f));
+        // Slim the coin before its cubic pull crosses the player silhouette.
+        float shrink = 1f - Ease.InOutSine(flight);
         float pullStretch = 1f + pull * 0.26f;
         float pullThin = 1f / Mathf.Sqrt(pullStretch);
         transform.localScale = new Vector3(pullThin * shrink, pullStretch * shrink, pullThin * shrink);

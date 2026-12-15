@@ -48,38 +48,93 @@ public sealed class UltimateCutIn : MaskableGraphic
         }
     }
 
-    // 炎（そのまま維持）
+    // Echo the split orange/gold curls of ElementInk.Sunburst. The gesture
+    // starts at the guard, rolls up the left edge and answers on the right.
     void DrawFireCutIn(VertexHelper mesh, Rect r)
     {
-        float w = r.width, h = r.height;
-        Color shadow = new Color(.02f, .025f, .055f, .36f);
-        Color night = new Color(.015f, .02f, .04f, .94f);
-        Strip(mesh, r, 0, h * .065f, night, night);
-        Strip(mesh, r, h * .935f, h, night, night);
-        Strip(mesh, r, h * .065f, h * .37f, shadow, Color.clear);
-        Strip(mesh, r, h * .63f, h * .935f, Color.clear, shadow);
+        float clear = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.87f, .985f, progress));
+        if (clear <= 0f) return;
+        float bar = r.height * .052f * clear;
+        Color night = new Color(.015f, .02f, .04f, .94f * clear);
+        Strip(mesh, r, 0f, bar, night, night);
+        Strip(mesh, r, r.height - bar, r.height, night, night);
+        Strip(mesh, r, bar, r.height * .30f, new Color(.045f, .018f, .04f, .32f * clear), Color.clear);
 
-        Color glint = Color.Lerp(element, Color.white, .45f);
-        for (int i = 0; i < 22; i++)
+        FireWake(mesh, r, false, clear);
+        FireWake(mesh, r, true, clear);
+    }
+
+    void FireWake(VertexHelper mesh, Rect r, bool right, float clear)
+    {
+        // Unequal arcs, not a ring. Keep even the sparks out of the portrait.
+        Vector2 a = right ? new Vector2(.805f, .78f) : new Vector2(.285f, .17f);
+        Vector2 b = right ? new Vector2(1.08f, .69f) : new Vector2(-.06f, .36f);
+        Vector2 c = right ? new Vector2(.95f, .31f) : new Vector2(.04f, .71f);
+        Vector2 d = right ? new Vector2(.735f, .16f) : new Vector2(.265f, .93f);
+        float u = Mathf.Min(r.width, r.height * 1.78f);
+        float age = Mathf.InverseLerp(right ? .645f : .485f, right ? .985f : .967f, progress);
+        float strike = Mathf.SmoothStep(0f, 1f, age / .36f);
+        Color sun = new Color(1f, .89f, .53f);
+        Color fire = Color.Lerp(element, new Color(1f, .245f, .007f), .75f);
+
+        Vector2 Curve(float t)
         {
-            float t = Mathf.Repeat(i * .618f + progress * .76f, 1f);
-            float y = Mathf.Repeat(i * .371f, .22f) + .09f;
-            if ((i & 1) == 0) y = 1f - y;
-            Vector2 tip = new Vector2(t * w, (y + (t - .5f) * .12f) * h);
-            Vector2 tail = tip - new Vector2(w, h * .48f) * (.014f + .009f * (i % 4));
-            Vector2 mid = Vector2.Lerp(tip, tail, .25f);
-            Color light = glint;
-            light.a = .63f * Mathf.Sin(t * Mathf.PI);
-            Quad(mesh, r, tail, mid + Vector2.up * h * .0018f, tip, mid - Vector2.up * h * .0018f,
-                Color.clear, light, light, Color.clear);
+            float s = 1f - t;
+            return Vector2.Scale(r.size, a * (s * s * s) + b * (3f * t * s * s)
+                + c * (3f * t * t * s) + d * (t * t * t));
         }
-        if (progress > .80f)
+
+        // A few coals run ahead of the sweep. No random reseeding on held frames.
+        for (int i = 0; i < 10; ++i)
         {
-            float t = Mathf.InverseLerp(.80f, 1f, progress);
-            float x = Mathf.Lerp(-.45f, 1.15f, t) * w;
-            Vector2 start = new Vector2(x, h * .065f), end = start + new Vector2(.42f * w, .87f * h);
-            Vector2 width = Vector2.right * (.006f + .025f * t) * w;
-            Quad(mesh, r, start - width, end - width, end + width, start + width, Color.clear, Color.clear, glint, glint);
+            float t = Mathf.Repeat(i * .618f + progress * (.47f + .10f * (i % 3)) + .43f * strike, 1f);
+            Vector2 tip = Curve(t) + Vector2.right * (u * .042f * Mathf.Sin(i * 4.3f + 3f * t));
+            Vector2 dir = (Curve(t) - Curve(t - .01f)).normalized;
+            Vector2 side = new Vector2(-dir.y, dir.x) * (u * (.00065f + .00042f * (i % 4)));
+            Vector2 tail = tip - dir * (u * (.008f + .006f * (i % 3) + .015f * strike));
+            Vector2 mid = Vector2.Lerp(tip, tail, .26f);
+            Color ember = i % 3 == 0 ? fire : sun;
+            ember.a = clear * (.69f + .30f * strike) * Mathf.Sin(t * Mathf.PI);
+            Quad(mesh, r, tail, mid + side, tip, mid - side, Color.clear, ember, ember, Color.clear);
+        }
+
+        if (age <= 0f || age >= 1f) return;
+        float head = Ease.OutQuad(age / .76f);
+        float tailEnd = Ease.InQuad(Mathf.InverseLerp(.29f, 1f, age));
+        float alpha = strike * clear * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.80f, 1f, age)));
+        const int count = 24, rows = 8;
+        for (int i = 0; i <= count; ++i)
+        {
+            float f = i / (float)count;
+            float t = Mathf.Lerp(tailEnd, head, f);
+            Vector2 center = r.min + Curve(t);
+            Vector2 tangent = (Curve(t + .005f) - Curve(t - .005f)).normalized;
+            Vector2 outward = new Vector2(-tangent.y, tangent.x);
+            float taper = 4f * f * (1f - f);
+            float width = u * (right ? .010f : .014f) * taper * (.42f + .58f * f) * (head - tailEnd);
+            float lick = Mathf.Max(0f, Mathf.Sin((right ? 12f : 18f) * t - age * 2f));
+            Vector2 plume = (outward - tangent * .88f) * (width * 1.85f * lick * lick * lick);
+            Vector2 n = outward * width;
+            float glow = alpha * Mathf.Min(1f, 6f * taper);
+            Color haze = new Color(1f, .15f, .01f, 0f);
+            Color rim = new Color(.95f, .075f, .015f, .68f * glow);
+            fire.a = .97f * glow;
+            sun.a = glow;
+            int v = mesh.currentVertCount;
+            mesh.AddVert(center - n * 1.75f, haze, Vector2.zero);
+            mesh.AddVert(center - n * .57f, fire, Vector2.zero);
+            mesh.AddVert(center - n * .28f, sun, Vector2.zero);
+            mesh.AddVert(center + n * .03f, sun, Vector2.zero);
+            mesh.AddVert(center + n * .45f, fire, Vector2.zero);
+            mesh.AddVert(center + n * .98f + plume, rim, Vector2.zero);
+            mesh.AddVert(center + n * 1.55f + plume, new Color(1f, .3f, .03f, .22f * glow), Vector2.zero);
+            mesh.AddVert(center + n * 3.45f + plume, haze, Vector2.zero);
+            if (i == 0) continue;
+            for (int k = v; k < v + rows - 1; ++k)
+            {
+                mesh.AddTriangle(k - rows, k - rows + 1, k + 1);
+                mesh.AddTriangle(k - rows, k + 1, k);
+            }
         }
     }
 
@@ -132,71 +187,133 @@ public sealed class UltimateCutIn : MaskableGraphic
         }
     }
 
-    // 雷：画面全体のラジアルモーションブラー＋紫レーザー斬撃網＋暗紫ナイトマット（動画1準拠）
+    // Normalized authored lightning paths: x measures in from the chosen side,
+    // y from the bottom, z is local stroke pressure. The forks share trunk knots.
+    static readonly Vector3[] SkyLeader = {
+        new Vector3(.304f, 1.008f, .10f), new Vector3(.157f, .867f, .87f),
+        new Vector3(.198f, .866f, .69f), new Vector3(.100f, .700f, 1.0f),
+        new Vector3(.151f, .732f, .89f), new Vector3(.061f, .536f, .92f),
+        new Vector3(.103f, .563f, .65f), new Vector3(.014f, .333f, .01f)
+    };
+    static readonly Vector3[] SkyCrown = {
+        new Vector3(.157f, .867f, .51f), new Vector3(.245f, .906f, .50f),
+        new Vector3(.228f, .878f, .33f), new Vector3(.352f, .829f, .01f)
+    };
+    static readonly Vector3[] SkyRoot = {
+        new Vector3(.100f, .700f, .68f), new Vector3(.048f, .765f, .46f),
+        new Vector3(.054f, .725f, .27f), new Vector3(-.004f, .780f, .01f)
+    };
+    static readonly Vector3[] SkyFork = {
+        new Vector3(.061f, .536f, .60f), new Vector3(.160f, .553f, .53f),
+        new Vector3(.141f, .523f, .34f), new Vector3(.205f, .527f, .27f),
+        new Vector3(.254f, .449f, .01f)
+    };
+    static readonly Vector3[] SideLeader = {
+        new Vector3(-.015f, .826f, .11f), new Vector3(.076f, .725f, .78f),
+        new Vector3(.056f, .791f, .67f), new Vector3(.151f, .667f, 1.0f),
+        new Vector3(.125f, .741f, .87f), new Vector3(.208f, .558f, .92f),
+        new Vector3(.172f, .595f, .65f), new Vector3(.257f, .348f, .01f)
+    };
+    static readonly Vector3[] SideCrown = {
+        new Vector3(.076f, .725f, .66f), new Vector3(.110f, .881f, .49f),
+        new Vector3(.132f, .839f, .40f), new Vector3(.207f, 1.002f, .01f)
+    };
+    static readonly Vector3[] SideRoot = {
+        new Vector3(.151f, .667f, .61f), new Vector3(.078f, .571f, .55f),
+        new Vector3(.108f, .575f, .39f), new Vector3(.044f, .498f, .23f),
+        new Vector3(.027f, .403f, .01f)
+    };
+    static readonly Vector3[] SideFork = {
+        new Vector3(.208f, .558f, .55f), new Vector3(.249f, .585f, .43f),
+        new Vector3(.231f, .539f, .28f), new Vector3(.283f, .486f, .01f)
+    };
+
     void DrawLightningMotionBlurCutIn(VertexHelper mesh, Rect r)
     {
-        float w = r.width, h = r.height;
-        Color violetNight = new Color(.06f, .02f, .12f, .88f);
-        Color violetDark = new Color(.09f, .03f, .18f, .44f);
-        Color electro = new Color(.78f, .38f, 1f, 1f);
-        Color electroHot = new Color(.95f, .82f, 1f, 1f);
-
-        Strip(mesh, r, 0, h * .055f, violetNight, violetNight);
-        Strip(mesh, r, h * .945f, h, violetNight, violetNight);
-        Strip(mesh, r, h * .055f, h * .34f, violetDark, Color.clear);
-        Strip(mesh, r, h * .66f, h * .945f, Color.clear, violetDark);
-
-        // 1) ラジアル・モーションブラー（画面外周から中心へ向かう高速44本の紫白ブラー筋）
-        Vector2 center = new Vector2(w * .5f, h * .5f);
-        float blurPower = Mathf.Sin(Mathf.Clamp01(progress) * Mathf.PI);
-        for (int i = 0; i < 44; i++)
+        // Same four clocks as LightningBlinkBlitz. A brief open interval
+        // between discharges and a clean handoff to the world-space judgment.
+        for (int beat = 0; beat < 4; beat++)
         {
-            float ang = (i / 44f) * Mathf.PI * 2f + Mathf.Floor(progress * 12f) * .17f;
-            Vector2 dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-            Vector2 perp = new Vector2(-dir.y, dir.x);
-            float inner = w * (.18f + (i % 3) * .07f);
-            float outer = w * .76f;
-            float spread = (10f + (i % 4) * 8f) * (.55f + blurPower * .75f);
-            Color streak = (i % 3 == 0) ? electroHot : electro;
-            streak.a = (.16f + blurPower * .34f) * (i % 2 == 0 ? 1f : .55f);
-            Quad(mesh, r,
-                center + dir * inner,
-                center + dir * outer + perp * spread,
-                center + dir * outer - perp * spread,
-                center + dir * inner,
-                Color.clear, streak, streak, Color.clear);
+            float age = progress - (.25f + .18f * beat);
+            bool last = beat == 3;
+            float duration = last ? .157f : .115f;
+            if (age <= -.035f || age >= duration) continue;
+            float strike = Mathf.SmoothStep(0f, 1f, (age + .035f) / .035f);
+            float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.021f, duration, age));
+            float alpha = strike * (1f - release);
+            if (alpha < .01f) return;
+
+            // Switch between a descending fork and a lateral break. Only the
+            // fourth blink links both edges; the actor and floor stay clear.
+            float width = Mathf.Min(r.width * .0036f, r.height * .0060f);
+            width *= (.68f + .32f * alpha) * (last ? 1.20f : .90f + beat * .06f);
+            float side = (beat & 1) == 0 ? 1f : -1f;
+            DrawBolt(mesh, r, side, beat == 0 || last, width, alpha, strike, release);
+            if (last) DrawBolt(mesh, r, -side, false, width * .88f, alpha, strike, release);
+            return;
         }
+    }
 
-        // 2) 瞬間移動連撃に合わせて画面を縦横に引き裂く紫白レーザー斬撃（動画1上段）
-        if (progress >= .20f)
+    void DrawBolt(VertexHelper mesh, Rect r, float side, bool sky, float width, float alpha,
+                  float strike, float release)
+    {
+        // Source-to-tip progression; knots stay attached on both the rise
+        // and the broken dying stroke. No random flicker during a held frame.
+        Vector2 size = new Vector2(r.width * side, r.height);
+        Vector2 edge = r.min + (side > 0f ? Vector2.zero : Vector2.right * r.width);
+        Color violet = Color.Lerp(element, new Color(.34f, .22f, 1f), .27f);
+        BoltStrip(mesh, sky ? SkyLeader : SideLeader, edge, size, width, violet, alpha, strike, release, 0f);
+        BoltStrip(mesh, sky ? SkyCrown : SideCrown, edge, size, width, violet, alpha, strike, release, .15f);
+        BoltStrip(mesh, sky ? SkyRoot : SideRoot, edge, size, width, violet, alpha, strike, release, .40f);
+        BoltStrip(mesh, sky ? SkyFork : SideFork, edge, size, width, violet, alpha, strike, release, .68f);
+    }
+
+    // A shared, capped miter at every elbow keeps the white core continuous
+    // even at the tight reversals. Eight vertices per knot, same UI material.
+    static void BoltStrip(VertexHelper mesh, Vector3[] path, Vector2 edge, Vector2 size,
+                          float width, Color violet, float alpha, float strike, float release, float start)
+    {
+        const int rows = 8;
+        Vector2 uv = Vector2.zero;
+        Vector2 incoming = Vector2.zero;
+        for (int i = 0; i < path.Length; i++)
         {
-            float[,] slashes =
+            Vector3 p = path[i];
+            Vector2 center = edge + new Vector2(size.x * p.x, size.y * p.y);
+            Vector2 outgoing = incoming;
+            if (i + 1 < path.Length)
             {
-                { .22f, -.05f, .25f, 1.05f, .78f },
-                { .34f, 1.05f, .18f, -.05f, .84f },
-                { .46f, .12f,  .98f, .74f,  .02f },
-                { .58f, -.04f, .68f, 1.04f, .32f },
-                { .70f, .88f,  .96f, .24f,  .04f },
-                { .82f, -.05f, .48f, 1.05f, .52f }
-            };
-            for (int s = 0; s < slashes.GetLength(0); s++)
+                Vector3 delta = path[i + 1] - p;
+                outgoing = new Vector2(size.x * delta.x, size.y * delta.y).normalized;
+            }
+            if (i == 0) incoming = outgoing;
+            Vector2 tangent = (incoming + outgoing).normalized;
+            Vector2 normal = new Vector2(-tangent.y, tangent.x);
+            float t = Mathf.Lerp(start, 1f, i / (path.Length - 1f));
+            float live = Mathf.SmoothStep(0f, 1f, (strike - .64f * t) / .36f)
+                       * (1f - Mathf.SmoothStep(0f, 1f, (release - .46f * t) / .54f));
+            normal *= width * p.z * (.36f + .64f * live) / Mathf.Max(.60f, Vector2.Dot(incoming, tangent));
+            incoming = outgoing;
+
+            float a = alpha * live;
+            Color haze = new Color(.44f, .16f, 1f, 0f);
+            Color rim = new Color(.30f, .09f, .83f, .57f * a);
+            violet.a = .99f * a;
+            Color heart = new Color(1f, .96f, 1f, a);
+            int j = mesh.currentVertCount;
+            mesh.AddVert(center - normal * 2.65f, haze, uv);
+            mesh.AddVert(center - normal * 1.22f, rim, uv);
+            mesh.AddVert(center - normal * .78f, violet, uv);
+            mesh.AddVert(center - normal * .26f, heart, uv);
+            mesh.AddVert(center + normal * .26f, heart, uv);
+            mesh.AddVert(center + normal * .78f, violet, uv);
+            mesh.AddVert(center + normal * 1.22f, rim, uv);
+            mesh.AddVert(center + normal * 2.65f, haze, uv);
+            if (i == 0) continue;
+            for (int k = j; k < j + rows - 1; k++)
             {
-                float startP = slashes[s, 0];
-                float age = (progress - startP) / .24f;
-                if (age < 0f || age > 1f) continue;
-
-                float intensity = Mathf.Sin(age * Mathf.PI);
-                Vector2 a = new Vector2(slashes[s, 1] * w, slashes[s, 2] * h);
-                Vector2 b = new Vector2(slashes[s, 3] * w, slashes[s, 4] * h);
-                Vector2 dir = (b - a).normalized;
-                Vector2 n = new Vector2(-dir.y, dir.x);
-                float outerHalf = (18f + intensity * 26f);
-                float coreHalf = (4f + intensity * 8f);
-
-                Color glow = electro; glow.a = intensity * .78f;
-                Color core = Color.white; core.a = intensity * .98f;
-                Quad(mesh, r, a - n * outerHalf, b - n * outerHalf, b + n * outerHalf, a + n * outerHalf, Color.clear, glow, glow, Color.clear);
-                Quad(mesh, r, a - n * coreHalf, b - n * coreHalf, b + n * coreHalf, a + n * coreHalf, core, core, core, core);
+                mesh.AddTriangle(k - rows, k - rows + 1, k + 1);
+                mesh.AddTriangle(k - rows, k + 1, k);
             }
         }
     }

@@ -22,7 +22,8 @@ public class HUD : MonoBehaviour
     RectTransform hpPanelRoot;
     SegmentedHpBarGraphic hpSegmentedBar;
     BattleRingGraphic portraitOuterRing, portraitAuraRing;
-    Text buffsLabel;
+    Text hpCurrentLabel, hpMaxLabel, buffsLabel;
+    int shownHp = -1, shownMaxHp = -1;
     Image buffsBg, momentumFill;
     float lastPlayerHp = -1f;
 
@@ -469,7 +470,7 @@ public class HUD : MonoBehaviour
         banner.fontStyle = FontStyle.BoldAndItalic;
     }
 
-    // ② 左下：HPは数値ではなく、残量とダメージの軌跡で見せる。
+    // Current and maximum HP above the segmented health bar.
     void BuildBottomLeftHealthUnit()
     {
         hpPanelRoot = Rect("Health", root, new Vector2(0f, 0f), new Vector2(42f, 52f), new Vector2(430f, 108f));
@@ -495,8 +496,15 @@ public class HUD : MonoBehaviour
         }
         portraitOuterRing = Ring("Portrait Rim", port, 94f, OwCyan, .065f);
 
+        hpCurrentLabel = Label("HP Current", hpPanelRoot, new Vector2(0f, .5f), new Vector2(158f, 28f),
+            new Vector2(94f, 40f), 36, OwWhite, TextAnchor.MiddleRight, false, true);
+        hpCurrentLabel.fontStyle = FontStyle.BoldAndItalic;
+        hpMaxLabel = Label("HP Max", hpPanelRoot, new Vector2(0f, .5f), new Vector2(265f, 22f),
+            new Vector2(100f, 26f), 18, new Color(.90f, .94f, .98f, 1f), TextAnchor.MiddleLeft, false, true);
+        hpMaxLabel.fontStyle = FontStyle.Italic;
+
         // 明るい床でも空きスロットと残りHPを見分けられるよう、細い紺色の台を敷く。
-        var barPos = new Vector2(256f, 5f);
+        var barPos = new Vector2(256f, -9f);
         var rail = Slant("HP rail", hpPanelRoot, Vector2.zero, new Vector2(298f, 31f), -9f, -9f, OwDark).rectTransform;
         rail.anchorMin = rail.anchorMax = new Vector2(0f, .5f);
         rail.anchoredPosition = barPos;
@@ -510,7 +518,7 @@ public class HUD : MonoBehaviour
         hpSegmentedBar.trailColor = new Color(.41f, .49f, .60f, .90f);
 
         // 下段の細いシアン／エメラルド勢いバー（風領域やコンボの熱量バー）
-        momentumFill = Bar("Momentum Bar", hpPanelRoot, new Vector2(0f, .5f), new Vector2(248f, -16f), new Vector2(272f, 5f), OwCyan);
+        momentumFill = Bar("Momentum Bar", hpPanelRoot, new Vector2(0f, .5f), new Vector2(248f, -28f), new Vector2(272f, 5f), OwCyan);
 
         // 風領域強化バッジ（HPユニットの上）
         buffsBg = Box("Wind buff", root, new Vector2(0f, 0f), new Vector2(44f, 174f), new Vector2(430f, 30f), new Color(.04f, .10f, .12f, .82f));
@@ -809,6 +817,19 @@ public class HUD : MonoBehaviour
             ? Color.Lerp(OwRed, new Color(1f, .55f, .35f), dangerPulse)
             : OwWhite;
         hpSegmentedBar.SetValues(displayedHp, trailingHp, segCol);
+        hpCurrentLabel.color = lowHp ? Color.Lerp(OwWhite, OwRed, dangerPulse) : OwWhite;
+        int current = Mathf.CeilToInt(player.Hp);
+        int maximum = Mathf.CeilToInt(player.maxHp);
+        if (current != shownHp)
+        {
+            shownHp = current;
+            hpCurrentLabel.text = current.ToString();
+        }
+        if (maximum != shownMaxHp)
+        {
+            shownMaxHp = maximum;
+            hpMaxLabel.text = "/ " + maximum;
+        }
 
         // 残り35%以下ではポートレートの縁もHPバーと同じ色で脈動させる。
         Color elemCol = ElementUtil.GetColor(player.CurrentElement);

@@ -1,19 +1,15 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// 属性反応（永久凍土！等）や状態異常発生時に、操作を止めず画面上段を斜めに切り裂く爽快カットイン演出
+// Feedback belongs in the HUD margin; the actor, boss and aim line stay clear.
 public sealed class StatusCutIn : MonoBehaviour
 {
     public static StatusCutIn Instance { get; private set; }
 
-    // 斜めに傾斜したスラッシュ帯＋高速スピード線を描画する専用グラフィック
     [RequireComponent(typeof(CanvasRenderer))]
     sealed class SlashBannerGraphic : MaskableGraphic
     {
-        public Color leftColor = new Color(.25f, .75f, 1f, 1f);
-        public Color rightColor = new Color(.95f, .82f, .25f, 1f);
-        public float phase;
-        public bool dualElement;
+        public Color leftColor, rightColor;
 
         protected override void OnPopulateMesh(VertexHelper vh)
         {
@@ -21,50 +17,12 @@ public sealed class StatusCutIn : MonoBehaviour
             Rect r = rectTransform.rect;
             if (r.width <= 1f || r.height <= 1f) return;
 
-            float skew = r.height * .46f;
-            float x0 = r.xMin, x1 = r.xMax, y0 = r.yMin, y1 = r.yMax;
-
-            // 外周の強烈な属性グロウ帯
-            Color glowL = new Color(leftColor.r, leftColor.g, leftColor.b, .48f * color.a);
-            Color glowR = new Color(rightColor.r, rightColor.g, rightColor.b, .28f * color.a);
-            AddSkewedQuad(vh, x0 - 38f, x1 + 38f, y0 - 14f, y1 + 14f, skew, glowL, glowR);
-
-            // 本体：高コントラストな濃紺＋鮮やかな属性グラデーション
-            Color bodyL = Color.Lerp(new Color(.025f, .045f, .10f, .95f), leftColor, .38f);
-            Color bodyR = Color.Lerp(new Color(.018f, .030f, .072f, .86f), rightColor, dualElement ? .30f : .18f);
-            bodyL.a *= color.a;
-            bodyR.a *= color.a;
-            AddSkewedQuad(vh, x0, x1, y0, y1, skew, bodyL, bodyR);
-
-            // 左側の鮮やかな属性アクセントウェッジ（アニメカットイン風の斜め斬撃帯）
-            Color wedge = Color.Lerp(leftColor, Color.white, .22f);
-            wedge.a = .96f * color.a;
-            AddSkewedQuad(vh, x0, x0 + 28f, y0, y1, skew, wedge, wedge);
-            Color wedge2 = Color.Lerp(rightColor, Color.white, .38f);
-            wedge2.a = .90f * color.a;
-            AddSkewedQuad(vh, x0 + 36f, x0 + 46f, y0, y1, skew, wedge2, wedge2);
-
-            // 上下の煌めく金属ゴールド＋属性エネルギーライン
-            Color railL = Color.Lerp(leftColor, Color.white, .62f);
-            Color railR = Color.Lerp(rightColor, new Color(1f, .92f, .55f), .60f);
-            railL.a = .98f * color.a;
-            railR.a = .85f * color.a;
-            AddSkewedQuad(vh, x0 - 18f, x1 + 26f, y1 - 5f, y1 + 1.5f, skew, railL, railR);
-            AddSkewedQuad(vh, x0 - 24f, x1 + 16f, y0 - 1.5f, y0 + 4.5f, skew, railR, railL);
-
-            // ドーパミンを刺激する高速スピード線（閃光ストリーク）
-            for (int i = 0; i < 14; i++)
-            {
-                float seed = Mathf.Repeat(i * .37f + phase * 2.2f, 1f);
-                float sx = Mathf.Lerp(x0 + 50f, x1 - 40f, seed);
-                float len = 85f + (i % 4) * 65f;
-                float sy = Mathf.Lerp(y0 + 10f, y1 - 10f, Mathf.Repeat(i * .618f, 1f));
-                float thick = (i % 3 == 0) ? 3.8f : 2.1f;
-                Color streak = Color.Lerp(i % 2 == 0 ? leftColor : rightColor, Color.white, .72f);
-                streak.a = Mathf.Sin(seed * Mathf.PI) * .78f * color.a;
-                AddSkewedQuad(vh, sx - len * .5f, sx + len * .5f, sy - thick * .5f, sy + thick * .5f, skew * (thick / r.height),
-                    new Color(streak.r, streak.g, streak.b, 0f), streak);
-            }
+            const float skew = 10f;
+            Color left = Color.Lerp(new Color(.024f, .047f, .095f, .94f), leftColor, .10f);
+            Color right = Color.Lerp(new Color(.018f, .031f, .067f, .91f), rightColor, .075f);
+            AddSkewedQuad(vh, r.xMin, r.xMax, r.yMin, r.yMax, skew, left, right);
+            AddSkewedQuad(vh, r.xMin, r.xMin + 5f, r.yMin, r.yMax, skew, leftColor, leftColor);
+            AddSkewedQuad(vh, r.xMin, r.xMax, r.yMin, r.yMin + 2f, .18f, leftColor, rightColor);
         }
 
         static void AddSkewedQuad(VertexHelper vh, float x0, float x1, float y0, float y1, float skew, Color left, Color right)
@@ -82,11 +40,9 @@ public sealed class StatusCutIn : MonoBehaviour
     Canvas canvas;
     CanvasGroup group;
     RectTransform bannerRoot;
-    RectTransform titleRect;
-    RectTransform emblemSpin;
+    Vector2 restingPosition;
     SlashBannerGraphic slashBg;
-    ElementCrestGraphic iconFrom, iconTo, arrowIcon, sealBg;
-    Image flashOverlay;
+    ElementCrestGraphic iconFrom, iconTo, arrowIcon;
     Text tagLabel, titleLabel, subtitleLabel;
 
     bool active;
@@ -130,23 +86,14 @@ public sealed class StatusCutIn : MonoBehaviour
 
     void BuildUI()
     {
-        // カットイン発生瞬間の斜めフラッシュ光膜
-        var flashGo = new GameObject("Cut-In Edge Flash", typeof(RectTransform), typeof(Image));
-        flashGo.transform.SetParent(transform, false);
-        flashOverlay = flashGo.GetComponent<Image>();
-        flashOverlay.raycastTarget = false;
-        flashOverlay.color = Color.clear;
-        var fr = flashOverlay.rectTransform;
-        fr.anchorMin = Vector2.zero;
-        fr.anchorMax = Vector2.one;
-        fr.sizeDelta = Vector2.zero;
-
-        // 画面上段（中央の敵への視界を塞がない位置）を斜めに斬るカットイン本体
+        // Same 1600 x 900 Expand canvas as HUD. Leave the upper left to tutorial missions.
+        bool tutorial = BattleLoadout.IsTutorial;
         bannerRoot = new GameObject("Slash Banner Root", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         bannerRoot.SetParent(transform, false);
-        bannerRoot.anchorMin = bannerRoot.anchorMax = new Vector2(.5f, .5f);
-        bannerRoot.anchoredPosition = new Vector2(0f, 198f);
-        bannerRoot.sizeDelta = new Vector2(980f, 136f);
+        bannerRoot.anchorMin = bannerRoot.anchorMax = new Vector2(tutorial ? 1f : 0f, 1f);
+        restingPosition = tutorial ? new Vector2(-257f, -184f) : new Vector2(245f, -81f);
+        bannerRoot.anchoredPosition = restingPosition;
+        bannerRoot.sizeDelta = new Vector2(438f, 114f);
         group = bannerRoot.GetComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
@@ -158,35 +105,19 @@ public sealed class StatusCutIn : MonoBehaviour
         slashBg.rectTransform.sizeDelta = Vector2.zero;
         slashBg.raycastTarget = false;
 
-        // 左側：回転する太陽紋章リングと属性シンボル
-        emblemSpin = new GameObject("Emblem Seal", typeof(RectTransform), typeof(ElementCrestGraphic)).GetComponent<RectTransform>();
-        emblemSpin.SetParent(bannerRoot, false);
-        emblemSpin.anchoredPosition = new Vector2(-318f, 0f);
-        emblemSpin.sizeDelta = new Vector2(114f, 114f);
-        sealBg = emblemSpin.GetComponent<ElementCrestGraphic>();
-        sealBg.shape = ElementCrestGraphic.ShapeKind.MedallionSeal;
-        sealBg.stroke = 2.4f;
-        sealBg.color = new Color(1f, .92f, .64f, .65f);
-        sealBg.raycastTarget = false;
-
-        iconFrom = MakeCrest("Icon From", bannerRoot, new Vector2(-346f, 0f), 50f);
-        arrowIcon = MakeCrest("Arrow", bannerRoot, new Vector2(-300f, 0f), 28f);
+        iconFrom = MakeCrest("Icon From", bannerRoot, new Vector2(-179f, 8f), 30f);
+        arrowIcon = MakeCrest("Arrow", bannerRoot, new Vector2(-145f, 8f), 18f);
         arrowIcon.shape = ElementCrestGraphic.ShapeKind.ArrowRight;
-        arrowIcon.rectTransform.sizeDelta = new Vector2(28f, 16f);
+        arrowIcon.rectTransform.sizeDelta = new Vector2(18f, 11f);
         arrowIcon.color = new Color(1f, .96f, .76f, 1f);
-        iconTo = MakeCrest("Icon To", bannerRoot, new Vector2(-252f, 0f), 50f);
+        iconTo = MakeCrest("Icon To", bannerRoot, new Vector2(-111f, 8f), 30f);
 
-        // 上段タグライン（属性反応 / 状態異常 / 結界破壊）
-        tagLabel = MakeLabel("Tag", bannerRoot, new Vector2(72f, 44f), new Vector2(610f, 28f), 19,
+        tagLabel = MakeLabel("Tag", bannerRoot, new Vector2(6f, 40f), new Vector2(398f, 24f), 17,
             new Color(1f, .92f, .58f), false);
-
-        // メイン技名（例：「永久凍土！」「霜伝い！」「凍結！」）
-        titleLabel = MakeLabel("Main Title", bannerRoot, new Vector2(74f, 2f), new Vector2(620f, 76f), 58,
+        titleLabel = MakeLabel("Main Title", bannerRoot, new Vector2(60f, 9f), new Vector2(290f, 38f), 30,
             Color.white, true);
-        titleRect = titleLabel.rectTransform;
-
-        // 下段の短い効果説明
-        subtitleLabel = MakeLabel("Subtitle", bannerRoot, new Vector2(76f, -42f), new Vector2(610f, 28f), 18,
+        // Reserve a second line for longer descriptions in both languages.
+        subtitleLabel = MakeLabel("Subtitle", bannerRoot, new Vector2(6f, -31f), new Vector2(398f, 46f), 18,
             new Color(.90f, .95f, 1f), false);
     }
 
@@ -214,15 +145,11 @@ public sealed class StatusCutIn : MonoBehaviour
         t.color = tint;
         t.raycastTarget = false;
         t.horizontalOverflow = HorizontalWrapMode.Wrap;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Truncate;
 
         var outline = t.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(.02f, .03f, .07f, .96f);
-        outline.effectDistance = isDisplay ? new Vector2(2.6f, -2.6f) : new Vector2(1.4f, -1.4f);
-
-        var shadow = t.gameObject.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0f, 0f, 0f, .88f);
-        shadow.effectDistance = isDisplay ? new Vector2(4f, -4f) : new Vector2(2f, -2f);
+        outline.effectDistance = isDisplay ? new Vector2(1.2f, -1.2f) : new Vector2(.7f, -.7f);
         return t;
     }
 
@@ -307,32 +234,15 @@ public sealed class StatusCutIn : MonoBehaviour
 
         slashBg.leftColor = accentPrimary;
         slashBg.rightColor = accentSecondary;
-        slashBg.dualElement = dual;
-
-        if (dual)
-        {
-            iconFrom.rectTransform.anchoredPosition = new Vector2(-354f, 0f);
-            iconFrom.rectTransform.sizeDelta = new Vector2(48f, 48f);
-            iconFrom.SetElement(from, Color.Lerp(accentPrimary, Color.white, .15f));
-            arrowIcon.gameObject.SetActive(true);
-            iconTo.gameObject.SetActive(true);
-            iconTo.rectTransform.anchoredPosition = new Vector2(-248f, 0f);
-            iconTo.rectTransform.sizeDelta = new Vector2(48f, 48f);
-            iconTo.SetElement(to, Color.Lerp(accentSecondary, Color.white, .15f));
-            emblemSpin.anchoredPosition = new Vector2(-301f, 0f);
-        }
-        else
-        {
-            iconFrom.rectTransform.anchoredPosition = new Vector2(-304f, 0f);
-            iconFrom.rectTransform.sizeDelta = new Vector2(62f, 62f);
-            iconFrom.SetElement(from, Color.Lerp(accentPrimary, Color.white, .18f));
-            arrowIcon.gameObject.SetActive(false);
-            iconTo.gameObject.SetActive(false);
-            emblemSpin.anchoredPosition = new Vector2(-304f, 0f);
-        }
-
-        sealBg.color = Color.Lerp(accentPrimary, new Color(1f, .92f, .62f), .5f);
-        sealBg.SetVerticesDirty();
+        slashBg.SetVerticesDirty();
+        iconFrom.rectTransform.anchoredPosition = new Vector2(dual ? -179f : -169f, 8f);
+        iconFrom.rectTransform.sizeDelta = Vector2.one * (dual ? 30f : 34f);
+        iconFrom.SetElement(from, Color.Lerp(accentPrimary, Color.white, .15f));
+        arrowIcon.gameObject.SetActive(dual);
+        iconTo.gameObject.SetActive(dual);
+        if (dual) iconTo.SetElement(to, Color.Lerp(accentSecondary, Color.white, .15f));
+        titleLabel.rectTransform.anchoredPosition = new Vector2(dual ? 60f : 33f, 9f);
+        titleLabel.rectTransform.sizeDelta = new Vector2(dual ? 290f : 344f, 38f);
 
         Font bodyFont = UiLanguage.English ? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") : UiLanguage.JapaneseFont;
         tagLabel.font = bodyFont;
@@ -366,7 +276,6 @@ public sealed class StatusCutIn : MonoBehaviour
             active = false;
             currentPriority = 0;
             group.alpha = 0f;
-            flashOverlay.color = Color.clear;
             return;
         }
         UpdateVisuals(elapsed);
@@ -382,30 +291,10 @@ public sealed class StatusCutIn : MonoBehaviour
         float exitP = t > duration - exitTime ? Mathf.Clamp01((t - (duration - exitTime)) / exitTime) : 0f;
         float exitEase = exitP * exitP;
 
-        // 高速スラッシュ進入（左から斬り込み、退場時は右へ抜け去る）
-        float slideX = Mathf.Lerp(-320f, 0f, enterEase) + exitEase * 240f;
-        // 発生直後の微振動で打撃感を強調
-        float shake = t < .16f ? Mathf.Sin(t * 95f) * (1f - t / .16f) * 6f : 0f;
-        bannerRoot.anchoredPosition = new Vector2(slideX, 205f + shake);
-
+        // A short edge slide only; no global tint, camera shake, or oversized title pop.
         float alpha = enterEase * (1f - exitEase);
         group.alpha = alpha;
-
-        // タイトル文字のインパクト弾性ポップ（1.42x → 0.96x → 1.0x）
-        float titleScale = t < .16f
-            ? Mathf.Lerp(1.44f, 1f, 1f - Mathf.Pow(1f - t / .16f, 3f))
-            : 1f + Mathf.Sin(t * 7f) * .014f;
-        titleRect.localScale = Vector3.one * titleScale;
-
-        // 紋章の高速スピン
-        emblemSpin.localEulerAngles = new Vector3(0f, 0f, -t * 115f);
-
-        slashBg.phase = t;
-        slashBg.color = new Color(1f, 1f, 1f, alpha);
-        slashBg.SetVerticesDirty();
-
-        // 発生瞬間の属性カラー閃光フラッシュ
-        float flashA = t < .16f ? (1f - t / .16f) * (currentPriority >= 3 ? .22f : .11f) : 0f;
-        flashOverlay.color = new Color(accentPrimary.r, accentPrimary.g, accentPrimary.b, flashA);
+        float side = restingPosition.x < 0f ? 1f : -1f;
+        bannerRoot.anchoredPosition = restingPosition + Vector2.right * (side * 8f * (1f - alpha));
     }
 }

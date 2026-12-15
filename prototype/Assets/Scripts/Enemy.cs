@@ -7,7 +7,7 @@ using UnityEngine;
 // 氷の必殺技: 凍結(動けず攻撃不可・ノックバックなし)
 public class Enemy : MonoBehaviour
 {
-    public enum AttackStyle { Melee, GroundSlam, WolfLunge }
+    public enum AttackStyle { Melee, GroundSlam, WolfLunge, SlimeTackle }
     public AttackStyle attackStyle;
     [Min(.5f)] public float slamRadius=3.6f;
     [Min(1f)] public float lungeDistance = 3.4f;
@@ -77,6 +77,16 @@ public class Enemy : MonoBehaviour
     public bool HitFlash => Time.time < flashUntil;
     public bool IsLungeWindup { get; private set; }
     public bool IsLungeDashing { get; private set; }
+    public bool IsLungeRecovering { get; private set; }
+    public float WolfBiteContactStart => BiteStart;
+    internal bool WolfMotionPaused => Time.unscaledTime < impactPauseUntil;
+    public int WolfBiteHitFrame { get; private set; } = -1;
+    public bool IsApproaching { get; private set; }
+    internal bool MotionHeld => Time.unscaledTime < impactPauseUntil || IsFrozen || IsBroken;
+    public float LungeProgress => IsLungeWindup || IsLungeDashing || IsLungeRecovering
+        ? Mathf.Clamp01((Time.time - lungePhaseStarted) / Mathf.Max(.001f,
+            IsLungeWindup ? WarningDuration : IsLungeDashing ? LungeDuration : attackRecovery))
+        : 0f;
     public Element LastAppliedElement { get; private set; }
     public float BreakRemaining { get; private set; } = 100f;
     public void DamageBreak(float amount)
@@ -118,8 +128,14 @@ public class Enemy : MonoBehaviour
     EnemyHitPose hitPose;
     bool hasSpeedParam;
     CombatPulse activeWarning;
+    internal EnemySpawner openingWave;
+    float WarningDuration => Mathf.Max(attackWindup, .44f);
     float MeleeHitRadius => attackRange + .6f;
     const float BiteStart = .22f, BiteRadius = 1.85f;
+    const float TackleRadius = 1.2f;
+    float lungePhaseStarted;
+    float LungeDuration => attackStyle == AttackStyle.SlimeTackle ? .18f : .20f;
+    float GlintHeight => isBoss ? 2.55f : attackStyle == AttackStyle.WolfLunge ? 1.15f : 1.55f;
 
     // 柱・障害物回避ステアリング＆スタック脱出用状態
     int avoidSign = 1;
@@ -143,6 +159,7 @@ public class Enemy : MonoBehaviour
         if (attack != null) StopCoroutine(attack);
         attack = null;
         IsLungeWindup = false;
+        IsLungeRecovering = false;
         if (IsLungeDashing) LandLunge();
         ClearWarning();
     }
@@ -178,6 +195,7 @@ public class Enemy : MonoBehaviour
         if (anim != null) anim.applyRootMotion = false;   // モデルだけが動いて、当たり判定が置いていかれるのを防ぐ
         hasSpeedParam = AnimHelper.Has(anim, "Speed", AnimatorControllerParameterType.Float);
         hitPose = new EnemyHitPose(transform, anim);
+        if (attackStyle == AttackStyle.SlimeTackle) SlimeMotion.Attach(this, anim);
         avoidSign = (GetInstanceID() & 1) == 0 ? 1 : -1;
         lastProgressPos = transform.position;
 
@@ -239,6 +257,15 @@ public class Enemy : MonoBehaviour
 
     void Update()
     {
+        IsApproaching = false;
+        TickMovement();
+        // A stationary slime must not run its walk loop during its charge or recovery.
+        if (attackStyle == AttackStyle.SlimeTackle && hasSpeedParam)
+            anim.SetFloat("Speed", IsApproaching ? 1f : 0f);
+    }
+
+    void TickMovement()
+    {
         ClearTremble();
         hitPose?.Restore();
         if (SettingsMenu.BlocksGameplay || (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)) return;
@@ -264,7 +291,7 @@ public class Enemy : MonoBehaviour
         if (anim != null) anim.speed = IsFrozen || IsBroken ? 0f : (IsChilled ? 0.55f : 1f);
         if (player == null || player.IsDead)
         {
-            if (hasSpeedParam) anim.SetFloat("Speed", 0f, 0.1f, Time.deltaTime);
+            if (hasSpeedParam && attackStyle != AttackStyle.SlimeTackle) anim.SetFloat("Speed", 0f, 0.1f, Time.deltaTime);
             return;
         }
 
@@ -303,11 +330,13 @@ public class Enemy : MonoBehaviour
             }
             if (dist <= attackRange && Time.time >= nextAttack && (isBoss || Time.time >= nextGlobalEnemySwing) && hasClearLine)
             {
-                if (!isBoss) nextGlobalEnemySwing = Time.time + .24f;
+                if (!isBoss)
+                    nextGlobalEnemySwing = Time.time + (openingWave && openingWave.ReserveOpeningRead()
+                        ? WarningDuration + .08f : .24f);
                 attack = StartCoroutine(AttackRoutine());
             }
         }
-        if (hasSpeedParam) anim.SetFloat("Speed", walkSpeed, 0.1f, Time.deltaTime);
+        if (hasSpeedParam && attackStyle != AttackStyle.SlimeTackle) anim.SetFloat("Speed", walkSpeed, 0.1f, Time.deltaTime);
         Vector3 position = transform.position;
         Vector3 step = move * Time.deltaTime;
         if (step.sqrMagnitude > .000001f)
@@ -344,6 +373,8 @@ public class Enemy : MonoBehaviour
             position.y += airOffset;
             if (airTime <= 0f) squash?.Squash(.28f, 3f);
         }
+        IsApproaching = attackStyle == AttackStyle.SlimeTackle && walkSpeed > 0f && attack == null && !MotionHeld &&
+            Vector3.ProjectOnPlane(position - transform.position, Vector3.up).sqrMagnitude > .0000001f;
         transform.position = position;
     }
 
@@ -351,7 +382,7 @@ public class Enemy : MonoBehaviour
     {
         // The small warning glint travels with an attacker displaced during windup.
         if (activeGlint)
-            activeGlint.transform.position = transform.position + Vector3.up * (isBoss ? 2.55f : attackStyle == AttackStyle.WolfLunge ? 1.15f : 1.55f);
+            activeGlint.transform.position = transform.position + Vector3.up * GlintHeight;
         // Separation can move a melee attacker during windup. Slams stay at their original point.
         if (activeWarning && attackStyle == AttackStyle.Melee)
             activeWarning.SetWarningCenter(transform.position);
@@ -454,6 +485,7 @@ public class Enemy : MonoBehaviour
         float before = player.Hp;
         player.TakeDamage(attackDamage);
         if (player.Hp >= before) return;
+        if (attackStyle == AttackStyle.WolfLunge) WolfBiteHitFrame = Time.frameCount;
         Vector3 point = player.transform.position + Vector3.up * .9f;
         Vector3 direction = Vector3.ProjectOnPlane(point - transform.position, Vector3.up).normalized;
         EnemySparks.Contact(point - direction * .24f, direction);
@@ -464,9 +496,9 @@ public class Enemy : MonoBehaviour
 
     IEnumerator AttackRoutine()
     {
-        if (attackStyle == AttackStyle.WolfLunge)
+        if (attackStyle == AttackStyle.WolfLunge || attackStyle == AttackStyle.SlimeTackle)
         {
-            yield return WolfLungeRoutine();
+            yield return LungeRoutine();
             yield break;
         }
 
@@ -475,10 +507,10 @@ public class Enemy : MonoBehaviour
         AnimHelper.Trigger(anim, "Attack");
         squash?.Squash(.14f);
         CombatPresentation.Sound(2,transform.position);
-        float windup = Mathf.Max(attackWindup, .44f);
+        float windup = WarningDuration;
         if(showAttackWarning)
         {
-            activeWarning = CombatPulse.Create(impactPosition, new Color(1f, .32f, .13f),
+            activeWarning = CombatPulse.Create(impactPosition, CombatPulse.DangerRed,
                 attackStyle == AttackStyle.GroundSlam ? slamRadius : MeleeHitRadius, windup, true, enemyEffect: true);
             activeGlint=CombatPulse.AttackGlint(transform.position + Vector3.up * (isBoss ? 2.55f : 1.55f), windup);
         }
@@ -507,16 +539,25 @@ public class Enemy : MonoBehaviour
         attack = null;
     }
 
-    // オオカミ専用の飛びかかり噛みつき攻撃（低く身構える予兆 → 高速跳躍突進 → 牙の斬撃ヒット）
-    IEnumerator WolfLungeRoutine()
+    // オオカミの飛びかかりとスライムの体当たりは予告経路と壁判定を共有。
+    IEnumerator LungeRoutine()
     {
-        nextAttack = Time.time + attackCooldown + Random.Range(0f, 0.35f);
+        // The slime commits early to a grounded body check. Its visual child alone hops.
+        bool tackle = attackStyle == AttackStyle.SlimeTackle;
+        float hitRadius = tackle ? TackleRadius : BiteRadius;
+        float hitStart = tackle ? 0f : BiteStart;
+        float dashDuration = LungeDuration;
+        nextAttack = Time.time + attackCooldown + Random.Range(0f, tackle ? .5f : .35f);
+        lungePhaseStarted = Time.time;
         IsLungeWindup = true;
-        AnimHelper.Trigger(anim, "Attack");
-        squash?.Squash(.22f);
+        if (!tackle)
+        {
+            AnimHelper.Trigger(anim, "Attack");
+            squash?.Squash(.22f);
+        }
         CombatPresentation.Sound(2, transform.position);
 
-        float windup = Mathf.Max(attackWindup, .44f);
+        float windup = WarningDuration;
         Vector3 lungeDir = transform.forward;
         if (player != null)
         {
@@ -530,18 +571,23 @@ public class Enemy : MonoBehaviour
 
         if (showAttackWarning)
         {
-            activeWarning = CombatPulse.Create(transform.position, new Color(1f, .22f, .24f),
-                BiteRadius, windup, true, enemyEffect: true);
-            activeGlint = CombatPulse.AttackGlint(transform.position + Vector3.up * 1.15f, windup);
+            // Hold the red floor through active contact. Offset the longer lifetime
+            // so red still begins .20s before the earliest possible impact.
+            float hold = tackle ? dashDuration : 0f;
+            activeWarning = CombatPulse.Create(transform.position, CombatPulse.DangerRed,
+                hitRadius, windup + hold, true, enemyEffect: true, contactDelay: hitStart * dashDuration - hold);
+            activeGlint = CombatPulse.AttackGlint(transform.position + Vector3.up * GlintHeight,
+                windup, hitStart * dashDuration);
         }
 
         // 予兆中は低く身を屈めながらターゲット方向へ微追尾
         Vector3 pathOrigin = transform.position;
         float pathEnd = lungeDistance;
+        float trackUntil = windup * (tackle ? .28f : .65f);
         for (float t = 0f; t < windup; t += Time.deltaTime)
         {
             if (IsDead || IsFrozen) { CancelAttack(); yield break; }
-            if (player != null && t < windup * .65f)
+            if (player != null && t < trackUntil)
             {
                 Vector3 toP = Vector3.ProjectOnPlane(player.transform.position - transform.position, Vector3.up);
                 if (toP.sqrMagnitude > .01f)
@@ -555,67 +601,83 @@ public class Enemy : MonoBehaviour
             pathOrigin = transform.position;
             pathEnd = ClearLungeDistance(lungeDir, lungeDistance);
             if (activeWarning)
-                activeWarning.SetLungePath(pathOrigin, lungeDir, Mathf.Min(pathEnd, lungeDistance * BiteStart), pathEnd);
+                activeWarning.SetLungePath(pathOrigin, lungeDir, Mathf.Min(pathEnd, lungeDistance * hitStart), pathEnd);
             yield return null;
         }
 
-        ClearWarning();
+        if (!tackle) ClearWarning();
         IsLungeWindup = false;
-        if (IsDead || IsFrozen) { attack = null; yield break; }
+        if (IsDead || IsFrozen) { CancelAttack(); yield break; }
 
         // 高速跳躍突進フェーズ（壁・柱を貫通しないようClearDistanceで安全移動）
         IsLungeDashing = true;
-        squash?.Stretch(.24f, 2.2f);
+        lungePhaseStarted = Time.time;
+        if (!tackle) squash?.Stretch(.24f, 2.2f);
         CombatPresentation.Sound(0, transform.position);
-        const float dashDuration = .20f;
         float dashSpeed = lungeDistance / dashDuration;
         bool hitPlayer = false;
         lungeGroundY = transform.position.y;
         float remaining = pathEnd;
 
-        for (float t = 0f; t < dashDuration; t += Time.deltaTime)
+        for (float t = 0f; t < dashDuration;)
         {
             if (IsDead || IsFrozen) break;
+            float stepTime = Time.deltaTime;
+            if (tackle && stepTime <= 0f) { yield return null; continue; }
             float p = Mathf.Clamp01(t / dashDuration);
             // A partial last frame must never extend the bite past the previewed end.
-            float stepDist = Mathf.Min(remaining, dashSpeed * Time.deltaTime);
+            float stepDist = Mathf.Min(remaining, dashSpeed * stepTime);
             remaining -= stepDist;
             float clear = ClearLungeDistance(lungeDir, stepDist);
             Vector3 nextPos = transform.position + lungeDir * clear;
             if (ArenaGeometry.SampleMeadowFloor(nextPos, out var floor)) lungeGroundY = floor.point.y;
-            float jumpArc = Mathf.Sin(p * Mathf.PI) * .48f;
+            float jumpArc = tackle ? 0f : Mathf.Sin(p * Mathf.PI) * .48f;
             nextPos.y = lungeGroundY + jumpArc;
             transform.position = nextPos;
 
-            // 突進途中の噛みつき当たり判定（1回のみヒット）
-            if (!hitPlayer && player != null && p >= BiteStart)
+            // 突進中の接触判定（1回のみヒット）
+            if (!hitPlayer && player != null && p >= hitStart)
             {
                 Vector3 toPlayer = player.transform.position - transform.position;
                 toPlayer.y = 0f;
-                // Knockback may displace a wolf, but cannot redirect its bite outside the last warning.
+                // Sweep the whole step even on a slow frame. Displacement may interrupt
+                // contact but must never redirect it beyond the last preview.
+                if (tackle)
+                    toPlayer += lungeDir * Mathf.Clamp(-Vector3.Dot(toPlayer, lungeDir), 0f, clear);
                 Vector3 fromPath = Vector3.ProjectOnPlane(player.transform.position - pathOrigin, Vector3.up);
-                float along = Mathf.Clamp(Vector3.Dot(fromPath, lungeDir), Mathf.Min(pathEnd, lungeDistance * BiteStart), pathEnd);
-                if (toPlayer.sqrMagnitude <= BiteRadius * BiteRadius &&
-                    (fromPath - lungeDir * along).sqrMagnitude <= BiteRadius * BiteRadius &&
+                float along = Mathf.Clamp(Vector3.Dot(fromPath, lungeDir), Mathf.Min(pathEnd, lungeDistance * hitStart), pathEnd);
+                if (toPlayer.sqrMagnitude <= hitRadius * hitRadius &&
+                    (fromPath - lungeDir * along).sqrMagnitude <= hitRadius * hitRadius &&
                     ArenaGeometry.ClearPath(transform.position, player.transform.position))
                 {
                     hitPlayer = true;
+                    if (tackle)
+                    {
+                        remaining = 0f;
+                        ClearWarning();
+                    }
                     DamagePlayer();
                 }
             }
             yield return null;
+            // Use the actual step duration for the tackle; preserve wolf cadence.
+            t += tackle ? stepTime : Time.deltaTime;
         }
 
-        // 着地＆牙スラッシュのフィニッシュ表現
+        // 着地と硬直
         LandLunge();
-        squash?.Squash(.16f);
+        if (tackle) ClearWarning();
+        else squash?.Squash(.16f);
 
         if (!hitPlayer && !IsDead)
         {
             EnemySparks.Scuff(transform.position + lungeDir * .55f, lungeDir);
         }
 
+        IsLungeRecovering = true;
+        lungePhaseStarted = Time.time;
         yield return new WaitForSeconds(attackRecovery);
+        IsLungeRecovering = false;
         attack = null;
     }
 
