@@ -201,6 +201,7 @@ public class CameraFollow : MonoBehaviour
             ultimateShot = false;
             view.fieldOfView = baseFov;
             if (firstPerson) HidePlayerModel();
+            else init = false; // Follow the current actor position at the cut, not the old boom anchor.
         }
         if (input == null) input = target.GetComponent<PlayerInputs>();
 
@@ -259,8 +260,10 @@ public class CameraFollow : MonoBehaviour
             if (clear < Mathf.Min(orbit, threshold) || wallSide != 0f)
             {
                 float goal = wallSide;
-                if (clear < Mathf.Min(orbit, threshold))
-                    ClearShot(smoothed, smoothed, direction * orbit, .20f, ref goal);
+                bool seeking = clear < Mathf.Min(orbit, threshold);
+                Vector3 rescue = smoothed;
+                if (seeking)
+                    rescue = ClearShot(smoothed, target.position + Vector3.up * .26f, direction * orbit, .20f, ref goal);
                 else goal = 0f;
                 float rate = goal == 0f ? 120f : 300f;
                 wallSide = anchored ? goal : Mathf.MoveTowardsAngle(wallSide, goal, rate * dt);
@@ -268,11 +271,23 @@ public class CameraFollow : MonoBehaviour
                 rot = Quaternion.Euler(pitch, yaw + wallSide, 0f);
                 direction = rot * Vector3.back;
                 clear = ArenaGeometry.ClearDistance(smoothed, direction, orbit, .20f);
+
+                // Easing through a pillar is worse than cutting to a clear shoulder.
+                // Only skip the ease when the current lens would be inside the actor framing.
+                if (seeking && clear < Mathf.Min(orbit, 2.55f) &&
+                    (rescue - smoothed).sqrMagnitude > Mathf.Pow(Mathf.Max(2.65f, clear + .40f), 2f))
+                {
+                    wallSide = Mathf.DeltaAngle(0f, goal);
+                    rot = Quaternion.Euler(pitch, yaw + wallSide, 0f);
+                    direction = rot * Vector3.back;
+                    clear = ArenaGeometry.ClearDistance(smoothed, direction, orbit, .20f);
+                }
             }
             pos = smoothed + direction * Mathf.Max(0f, clear - (clear < orbit ? .12f : 0f));
         }
 
         // 方向性インパクトキックのバネ減衰
+        Vector3 steady = pos;
         float clampedDt = Mathf.Min(dt, .04f);
         kickVelocity += (-210f * kickOffset - 18f * kickVelocity) * clampedDt;
         kickOffset += kickVelocity * clampedDt;
@@ -295,6 +310,17 @@ public class CameraFollow : MonoBehaviour
         }
         // Translate rather than rotate: nearby silhouettes travel faster than
         // the distant skyline. Drop the offset at walls and on cinematic cuts.
+        if (!firstPerson)
+        {
+            Vector3 impulse = pos - steady;
+            float span = impulse.magnitude;
+            if (span > .01f)
+            {
+                Vector3 axis = impulse / span;
+                float clear = ArenaGeometry.ClearDistance(steady, axis, span, .18f);
+                if (clear < span) pos = steady + axis * Mathf.Max(0f, clear - .03f);
+            }
+        }
         var director = CombatPresentation.Instance;
         if (!firstPerson && !lightningReturn && director && Mathf.Abs(director.DodgeSlip) > .005f)
         {
