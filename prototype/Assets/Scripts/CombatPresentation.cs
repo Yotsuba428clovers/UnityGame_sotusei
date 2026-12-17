@@ -97,6 +97,17 @@ public class CombatPresentation : MonoBehaviour
         dodgeSnap = MakeDodgeSnap();
         counterCue = ChordTone("Counter confirm", .34f, 1174.66f, 987.77f, 783.99f, 146.83f);
         StatusCutIn.Create(transform);
+        BreakEyeCutIn.Prepare();
+
+        // These short, non-preloading clips can otherwise load synchronously
+        // on the very same impact. Keep the original sources, gain and timing.
+        if (BattleLoadout.Primary == Element.Fire || BattleLoadout.Secondary == Element.Fire)
+        {
+            var fire = elemBurstClips[(int)Element.Fire];
+            if (fire && fire.loadState == AudioDataLoadState.Unloaded) fire.LoadAudioData();
+        }
+        if (wardBreakClip && wardBreakClip.loadState == AudioDataLoadState.Unloaded)
+            wardBreakClip.LoadAudioData();
 
         string[] colors = { "Red", "Blue", "Yellow", "Green" };
         for (int i = 0; i < colors.Length; i++)

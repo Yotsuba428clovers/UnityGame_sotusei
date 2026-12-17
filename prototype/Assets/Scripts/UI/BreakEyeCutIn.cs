@@ -32,13 +32,18 @@ public sealed class BreakEyeCutIn : MonoBehaviour
     {
         if (instance != null && !isBossBreak && Time.unscaledTime - instance.lastTriggerAt < 1.6f)
             return;
-        if (instance == null)
-        {
-            var go = new GameObject("Break Eye CutIn");
-            instance = go.AddComponent<BreakEyeCutIn>();
-            instance.Build();
-        }
+        Prepare();
         instance.Play(element, isBossBreak);
+    }
+
+    // Allocate the strip and its render target during battle setup, not on
+    // the frame that also resolves a crowd of hits and the first ward break.
+    internal static void Prepare()
+    {
+        if (instance != null) return;
+        var go = new GameObject("Break Eye CutIn");
+        instance = go.AddComponent<BreakEyeCutIn>();
+        instance.Build();
     }
 
     void Build()
@@ -143,13 +148,8 @@ public sealed class BreakEyeCutIn : MonoBehaviour
         {
             var ln = new GameObject("SpeedLine " + i, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             ln.rectTransform.SetParent(maskRt, false);
-            float y = Mathf.Lerp(-34f, 34f, i / (float)(speedLines.Length - 1));
-            ln.rectTransform.anchoredPosition = new Vector2(Random.Range(-180f, 180f), y);
-            ln.rectTransform.sizeDelta = new Vector2(Random.Range(60f, 150f), Random.Range(1.2f, 2.6f));
-            ln.color = new Color(1f, .96f, .86f, Random.Range(.28f, .58f));
             ln.raycastTarget = false;
             speedLines[i] = ln.rectTransform;
-            lineSpeeds[i] = Random.Range(950f, 1650f);
         }
 
         // 右下隅のシャープな BREAK!! タグ
@@ -203,8 +203,29 @@ public sealed class BreakEyeCutIn : MonoBehaviour
         return img;
     }
 
+    void SetVisible(bool visible)
+    {
+        if (canvas.enabled != visible) canvas.enabled = visible;
+        if (eyeCam.enabled != visible) eyeCam.enabled = visible;
+        if (eyeKeyLight.enabled != visible) eyeKeyLight.enabled = visible;
+    }
+
     void Play(Element element, bool isBossBreak)
     {
+        // Do not advance the gameplay random stream at battle load.
+        if (lineSpeeds[0] == 0f)
+        {
+            for (int i = 0; i < speedLines.Length; i++)
+            {
+                var line = speedLines[i];
+                float y = Mathf.Lerp(-34f, 34f, i / (float)(speedLines.Length - 1));
+                line.anchoredPosition = new Vector2(Random.Range(-180f, 180f), y);
+                line.sizeDelta = new Vector2(Random.Range(60f, 150f), Random.Range(1.2f, 2.6f));
+                line.GetComponent<Image>().color = new Color(1f, .96f, .86f, Random.Range(.28f, .58f));
+                lineSpeeds[i] = Random.Range(950f, 1650f);
+            }
+        }
+
         if (cachedPlayer == null)
         {
             cachedPlayer = FindFirstObjectByType<PlayerCombat>();
@@ -236,9 +257,7 @@ public sealed class BreakEyeCutIn : MonoBehaviour
         tagText.color = Color.Lerp(accentColor, Color.white, .55f);
         tagText.text = isBossBreak ? UiLanguage.Pick("BREAK!!", "BREAK!!") : UiLanguage.Pick("結界粉砕!!", "WARD BREAK!!");
 
-        canvas.enabled = true;
-        eyeCam.enabled = true;
-        eyeKeyLight.enabled = true;
+        SetVisible(!SettingsMenu.IsOpen && !cachedPlayer.IsUltimateWindup);
         UpdateEyeCamera(0f);
     }
 
@@ -262,10 +281,10 @@ public sealed class BreakEyeCutIn : MonoBehaviour
         if (!active) return;
         if (SettingsMenu.IsOpen || (cachedPlayer != null && cachedPlayer.IsUltimateWindup))
         {
-            canvas.enabled = false;
+            SetVisible(false);
             return;
         }
-        canvas.enabled = true;
+        SetVisible(true);
 
         float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
         elapsed += dt;
@@ -316,9 +335,7 @@ public sealed class BreakEyeCutIn : MonoBehaviour
         if (elapsed >= duration)
         {
             active = false;
-            canvas.enabled = false;
-            eyeCam.enabled = false;
-            eyeKeyLight.enabled = false;
+            SetVisible(false);
         }
     }
 
