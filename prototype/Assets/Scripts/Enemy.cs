@@ -151,6 +151,10 @@ public class Enemy : MonoBehaviour
     {
         if (activeWarning != null) Destroy(activeWarning.gameObject);
         activeWarning = null;
+        ClearGlint();
+    }
+    void ClearGlint()
+    {
         if (activeGlint != null) Destroy(activeGlint.gameObject);
         activeGlint = null;
     }
@@ -573,9 +577,9 @@ public class Enemy : MonoBehaviour
         {
             // Hold the red floor through active contact. Offset the longer lifetime
             // so red still begins .20s before the earliest possible impact.
-            float hold = tackle ? dashDuration : 0f;
+            float hold = dashDuration;
             activeWarning = CombatPulse.Create(transform.position, CombatPulse.DangerRed,
-                hitRadius, windup + hold, true, enemyEffect: true, contactDelay: hitStart * dashDuration - hold);
+                hitRadius, windup + hold, true, enemyEffect: true, contactDelay: hitStart * dashDuration - hold, expirySlack: tackle ? 0f : .20f);
             activeGlint = CombatPulse.AttackGlint(transform.position + Vector3.up * GlintHeight,
                 windup, hitStart * dashDuration);
         }
@@ -605,7 +609,7 @@ public class Enemy : MonoBehaviour
             yield return null;
         }
 
-        if (!tackle) ClearWarning();
+        ClearGlint();
         IsLungeWindup = false;
         if (IsDead || IsFrozen) { CancelAttack(); yield break; }
 
@@ -651,11 +655,8 @@ public class Enemy : MonoBehaviour
                     ArenaGeometry.ClearPath(transform.position, player.transform.position))
                 {
                     hitPlayer = true;
-                    if (tackle)
-                    {
-                        remaining = 0f;
-                        ClearWarning();
-                    }
+                    if (tackle) remaining = 0f;
+                    ClearWarning();
                     DamagePlayer();
                 }
             }
@@ -666,8 +667,8 @@ public class Enemy : MonoBehaviour
 
         // 着地と硬直
         LandLunge();
-        if (tackle) ClearWarning();
-        else squash?.Squash(.16f);
+        ClearWarning();
+        if (!tackle) squash?.Squash(.16f);
 
         if (!hitPlayer && !IsDead)
         {

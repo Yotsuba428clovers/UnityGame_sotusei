@@ -21,7 +21,7 @@ public class CombatPulse : MonoBehaviour
     static readonly Color WarningBlue = new Color(.025f, .115f, 1f);
     static readonly int TintId = Shader.PropertyToID("_Color");
     static readonly int[] FillIndices = CreateIndices();
-    float contactDelay;
+    float contactDelay, expirySlack;
     Mesh areaMesh;
     MeshRenderer area;
     MaterialPropertyBlock areaTint;
@@ -81,7 +81,7 @@ public class CombatPulse : MonoBehaviour
 
     public static CombatPulse Create(Vector3 position, Color color, float radius, float life,
         bool warning = false, Vector3 forward = default, float angle = 360f, bool enemyEffect = false,
-        float contactDelay = 0f)
+        float contactDelay = 0f, float expirySlack = 0f)
     {
         if(CombatPresentation.Instance==null)return null;
         var go=new GameObject(warning?"Attack warning":"Impact pulse");go.transform.position=position+Vector3.up*FloorOffset;
@@ -92,6 +92,7 @@ public class CombatPulse : MonoBehaviour
         pulse.tint = color;
         pulse.warning = warning;
         pulse.contactDelay = contactDelay;
+        pulse.expirySlack = expirySlack;
         pulse.angle = angle;
         pulse.line=go.AddComponent<LineRenderer>();pulse.line.sharedMaterial=CombatPresentation.Instance.effectMaterial;
         pulse.line.useWorldSpace=false;pulse.line.loop=true;pulse.line.positionCount=Points;
@@ -271,6 +272,6 @@ public class CombatPulse : MonoBehaviour
             Draw(Mathf.Lerp(.4f, radius, 1f - Mathf.Pow(1f - p, 2)), 1f - p*p);
         }
         else Draw(Mathf.Lerp(.15f,radius,1-Mathf.Pow(1-p,2)),1-p);
-        if(p>=1)Destroy(gameObject);
+        if(elapsed>=life+expirySlack)Destroy(gameObject);
     }
 }
