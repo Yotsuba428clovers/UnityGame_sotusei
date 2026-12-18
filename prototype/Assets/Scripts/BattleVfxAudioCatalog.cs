@@ -40,6 +40,12 @@ public sealed class BattleVfxAudioCatalog : ScriptableObject
     public GameObject coinSparkle;
     public GameObject arenaAmbientMotes;
 
+    [Header("Enemy defeat textures (Epic Toon FX)")]
+    public Texture2D defeatSparkle;
+    public Texture2D defeatFragment;
+    public Texture2D defeatDust;
+    public Texture2D defeatDroplet;
+
     [Header("属性別ULT専用（風領域・氷霧・紫雷）")]
     public GameObject windDomainField;
     public GameObject windDomainCircle;

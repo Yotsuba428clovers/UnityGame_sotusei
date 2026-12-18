@@ -118,17 +118,69 @@ sealed class AttackPose
         return horizontal * Mathf.Cos(pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(pitch * Mathf.Deg2Rad);
     }
 
-    public void Apply(float progress, float impact, Vector3 forward, bool reverse, bool rising, bool heavy, bool special, Color color)
+    // These are offsets from the sword shoulder in combat-facing space.
+    // Let the authored body clips own the feet while the hand and blade describe
+    // different paths: diagonal cross, returning cut, then an upward finisher.
+    struct LightStroke
+    {
+        public readonly Vector2 bladeFrom, bladeTo;
+        public readonly Vector3 handFrom, handTo;
+        public readonly Vector2 chestPitch;
+        public readonly float reach, followThrough;
+
+        public LightStroke(Vector2 bladeFrom, Vector2 bladeTo, Vector3 handFrom, Vector3 handTo,
+            Vector2 chestPitch, float reach, float followThrough)
+        {
+            this.bladeFrom = bladeFrom;
+            this.bladeTo = bladeTo;
+            this.handFrom = handFrom;
+            this.handTo = handTo;
+            this.chestPitch = chestPitch;
+            this.reach = reach;
+            this.followThrough = followThrough;
+        }
+    }
+
+    static readonly LightStroke[] LightStrokes = {
+        new LightStroke(new Vector2(76f, 39f), new Vector2(-80f, -31f),
+            new Vector3(.30f, -.06f, .19f), new Vector3(-.23f, -.30f, .31f),
+            new Vector2(-6f, 10f), .15f, .60f),
+        new LightStroke(new Vector2(-71f, -25f), new Vector2(76f, 23f),
+            new Vector3(-.21f, -.28f, .30f), new Vector3(.31f, -.01f, .23f),
+            new Vector2(4f, -3f), .12f, .63f),
+        new LightStroke(new Vector2(35f, -61f), new Vector2(-43f, 73f),
+            new Vector3(.23f, -.36f, .21f), new Vector3(-.08f, .36f, .28f),
+            new Vector2(12f, -11f), .21f, .69f)
+    };
+
+    static Vector3 LightBladeDirection(Vector3 forward, Vector2 angles)
+    {
+        Vector3 horizontal = Quaternion.AngleAxis(angles.x, Vector3.up) * forward;
+        float pitch = angles.y * Mathf.Deg2Rad;
+        return horizontal * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);
+    }
+
+    public void Apply(float progress, float impact, Vector3 forward, bool reverse, bool rising, bool heavy, bool special,
+        Color color, int lightStep)
     {
         Vector3 right = Vector3.Cross(Vector3.up, forward);
-        float swing = Mathf.SmoothStep(0f, 1f, (progress - impact + .13f) / .30f);
-        float weight = Mathf.Min(Mathf.Clamp01(progress * 9f), Mathf.Clamp01((1f - progress) * 4f));
+        bool nativeLight = nativeGrip && lightStep >= 1 && lightStep <= LightStrokes.Length;
+        LightStroke stroke = nativeLight ? LightStrokes[lightStep - 1] : default;
+        // The path's fastest point is the unchanged gameplay contact, not the
+        // anticipation or follow-through; hit-stop holds the actual contact pose.
+        float swing = nativeLight ? Mathf.SmoothStep(0f, 1f, (progress - impact + .16f) / .32f)
+            : Mathf.SmoothStep(0f, 1f, (progress - impact + .13f) / .30f);
+        float entry = Mathf.SmoothStep(0f, 1f, progress / (nativeLight && linkedSwing ? .17f : .14f));
+        float settle = special ? 0f : Mathf.SmoothStep(0f, 1f,
+            Mathf.InverseLerp(nativeLight ? stroke.followThrough : impact + .27f, 1f, progress));
+        float weight = nativeLight ? (linkedSwing ? 1f : entry) * (1f - settle) :
+            Mathf.Min(Mathf.Clamp01(progress * 9f), Mathf.Clamp01((1f - progress) * 4f));
         float side = reverse ? -1f : 1f;
-        float entry = Mathf.SmoothStep(0f, 1f, progress / .14f);
-        float sweep = Mathf.Lerp(80f, -92f, swing) * side;
+        Vector2 bladeAngles = nativeLight ? Vector2.Lerp(stroke.bladeFrom, stroke.bladeTo, swing) : default;
+        float sweep = nativeLight ? bladeAngles.x : Mathf.Lerp(80f, -92f, swing) * side;
         Vector3 horizontal = Quaternion.AngleAxis(sweep, Vector3.up) * forward;
-        Vector3 blade = BladeDirection(forward, swing, side, rising, heavy, special);
-        float settle = special ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(impact + .27f, 1f, progress));
+        Vector3 blade = nativeLight ? LightBladeDirection(forward, bladeAngles) :
+            BladeDirection(forward, swing, side, rising, heavy, special);
         blade = Vector3.Slerp(blade, (forward + Vector3.up * .25f).normalized, settle);
         if (!special && entry < 1f && entryBlade.sqrMagnitude > .5f)
             blade = Vector3.Slerp(root.TransformDirection(entryBlade), blade, entry);
@@ -140,7 +192,8 @@ sealed class AttackPose
             if (!special)
             {
                 // Load on the rear shoulder, drive through contact, settle back onto the feet.
-                float lean = Mathf.Lerp(heavy || rising ? -13f : -6f, rising ? -5f : 11f, swing);
+                float lean = nativeLight ? Mathf.Lerp(stroke.chestPitch.x, stroke.chestPitch.y, swing)
+                    : Mathf.Lerp(heavy || rising ? -13f : -6f, rising ? -5f : 11f, swing);
                 chest.rotation = Quaternion.AngleAxis(lean * weight, right) * chest.rotation;
             }
             if (linkedSwing) chest.localRotation = Quaternion.Slerp(entryPose.chest, chest.localRotation, entry);
@@ -155,7 +208,14 @@ sealed class AttackPose
             Vector3 shoulder = arm.position;
             Vector3 reach = shoulder + horizontal * .43f + forward * .16f +
                 Vector3.up * Mathf.Clamp(blade.y * .47f - .08f, -.38f, .40f);
-            BendArm(Vector3.Lerp(hand.position, reach, weight), right);
+            if (nativeLight)
+            {
+                Vector3 gripPath = Vector3.Lerp(stroke.handFrom, stroke.handTo, swing);
+                float drive = Mathf.Sin(Mathf.PI * swing) * stroke.reach;
+                reach = shoulder + right * gripPath.x + Vector3.up * gripPath.y +
+                    forward * (gripPath.z + drive);
+            }
+            BendArm(Vector3.Lerp(hand.position, reach, weight), right, nativeLight);
             if (linkedSwing)
             {
                 arm.localRotation = Quaternion.Slerp(entryPose.arm, arm.localRotation, entry);
@@ -185,7 +245,7 @@ sealed class AttackPose
         }
     }
 
-    void BendArm(Vector3 target, Vector3 right)
+    void BendArm(Vector3 target, Vector3 right, bool retainBend)
     {
         Vector3 shoulder = arm.position;
         float upper = Vector3.Distance(shoulder, forearm.position);
@@ -193,7 +253,8 @@ sealed class AttackPose
         Vector3 reach = target - shoulder;
         if (upper < .01f || lower < .01f || reach.sqrMagnitude < .0001f) return;
 
-        float distance = Mathf.Clamp(reach.magnitude, Mathf.Abs(upper - lower) + .001f, upper + lower - .001f);
+        float maxReach = (upper + lower) * (retainBend ? .96f : 1f) - .001f;
+        float distance = Mathf.Clamp(reach.magnitude, Mathf.Abs(upper - lower) + .001f, maxReach);
         Vector3 axis = reach.normalized;
         float along = (upper * upper - lower * lower + distance * distance) / (2f * distance);
         float bend = Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));

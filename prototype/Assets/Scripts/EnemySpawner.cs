@@ -277,8 +277,8 @@ public class EnemySpawner : MonoBehaviour
                     6.5f);
             else if (Wave == 2)
                 HUD.ShowTacticalGuide(
-                    "結界は通常攻撃を防ぐ。強攻撃 [△] を2回当てろ",
-                    "Wards block light attacks. Land 2 heavy hits [△].",
+                    "水色の結界はどの斬撃でも削れる。強攻撃や回避反撃で一気に割ろう！",
+                    "Any slash chips the blue ward. Heavy hits or a dodge counter break it faster!",
                     8.0f);
         }
         else if (Wave == 1)
@@ -300,6 +300,8 @@ public class EnemySpawner : MonoBehaviour
         {
             var offset = stormCourt ? StormSlot(index) : MeadowSlot(index);
             int ward = WardSegments(index);
+            if (UseSoftWard(ward))
+                offset = new Vector3(-.9f, 0f, offset.z - .7f);
             var prefab = PickWaveEnemyPrefab(index, ward);
             int lead = Wave > 1 && slimePrefab != null && prefab == slimePrefab && ward == 0 && vanguard < 3
                 ? vanguard++ : -1;
@@ -345,6 +347,9 @@ public class EnemySpawner : MonoBehaviour
         if (index < Columns) return (index % 5 != 2) ? slimePrefab : enemyPrefab; // 最前列はスライム中心
         return ((index + Wave) % 3 == 0) ? slimePrefab : enemyPrefab;
     }
+
+    bool UseSoftWard(int wardSegments) =>
+        !stormCourt && !IsEndless && !BattleLoadout.IsTutorial && Wave == 2 && wardSegments == 1;
 
     int WardSegments(int index)
     {
@@ -524,7 +529,8 @@ public class EnemySpawner : MonoBehaviour
         enemy.maxHp = (stormCourt ? 72f : 48f) * hpScale * Mathf.Max(.2f, enemy.spawnerHpMultiplier);
         enemy.attackDamage = (stormCourt ? 20f : 16f) * (IsEndless ? 1f + (EndlessPhase - 1) * .05f : 1f) * Mathf.Max(.2f, enemy.spawnerDamageMultiplier);
         if (stormCourt) enemy.moveSpeed *= 1.12f;
-        if (wardSegments > 0) enemy.SetWard(wardSegments);
+        if (UseSoftWard(wardSegments)) enemy.SetSoftWard();
+        else if (wardSegments > 0) enemy.SetWard(wardSegments);
     }
 
     static float BodyHeight(Transform actor, float fallback)

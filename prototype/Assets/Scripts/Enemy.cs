@@ -63,6 +63,10 @@ public class Enemy : MonoBehaviour
     public Element? PrimedElement => !IsDead && PrimeRemaining > 0f ? primer : (Element?)null;
     public int WardRemaining { get; private set; }
     public int WardCapacity { get; private set; }
+    public bool IsSoftWard { get; private set; }
+    public float WardGauge01 => IsSoftWard ? softWardGauge :
+        WardCapacity > 0 ? WardRemaining / (float)WardCapacity : 0f;
+    float softWardGauge;
     public Element ReactionOpener { get; private set; }
     public Element ReactionFinisher { get; private set; }
     public float LastReactionAt { get; private set; } = float.NegativeInfinity;
@@ -773,19 +777,49 @@ public class Enemy : MonoBehaviour
     {
         WardCapacity = Mathf.Max(0, segments);
         WardRemaining = WardCapacity;
+        IsSoftWard = false;
+        softWardGauge = 0f;
+    }
+
+    internal void SetSoftWard()
+    {
+        SetWard(1);
+        IsSoftWard = true;
+        softWardGauge = 1f;
+    }
+
+    bool ChipSoftWard(float amount)
+    {
+        if (!IsSoftWard || WardRemaining <= 0 || IsDead || amount <= 0f) return false;
+        softWardGauge = Mathf.Max(0f, softWardGauge - amount);
+        if (softWardGauge > .0001f) return false;
+
+        softWardGauge = 0f;
+        WardRemaining = 0;
+        knockVel = Vector3.zero;
+        Interrupt(.56f);
+        squash?.Squash(.23f, 5f);
+        CombatPresentation.SoftWardBreak(transform.position + Vector3.up * .92f);
+        return true;
     }
 
     // Only an explicit weapon strike can consume a primer. Splash, upgrades and DOT
     // use TakeHit/ApplyDamage, so one swing can never complete its own reaction.
-    public bool ApplyElementHit(Element element, float damage, Vector3 knockback, PlayerCombat caster, bool ultimate = false)
+    public bool ApplyElementHit(Element element, float damage, Vector3 knockback, PlayerCombat caster, bool ultimate = false, bool wardCounter = false)
     {
         if (IsDead) return false;
+        bool softProtected = IsSoftWard && WardRemaining > 0;
         var opening = PrimedElement;
         if (!opening.HasValue)
         {
             primer = element;
             primeUntil = Time.time + ElementReactions.Window;
-            if (WardRemaining > 0)
+            if (softProtected && damage > 0f)
+            {
+                ChipSoftWard(ultimate || wardCounter ? 1f : .60f);
+                if (!ultimate) return true;
+            }
+            if (WardRemaining > 0 && !IsSoftWard)
             {
                 DamagePopup.SpawnText(transform.position + Vector3.up * (2.55f * transform.localScale.y),
                     UiLanguage.Pick("刻印！あと1撃！", "PRIMED! +1 HIT!"),
@@ -804,8 +838,9 @@ public class Enemy : MonoBehaviour
         ReactionOpener = opening.Value;
         ReactionFinisher = element;
         LastReactionAt = Time.time;
-        bool wardBroken = false;
-        if (WardRemaining > 0)
+        if (softProtected) ChipSoftWard(1f);
+        bool wardBroken = false; // Legacy break presentation is for hard wards only.
+        if (WardRemaining > 0 && !IsSoftWard)
         {
             WardRemaining--;
             wardBroken = WardRemaining == 0;
@@ -824,8 +859,11 @@ public class Enemy : MonoBehaviour
         if (caster != null) caster.RecordReaction(opening.Value, element);
         // Apply the incoming weapon status before the reaction refines it. The
         // effect can still propagate if this hit defeats the contact target.
-        TakeHit(damage, element, knockback, element,
-            ultimate ? DamagePopup.DamageKind.Ultimate : DamagePopup.DamageKind.Elemental);
+        // A ward absorbs the ordinary breaking strike; the reaction and an
+        // ultimate still get their normal payoff after shattering it.
+        if (!softProtected || ultimate)
+            TakeHit(damage, element, knockback, element,
+                ultimate ? DamagePopup.DamageKind.Ultimate : DamagePopup.DamageKind.Elemental);
         ElementReactions.Resolve(this, opening.Value, element, caster, wardBroken);
         return true;
     }
@@ -908,6 +946,16 @@ public class Enemy : MonoBehaviour
         DamagePopup.DamageKind damageKind = DamagePopup.DamageKind.Elemental, Color? customPopupColor = null)
     {
         if (dmg <= 0f || IsDead) return;
+        if (IsSoftWard && WardRemaining > 0)
+        {
+            if (damageKind == DamagePopup.DamageKind.Ultimate)
+                ChipSoftWard(1f);
+            else
+            {
+                if (damageKind == DamagePopup.DamageKind.Light) ChipSoftWard(.25f);
+                return;
+            }
+        }
         if (WardRemaining > 0)
         {
             // 結界で無効化されたことを明確に伝え、「無敵バグ」と誤認させない
@@ -951,7 +999,11 @@ public class Enemy : MonoBehaviour
         if (Boss == this) Boss = null;
         foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
         CoinDrop.Spawn(transform.position - Vector3.up * airOffset, player);
-        if (player != null && deathEffects++ < 10)
+        var presentation = CombatPresentation.Instance;
+        bool authoredDefeat = !isBoss && presentation &&
+            presentation.TryPlayEnemyDefeat(transform.position, transform.position - Vector3.up * airOffset,
+                lastHitDir, Radius, attackStyle, LastAppliedElement);
+        if (!authoredDefeat && player != null && deathEffects++ < 10)
             EnemySparks.Defeat(transform.position, lastHitDir, isBoss);
         if (GameManager.Instance != null) GameManager.Instance.OnEnemyKilled(this);
         string foeName = isBoss ? "STONE GUARDIAN"

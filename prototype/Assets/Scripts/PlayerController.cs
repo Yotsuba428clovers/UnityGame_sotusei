@@ -47,6 +47,7 @@ public class PlayerController : MonoBehaviour
     float dodgeSpeedNow;
     Vector3 lungeDir;
     float lungeTotal, lungeDuration, lungeElapsed, lungeApplied;
+    const float DodgeLandingContactGrace = .08f;
     readonly List<Collider> ignoredEnemies = new List<Collider>();
     Collider[] nearby = new Collider[32];
     public bool DodgeReady => !Locked && !IsStaggered && !IsDodging && Time.time >= nextDodge;
@@ -130,8 +131,11 @@ public class PlayerController : MonoBehaviour
     {
         Vector3 center = transform.TransformPoint(cc.center);
         Vector3 end = Vector3.up * Mathf.Max(0f, cc.height * .5f - cc.radius);
+        // Include the support directly below the rounded sole: a low enemy can be
+        // inside the controller's step range without overlapping its standing body.
+        Vector3 soleReach = Vector3.up * (cc.stepOffset + .14f);
         int count;
-        while ((count = Physics.OverlapCapsuleNonAlloc(center - end, center + end,
+        while ((count = Physics.OverlapCapsuleNonAlloc(center - end - soleReach, center + end,
             cc.radius + padding, nearby, Physics.AllLayers, QueryTriggerInteraction.Ignore)) == nearby.Length)
             System.Array.Resize(ref nearby, nearby.Length * 2);
         return count;
@@ -145,8 +149,17 @@ public class PlayerController : MonoBehaviour
             var other = nearby[i];
             if (!other.GetComponentInParent<Enemy>() || Physics.GetIgnoreCollision(cc, other)) continue;
             Physics.IgnoreCollision(cc, other, true);
-            ignoredEnemies.Add(other);
+            if (!ignoredEnemies.Contains(other)) ignoredEnemies.Add(other);
         }
+    }
+
+    void KeepDodgeContactsIgnored()
+    {
+        // Floor recovery can disable/re-enable the controller, losing its pair filters.
+        foreach (var other in ignoredEnemies)
+            if (other && other.enabled && other.gameObject.activeInHierarchy &&
+                !Physics.GetIgnoreCollision(cc, other))
+                Physics.IgnoreCollision(cc, other, true);
     }
 
     void RestoreClearedContacts()
@@ -156,7 +169,7 @@ public class PlayerController : MonoBehaviour
         for (int i = ignoredEnemies.Count - 1; i >= 0; i--)
         {
             var other = ignoredEnemies[i];
-            // Restoring a still-overlapping capsule can eject the controller below thin paving.
+            // Don't make a body solid while it is still beside or underneath the sole.
             if (other && System.Array.IndexOf(nearby, other, 0, count) >= 0) continue;
             if (other) Physics.IgnoreCollision(cc, other, false);
             ignoredEnemies.RemoveAt(i);
@@ -245,13 +258,18 @@ public class PlayerController : MonoBehaviour
             if (deltaDist > 0f) displacement += lungeDir * deltaDist;
             if (lungeElapsed >= lungeDuration) lungeTotal = 0f;
         }
-        bool crossingEnemies = IsDodging || ignoredEnemies.Count > 0;
-        if (IsDodging) IgnoreDodgeContacts(displacement.magnitude);
+        // This short landing window affects only body contacts, not movement speed
+        // or damage immunity. Walls and terrain still use the normal controller.
+        bool phasingBodies = IsDodging || IsInDodgeFinishGrace(DodgeLandingContactGrace);
+        bool crossingEnemies = phasingBodies || ignoredEnemies.Count > 0;
+        KeepDodgeContactsIgnored();
         int steps = crossingEnemies ? Mathf.Max(1, Mathf.CeilToInt(displacement.magnitude / .25f)) : 1;
+        Vector3 step = displacement / steps;
         for (int i = 0; i < steps; i++)
         {
+            if (phasingBodies) IgnoreDodgeContacts(step.magnitude);
             float previousY = transform.position.y;
-            cc.Move(displacement / steps);
+            cc.Move(step);
             if (crossingEnemies && ArenaGeometry.SampleMeadowFloor(transform.position, out var floor) &&
                 floor.normal.y >= Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad) &&
                 floor.point.y <= previousY + cc.stepOffset && transform.position.y < floor.point.y - .025f)

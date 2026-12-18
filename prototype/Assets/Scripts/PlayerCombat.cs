@@ -387,7 +387,8 @@ public class PlayerCombat : MonoBehaviour
         }
         pose?.Apply(frame / timing.Duration, timing.HitStart / timing.Duration, attackForward,
             move == Move.Light2, move == Move.Light3, IsHeavyMove, move == Move.Special,
-            IsLight ? Color.Lerp(ElementUtil.GetColor(CurrentElement), Color.white, .34f) : ElementUtil.GetColor(attackElement));
+            IsLight ? Color.Lerp(ElementUtil.GetColor(CurrentElement), Color.white, .34f) : ElementUtil.GetColor(attackElement),
+            LightComboStep);
     }
 
     void TriggerCounterSlash()
@@ -611,10 +612,11 @@ public class PlayerCombat : MonoBehaviour
                 Vector3 target = enemy.AttackTargetFrom(source);
                 if (!InSector(target, source, range, angle) || !ArenaGeometry.ClearPath(source, target)) continue;
                 bool launch = move == Move.Light3;
-                float push = launch ? 2.45f : move == Move.Light2 ? .95f : .60f;
+                bool softGuarded = enemy.IsSoftWard && enemy.WardRemaining > 0;
+                float push = softGuarded ? .12f : launch ? 2.45f : move == Move.Light2 ? .95f : .60f;
                 Hit(enemy, lightDamage * (launch ? 1.65f : 1f), null,
                     AwayFrom(enemy, source) * push);
-                if (launch) enemy.Launch(1.35f);
+                if (launch && !softGuarded) enemy.Launch(1.35f);
                 else if (!enemy.isBoss) enemy.Interrupt(.22f);
             }
             return;
@@ -762,8 +764,10 @@ public class PlayerCombat : MonoBehaviour
         if (InWindDomain) damage *= 1.35f;
         Vector3 hitPosition = enemy.AttackTargetFrom(transform.position) + Vector3.up * .9f;
         Element displayElem = element ?? CurrentElement;
+        bool softGuarded = enemy.IsSoftWard && enemy.WardRemaining > 0;
         bool accepted = element.HasValue
-            ? enemy.ApplyElementHit(element.Value, damage, knockback, this, move == Move.Special)
+            ? enemy.ApplyElementHit(element.Value, damage, knockback, this,
+                ultimate: move == Move.Special, wardCounter: move == Move.CounterSlash)
             : enemy.TakeHit(damage, null, knockback, CurrentElement, DamagePopup.DamageKind.Light);
         if (!accepted) return;
         if (enemy.isBoss && !enemy.IsDead && !IsLight && !enemy.IsBroken)
@@ -773,6 +777,7 @@ public class PlayerCombat : MonoBehaviour
         if (IsLight) TutorialLightHits++;
         else if (move == Move.Strong || move == Move.Branch || move == Move.ShiftSlash || move == Move.CounterSlash) TutorialHeavyHits++;
         float gaugeMul = InWindDomain ? 1.25f : 1f;
+        if (softGuarded) gaugeMul *= .55f;
         if (move != Move.Special && (hits <= 6 || enemy.isBoss)) AddGauge((enemy.isBoss ? gaugePerHit * 2f : gaugePerHit) * gaugeMul);
         GameManager.Instance?.AddCombo(1);
 

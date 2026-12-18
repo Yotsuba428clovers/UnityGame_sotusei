@@ -19,6 +19,8 @@ public class CombatPresentation : MonoBehaviour
     float returnScale = 1f, directedScale = 1f;
     internal float DodgeSlip { get; private set; }
     DodgeFringe dodgeFringe;
+    SoftWardShards softWardShards;
+    EnemyDefeatEffects defeatEffects;
     AudioClip dodgeSnap;
     AudioSource audioSource, pitchedSource, slashSource;
     float flashAlpha, nextSound, nextStrikeSound, nextReactionSound;
@@ -58,6 +60,15 @@ public class CombatPresentation : MonoBehaviour
         Instance = this;
         catalog = BattleVfxAudioCatalog.Load();
         effectMaterial = new Material(Shader.Find("Sprites/Default"));
+        defeatEffects = EnemyDefeatEffects.Create(this, catalog);
+        if (BattleLoadout.SelectedMode == BattleMode.Standard &&
+            BattleLoadout.StageForScene(SceneManager.GetActiveScene().name) == BattleStage.Meadow)
+        {
+            var shardRoot = new GameObject("Soft ward shatter");
+            shardRoot.transform.SetParent(transform, false);
+            softWardShards = shardRoot.AddComponent<SoftWardShards>();
+            softWardShards.Build(effectMaterial);
+        }
 
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
@@ -498,6 +509,16 @@ public class CombatPresentation : MonoBehaviour
         }
     }
 
+    public static void SoftWardBreak(Vector3 center)
+    {
+        var self = Instance;
+        if (!self || !self.softWardShards) return;
+        self.softWardShards.BreakAt(center);
+        if (self.wardBreakClip)
+            self.audioSource.PlayOneShot(self.wardBreakClip, self.soundVolume * .97f);
+        CameraFollow.Shake(.14f, .13f);
+    }
+
     public static void WardDeflect(Vector3 position)
     {
         var self = Instance;
@@ -796,6 +817,14 @@ public class CombatPresentation : MonoBehaviour
         ultimateCaster = null;
     }
 
+    internal bool TryPlayEnemyDefeat(Vector3 feet, Vector3 ground, Vector3 direction, float radius,
+        Enemy.AttackStyle style, Element element)
+    {
+        if (!defeatEffects) return false;
+        defeatEffects.Play(feet, ground, direction, Vector3.zero, radius, style, element);
+        return true;
+    }
+
     void OnDisable()
     {
         EndDodge();
@@ -861,5 +890,139 @@ sealed class DodgeFringe : MaskableGraphic
                 mesh.AddTriangle(v, v + 2, v + 3);
             }
         }
+    }
+}
+
+// Scene-local batch: fractured ward plates, torn light ticks and a broken floor rim.
+// The prototype has one eligible foe per run; allocating this at Meadow setup keeps
+// the impact frame free of new materials, objects and managed vertex storage.
+[DisallowMultipleComponent]
+sealed class SoftWardShards : MonoBehaviour
+{
+    const float Lifetime = .42f;
+    const int Shards = 12, Ticks = 6, Rim = 18;
+    const int Quads = Shards + Ticks + Rim;
+    readonly Vector3[] vertices = new Vector3[Quads * 4];
+    readonly Color32[] colors = new Color32[Quads * 4];
+    Mesh mesh;
+    MeshRenderer surface;
+    Vector3 faceRight, faceUp, floorForward, ground;
+    float elapsed;
+
+    public void Build(Material ink)
+    {
+        mesh = new Mesh { name = "Soft ward break ink batch" };
+        mesh.MarkDynamic();
+        var indices = new int[Quads * 6];
+        for(int i=0;i<Quads;i++)
+        {
+            int v=i*4,t=i*6;
+            indices[t]=v; indices[t+1]=v+1; indices[t+2]=v+2;
+            indices[t+3]=v; indices[t+4]=v+2; indices[t+5]=v+3;
+        }
+        mesh.vertices = vertices;
+        mesh.colors32 = colors;
+        mesh.triangles = indices;
+        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 7f);
+        gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+        surface = gameObject.AddComponent<MeshRenderer>();
+        surface.sharedMaterial = ink;
+        surface.sortingOrder = 1; // enemy attack cues sort above the break ink
+        surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        surface.receiveShadows = false;
+        surface.enabled = false;
+        enabled = false;
+    }
+
+    public void BreakAt(Vector3 origin)
+    {
+        var view = Camera.main;
+        faceRight = view ? view.transform.right : Vector3.right;
+        faceUp = view ? view.transform.up : Vector3.up;
+        floorForward = Vector3.Cross(faceRight, Vector3.up).normalized;
+        ground = origin - Vector3.up * .82f;
+        // A modest camera bias brings the shards in front of the shell, not the player.
+        Vector3 bias = view ? (view.transform.position - origin).normalized * .30f : Vector3.zero;
+        transform.position = origin + bias;
+        ground -= transform.position;
+        elapsed = 0f;
+        Draw(0f);
+        surface.enabled = true;
+        enabled = true;
+    }
+
+    void LateUpdate()
+    {
+        elapsed += Time.unscaledDeltaTime;
+        if (elapsed >= Lifetime)
+        {
+            surface.enabled = false;
+            enabled = false;
+        }
+        else Draw(elapsed / Lifetime);
+    }
+
+    void Draw(float p)
+    {
+        float fly = Ease.OutQuad(p);
+        float fade = 1f - Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.19f,1f,p));
+        for(int i=0; i<Shards; i++)
+        {
+            float jitter = Mathf.Repeat(.41f + i * .618034f,1f);
+            float an = i * 2.399963f + .31f;
+            Vector3 radial = faceRight * Mathf.Cos(an) + faceUp * Mathf.Sin(an);
+            float axis = Mathf.Cos(an+fly*.9f), vertical = Mathf.Sin(an+fly*.9f);
+            Vector3 along = (faceRight * axis + faceUp * vertical) * (.08f + .18f * jitter) * Mathf.Lerp(1f,.38f,p);
+            Vector3 across = (-faceRight * vertical + faceUp * axis) * (.045f + .08f * jitter) * Mathf.Lerp(1f,.3f,p);
+            Vector3 center = radial * (.35f + fly * (.58f + jitter * .92f)) + Vector3.down * (.36f * p * p);
+            var edge = C(156,237,255, .85f * fade);
+            var blue = C(54,129,242,.66f * fade);
+            var pearl = i % 3 == 0 ? C(234,255,255,.88f * fade) : C(106,206,255,.78f * fade);
+            Quad(i,center + along * 1.25f,center + across,center - along * .75f,center - across * .55f,edge,blue,pearl,blue);
+        }
+        for(int i=0; i<Ticks; i++)
+        {
+            float a = .19f + i * 1.0472f;
+            Vector3 ray = faceRight * Mathf.Cos(a)+faceUp * Mathf.Sin(a);
+            Vector3 tangent = -faceRight * Mathf.Sin(a)+faceUp * Mathf.Cos(a);
+            float d = .38f + .92f * fly;
+            float width = (i % 2 == 0 ? .070f : .035f) * (1f-p);
+            float shine = fade * Mathf.Max(0f,1f-p*2.1f);
+            Quad(Shards+i,ray*d,ray*(d+.19f)+tangent*width,
+                ray*(d+.54f),ray*(d+.19f)-tangent*width,C(70,167,255,0f),
+                C(180,244,255,shine),C(80,176,255,0f),C(231,254,255,shine));
+        }
+        float ringProgress = Ease.OutQuad(Mathf.Clamp01((p+.045f)/.87f));
+        float radius = Mathf.Lerp(.55f,2.05f,ringProgress);
+        float contour = fade * Mathf.Min(1f,.55f + p * 5f);
+        for(int i=0; i<Rim; i++)
+        {
+            float a=i*Mathf.PI*2f/Rim;
+            float b=a+(i%3==0?.105f:.265f);
+            Vector3 first=faceRight*Mathf.Cos(a)+floorForward*Mathf.Sin(a);
+            Vector3 second=faceRight*Mathf.Cos(b)+floorForward*Mathf.Sin(b);
+            float inner=radius-.11f*(1f-p);
+            Quad(Shards+Ticks+i,ground+first*inner,ground+first*radius,
+                ground+second*radius,ground+second*inner,
+                C(38,139,255,.14f*contour), C(173,245,255,.77f*contour),
+                C(116,209,255,.74f*contour), C(37,118,243,.06f*contour));
+        }
+        mesh.SetVertices(vertices, 0, vertices.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+        mesh.SetColors(colors);
+    }
+
+    static Color32 C(byte r, byte g, byte b, float opacity) =>
+        new Color32(r,g,b,(byte)(255f*Mathf.Clamp01(opacity)));
+
+    void Quad(int index,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color32 ca,Color32 cb,Color32 cc,Color32 cd)
+    {
+        int i = index*4;
+        vertices[i]=a;vertices[i+1]=b;vertices[i+2]=c;vertices[i+3]=d;
+        colors[i]=ca;colors[i+1]=cb;colors[i+2]=cc;colors[i+3]=cd;
+    }
+
+    void OnDestroy()
+    {
+        if (mesh) Destroy(mesh);
     }
 }

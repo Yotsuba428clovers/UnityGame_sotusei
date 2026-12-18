@@ -24,6 +24,10 @@ public sealed class EnemyStatusVisual : MonoBehaviour
     float nextStatusSpark;
     float statusPhase;
     Text sigil;
+    Image sigilPlate;
+    Image softHpBack, softHp, softWardBack, softWardTrail, softWardFill, softWardMark;
+    float trailingWard = -1f;
+    const float SoftBarWidth = 54f;
     Text wardTag;
     Image timer;
     readonly List<Image> wardPips = new List<Image>();
@@ -69,7 +73,7 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         status.GetComponent<RectTransform>().sizeDelta = new Vector2(54, 64);
         status.transform.localScale = Vector3.one * (.011f / Mathf.Max(.01f, transform.lossyScale.x));
 
-        var plate = Shape("Sigil plate", Vector2.zero, new Vector2(39,39));
+        var plate = sigilPlate = Shape("Sigil plate", Vector2.zero, new Vector2(39,39));
         plate.rectTransform.localRotation = Quaternion.Euler(0,0,45);
         plate.color = new Color(.025f,.035f,.07f,.94f);
         sigil = new GameObject("Attunement", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
@@ -107,6 +111,50 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         return image;
     }
 
+    void BuildSoftBars()
+    {
+        softHpBack = Shape("Ward target HP track", new Vector2(0f,-27f), new Vector2(SoftBarWidth, 5f));
+        softHpBack.color = new Color(.018f,.026f,.051f,.88f);
+        softHp = SoftBarFill("Ward target HP", -27f, new Color(.85f,.89f,.94f,.91f), 2f);
+        softWardBack = Shape("Ward gauge track", new Vector2(0f,-36f), new Vector2(SoftBarWidth, 8f));
+        softWardBack.color = new Color(.019f,.043f,.093f,.95f);
+        softWardTrail = SoftBarFill("Ward gauge chip trail", -36f, new Color(.52f,.8f,1f,.49f), 5f);
+        softWardFill = SoftBarFill("Ward gauge fill", -36f, new Color(.33f,.84f,1f,.99f), 5f);
+        softWardMark = Shape("Ward gauge diamond", new Vector2(-33f,-36f), new Vector2(6f,6f));
+        softWardMark.color = new Color(.64f,.91f,1f);
+        softWardMark.rectTransform.localRotation = Quaternion.Euler(0f,0f,45f);
+    }
+
+    Image SoftBarFill(string name, float y, Color color, float height)
+    {
+        var fill = Shape(name, new Vector2(-SoftBarWidth * .5f + 1.5f,y), new Vector2(SoftBarWidth - 3f,height));
+        fill.rectTransform.pivot = new Vector2(0f,.5f);
+        fill.color = color;
+        return fill;
+    }
+
+    static void SetSoftBar(Image bar, float portion)
+    {
+        float width = (SoftBarWidth - 3f) * Mathf.Clamp01(portion);
+        if (!Mathf.Approximately(bar.rectTransform.rect.width, width))
+            bar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+    }
+
+    void DrawSoftBars(bool visible)
+    {
+        if (visible && !softWardBack) BuildSoftBars();
+        if (!softWardBack) return;
+        softHpBack.enabled = softHp.enabled = softWardBack.enabled =
+            softWardFill.enabled = softWardTrail.enabled = softWardMark.enabled = visible;
+        if (!visible) { trailingWard = -1f; return; }
+        float remaining = Mathf.Clamp01(enemy.WardGauge01);
+        trailingWard = trailingWard < 0f || remaining > trailingWard ? remaining :
+            Mathf.MoveTowards(trailingWard, remaining, Time.unscaledDeltaTime * 1.85f);
+        SetSoftBar(softWardTrail, trailingWard);
+        SetSoftBar(softWardFill, remaining);
+        SetSoftBar(softHp, enemy.Hp / Mathf.Max(1f,enemy.maxHp));
+    }
+
     public Color CurrentTint { get; private set; }
     public void RefreshNow()
     {
@@ -136,10 +184,11 @@ public sealed class EnemyStatusVisual : MonoBehaviour
         }
         Element? primed = enemy.PrimedElement;
         bool resolved = Time.time - enemy.LastReactionAt < .24f;
+        bool soft = enemy.IsSoftWard;
         bool hasWard = !enemy.IsDead && enemy.WardRemaining > 0;
         // Keep ward pips/label and the model's ice tint visible instead of enclosing it in a shell.
         bool frozen = !enemy.IsDead && enemy.IsFrozen;
-        if ((hasWard || frozen) && Time.time >= nextStatusSpark)
+        if (((hasWard && !soft) || frozen) && Time.time >= nextStatusSpark)
         {
             nextStatusSpark = Time.time + .14f;
             statusPhase += 2.39996f;
@@ -148,9 +197,12 @@ public sealed class EnemyStatusVisual : MonoBehaviour
 
         bool show = !enemy.IsDead && (primed.HasValue || hasWard || resolved);
         if (status.activeSelf != show) status.SetActive(show);
+        DrawSoftBars(show && soft && hasWard);
         if (!show) return;
 
-        int capacity = enemy.WardCapacity;
+        bool showSigil = !soft || primed.HasValue || resolved;
+        sigil.enabled = sigilPlate.enabled = showSigil;
+        int capacity = soft ? 0 : enemy.WardCapacity;
         while (wardPips.Count < capacity)
         {
             int i = wardPips.Count;
@@ -167,7 +219,7 @@ public sealed class EnemyStatusVisual : MonoBehaviour
             resolved ? Color.white : new Color(1f,.80f,.34f);
         if (wardTag != null)
         {
-            bool showWardText = enemy.WardRemaining > 0;
+            bool showWardText = hasWard && !soft;
             wardTag.enabled = showWardText;
             if (showWardText)
             {
